@@ -143,6 +143,23 @@ def test_refresh_owned_trackers_skips_undecryptable_key(monkeypatch):
     assert sent == []
 
 
+def test_refresh_custom_trackers_uploads_only_mcus(monkeypatch):
+    sent = []
+    _patch(monkeypatch, sent)
+    device_list = DeviceUpdate_pb2.DevicesList()
+    _device(device_list, "Keys", "tracker-1")
+    _device(device_list, "ESP32", "mcu-1", mcu=True)
+
+    assert upload.refresh_custom_trackers(device_list, dry_run=True) == 1
+    assert sent == []
+
+    assert upload.refresh_custom_trackers(device_list) == 1
+    request = DeviceUpdate_pb2.UploadPrecomputedPublicKeyIdsRequest()
+    request.ParseFromString(sent[0][1])
+    assert [d.canonicId.id for d in request.deviceEids] == ["mcu-1"]
+    assert request.deviceEids[0].clientList.publicKeyIdInfo[0].publicKeyId.truncatedEid == generate_eid(EIK, 0)[:10]
+
+
 # --- webui loop ---------------------------------------------------------
 
 def test_upload_loop_off_returns_immediately(monkeypatch):
@@ -282,6 +299,32 @@ def test_upload_once_calibrates_each_tracker(monkeypatch):
     assert asyncio.run(eid_upload.upload_once(dry_run=True)) == 2
     assert sorted(located) == ["tracker-1", "tracker-2"]
     assert received == {"tracker-1": PAIR_DATE + 2000 - ROTATION_PERIOD - ROTATION_PERIOD // 2}
+
+
+def test_upload_once_refreshes_mcus_without_locating_them(monkeypatch):
+    # The loop used to only upload regular trackers, so µC trackers stopped
+    # reporting after a day unless someone opened the device list (#36).
+    device_list = DeviceUpdate_pb2.DevicesList()
+    _device(device_list, "ESP32", "mcu-1", mcu=True)
+    located, refreshed = [], []
+
+    async def _locate(canonic_id, name, timeout, capture):
+        located.append(canonic_id)
+        return [], capture
+
+    def _refresh_custom(device_list, dry_run):
+        refreshed.append(dry_run)
+        return 1
+
+    monkeypatch.setattr(eid_upload, "is_logged_in", lambda: True)
+    monkeypatch.setattr(eid_upload, "request_device_list", lambda: device_list.SerializeToString().hex())
+    monkeypatch.setattr(eid_upload, "locate_device_with_capture", _locate)
+    monkeypatch.setattr(eid_upload, "refresh_owned_trackers", lambda device_list, **kwargs: 0)
+    monkeypatch.setattr(eid_upload, "refresh_custom_trackers", _refresh_custom)
+
+    assert asyncio.run(eid_upload.upload_once(dry_run=False)) == 1
+    assert located == []
+    assert refreshed == [False]
 
 
 def test_upload_once_calibrates_from_raw_reports_when_decryption_fails(monkeypatch):

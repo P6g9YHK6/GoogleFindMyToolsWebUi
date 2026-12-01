@@ -1,7 +1,8 @@
 """Periodic EID upload for regular FMDN trackers, standing in for the
 owner's Android phone (see SpotApi/UploadPrecomputedPublicKeyIds/
 upload_precomputed_public_key_ids.py's refresh_owned_trackers for what's
-uploaded and why). On by default, set EID_UPLOAD=dry-run to only log what
+uploaded and why), and for µC trackers (refresh_custom_trackers), whose
+upload otherwise only happens when the device list is fetched. On by default, set EID_UPLOAD=dry-run to only log what
 would be sent, or EID_UPLOAD=off to disable it. Started from
 webui/main.py's lifespan alongside the staleness sweep.
 
@@ -24,9 +25,10 @@ import time
 from NovaApi.ListDevices.nbe_list_devices import request_device_list
 from ProtoDecoders.decoder import parse_device_list_protobuf, parse_device_update_protobuf
 from ProtoDecoders.DeviceUpdate_pb2 import IDENTIFIER_ANDROID
-from SpotApi.identity_key import retrieve_identity_key
+from SpotApi.identity_key import is_mcu_tracker, retrieve_identity_key
 from SpotApi.UploadPrecomputedPublicKeyIds.upload_precomputed_public_key_ids import (
     estimate_clock_zero,
+    refresh_custom_trackers,
     refresh_owned_trackers,
 )
 from webui import config
@@ -116,6 +118,9 @@ async def upload_once(dry_run: bool) -> int:
     for device in device_list.deviceMetadata:
         if device.identifierInformation.type == IDENTIFIER_ANDROID:
             continue
+        # µC trackers broadcast a static EID, there's no clock to calibrate.
+        if is_mcu_tracker(device.information.deviceRegistration):
+            continue
         # Some non-Android devices may not have a canonicId (e.g. certain
         # accessories or legacy devices). Skip those to avoid IndexError.
         canonic_ids = device.identifierInformation.canonicIds.canonicId
@@ -131,10 +136,12 @@ async def upload_once(dry_run: bool) -> int:
         if zero is not None:
             clock_zeros[canonic_id] = zero
 
-    return await run_blocking(
+    owned = await run_blocking(
         refresh_owned_trackers, device_list,
         drift_slots=config.EID_UPLOAD_DRIFT_SLOTS, dry_run=dry_run, clock_zeros=clock_zeros,
     )
+    custom = await run_blocking(refresh_custom_trackers, device_list, dry_run=dry_run)
+    return owned + custom
 
 
 async def upload_loop():

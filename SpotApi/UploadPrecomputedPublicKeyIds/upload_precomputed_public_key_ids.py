@@ -22,7 +22,12 @@ from SpotApi.spot_request import spot_request
 logger = logging.getLogger(__name__)
 
 
-def refresh_custom_trackers(device_list: DevicesList):
+def refresh_custom_trackers(device_list: DevicesList, dry_run: bool = False) -> int:
+    """Uploads the static EID of every µC tracker on the account for the
+    next max_truncated_eid_seconds_server. Called whenever the device list
+    is fetched and from webui/eid_upload.py's loop, which is what keeps them
+    reporting when nobody opens the device list for a while. Returns how
+    many µC trackers were (or in dry_run, would have been) uploaded."""
 
     request = UploadPrecomputedPublicKeyIdsRequest()
     needs_upload = False
@@ -46,13 +51,15 @@ def refresh_custom_trackers(device_list: DevicesList):
 
             request.deviceEids.append(new_truncated_ids)
 
-    if needs_upload:
+    if needs_upload and not dry_run:
         logger.info("Updating your registered µC devices...")
         try:
             bytes_data = request.SerializeToString()
             spot_request("UploadPrecomputedPublicKeyIds", bytes_data)
         except Exception as e:
             logger.error("Failed to refresh custom trackers. Please file a bug report. Continuing... %s", e)
+
+    return len(request.deviceEids)
 
 
 def get_next_eids(eik: bytes, pair_date: int, start_date: int, duration_seconds: int) -> list[PublicKeyIdList.PublicKeyIdInfo]:
