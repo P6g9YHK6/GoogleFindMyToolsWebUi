@@ -1,9 +1,10 @@
 """Periodic EID upload for regular FMDN trackers, standing in for the
 owner's Android phone (see SpotApi/UploadPrecomputedPublicKeyIds/
 upload_precomputed_public_key_ids.py's refresh_owned_trackers for what's
-uploaded and why), and for µC trackers (refresh_custom_trackers), whose
-upload otherwise only happens when the device list is fetched. On by default, set EID_UPLOAD=dry-run to only log what
-would be sent, or EID_UPLOAD=off to disable it. Started from
+uploaded and why), and for µC trackers (refresh_custom_trackers). On by
+default, set EID_UPLOAD=dry-run to only log what would be sent, or
+EID_UPLOAD=off to disable it (µC trackers then stop reporting within a
+day too). Started from
 webui/main.py's lifespan alongside the staleness sweep.
 
 Fetches the device list itself rather than going through

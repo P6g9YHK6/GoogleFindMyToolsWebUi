@@ -5,7 +5,6 @@ from fastapi import APIRouter, Request
 
 from NovaApi.ListDevices.nbe_list_devices import request_device_list
 from ProtoDecoders.decoder import get_device_details, parse_device_list_protobuf
-from SpotApi.UploadPrecomputedPublicKeyIds.upload_precomputed_public_key_ids import refresh_custom_trackers
 from webui import demo_data, demo_mode, device_location_store, scheduler, staleness
 from webui.auth_state import is_logged_in
 from webui.deps import run_blocking
@@ -132,9 +131,7 @@ async def get_devices() -> list[dict]:
     else:
         def _fetch():
             result_hex = request_device_list()
-            device_list = parse_device_list_protobuf(result_hex)
-            refresh_custom_trackers(device_list)
-            return get_device_details(device_list)
+            return get_device_details(parse_device_list_protobuf(result_hex))
 
         device_details = await run_blocking(device_list_cache.get_or_fetch, _fetch)
 

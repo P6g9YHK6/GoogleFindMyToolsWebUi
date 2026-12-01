@@ -38,7 +38,6 @@ from google.protobuf import text_format
 from NovaApi.ExecuteAction.LocateTracker.decrypt_locations import create_map_links
 from NovaApi.ListDevices.nbe_list_devices import request_device_list
 from ProtoDecoders.decoder import custom_message_formatter, get_device_details, parse_device_list_protobuf
-from SpotApi.UploadPrecomputedPublicKeyIds.upload_precomputed_public_key_ids import refresh_custom_trackers
 from webui import config, demo_mode, settings_store, system_log_store
 from webui.auth_state import is_logged_in
 from webui.deps import locate_device_with_capture, run_blocking
@@ -67,14 +66,13 @@ def _redact_urls(text: str) -> str:
 
 
 async def _fetch_device_list_debug() -> dict:
-    """Same request/parse/refresh_custom_trackers/get_device_details sequence
+    """Same request/parse/get_device_details sequence
     webui/routers/devices.py's get_devices() uses - deliberately NOT read
     from webui/device_list_cache.py, since this export exists specifically to
     capture a fresh query, not whatever the last page load happened to see."""
     def _fetch():
         result_hex = request_device_list()
         device_list_proto = parse_device_list_protobuf(result_hex)
-        refresh_custom_trackers(device_list_proto)
         text_dump = text_format.MessageToString(device_list_proto, message_formatter=custom_message_formatter)
         details = get_device_details(device_list_proto)
         return {"raw_hex": result_hex, "text_dump": text_dump, "details": details}

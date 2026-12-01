@@ -45,7 +45,6 @@ def _stub_device_list_and_locate(monkeypatch, locations=None, locate_capture=Non
     monkeypatch.setattr(debug_export, "is_logged_in", lambda: True)
     monkeypatch.setattr(debug_export, "request_device_list", lambda: "deadbeef")
     monkeypatch.setattr(debug_export, "parse_device_list_protobuf", lambda hex_str: DeviceUpdate_pb2.DevicesList())
-    monkeypatch.setattr(debug_export, "refresh_custom_trackers", lambda device_list: None)
     monkeypatch.setattr(
         debug_export, "get_device_details",
         lambda device_list: [{"canonic_id": FAKE_CANONIC_ID, "name": FAKE_DEVICE_NAME}],
@@ -136,7 +135,6 @@ def test_debug_export_no_devices_still_succeeds(client, monkeypatch):
     monkeypatch.setattr(debug_export, "is_logged_in", lambda: True)
     monkeypatch.setattr(debug_export, "request_device_list", lambda: "deadbeef")
     monkeypatch.setattr(debug_export, "parse_device_list_protobuf", lambda hex_str: DeviceUpdate_pb2.DevicesList())
-    monkeypatch.setattr(debug_export, "refresh_custom_trackers", lambda device_list: None)
     monkeypatch.setattr(debug_export, "get_device_details", lambda device_list: [])
 
     resp = client.post("/auth/debug-export", data=_LIVE)
@@ -153,7 +151,6 @@ def test_debug_export_one_device_failing_does_not_abort_export(client, monkeypat
     monkeypatch.setattr(debug_export, "is_logged_in", lambda: True)
     monkeypatch.setattr(debug_export, "request_device_list", lambda: "deadbeef")
     monkeypatch.setattr(debug_export, "parse_device_list_protobuf", lambda hex_str: DeviceUpdate_pb2.DevicesList())
-    monkeypatch.setattr(debug_export, "refresh_custom_trackers", lambda device_list: None)
     monkeypatch.setattr(
         debug_export, "get_device_details",
         lambda device_list: [{"canonic_id": FAKE_CANONIC_ID, "name": FAKE_DEVICE_NAME}],

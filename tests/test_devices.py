@@ -277,10 +277,7 @@ def test_devices_and_settings_pages_share_one_cache_fill(client, monkeypatch):
     """The two routers hit the same underlying device_list_cache singleton
     (webui/device_list_cache.py), so a /settings load right after /devices
     (or vice versa) reuses that fetch too - one of them "wins" the miss and
-    the other gets a hit, whichever asks first. This also means
-    devices.py's refresh_custom_trackers side effect only runs when
-    devices.py's own fetch is the one that wins - a deliberate tradeoff,
-    see webui/device_list_cache.py's module docstring."""
+    the other gets a hit, whichever asks first."""
     from webui.forwarders import settings_service
     from webui.routers import devices
 

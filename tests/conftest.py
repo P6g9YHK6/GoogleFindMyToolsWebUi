@@ -108,7 +108,6 @@ def stub_backend(monkeypatch):
         # though settings_service.py only actually uses name/canonic_id.
         monkeypatch.setattr(mod, "get_device_details", fake_get_device_details)
 
-    monkeypatch.setattr(devices, "refresh_custom_trackers", lambda device_list: None)
     monkeypatch.setattr(auth, "is_logged_in", lambda: True)
 
     async def fake_locate_device(canonic_id, name, timeout=None):

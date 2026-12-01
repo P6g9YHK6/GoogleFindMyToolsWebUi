@@ -24,9 +24,8 @@ logger = logging.getLogger(__name__)
 
 def refresh_custom_trackers(device_list: DevicesList, dry_run: bool = False) -> int:
     """Uploads the static EID of every µC tracker on the account for the
-    next max_truncated_eid_seconds_server. Called whenever the device list
-    is fetched and from webui/eid_upload.py's loop, which is what keeps them
-    reporting when nobody opens the device list for a while. Returns how
+    next max_truncated_eid_seconds_server. The web UI only calls it from
+    webui/eid_upload.py's loop, the CLI from list_devices(). Returns how
     many µC trackers were (or in dry_run, would have been) uploaded."""
 
     request = UploadPrecomputedPublicKeyIdsRequest()
