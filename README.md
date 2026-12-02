@@ -5,6 +5,13 @@
 # GoogleFindMyToolsWebUi
 
 [![Lint and test](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/actions/workflows/test.yml/badge.svg)](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/actions/workflows/test.yml)
+[![Docker](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/actions/workflows/docker-publish.yml)
+[![Firmware build](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/actions/workflows/build-firmware-zephyr.yml/badge.svg)](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/actions/workflows/build-firmware-zephyr.yml)
+[![License](https://img.shields.io/github/license/P6g9YHK6/GoogleFindMyToolsWebUi)](LICENSE)
+[![GHCR](https://img.shields.io/badge/ghcr.io-googlefindmytools-blue?logo=docker)](https://github.com/users/P6g9YHK6/packages/container/package/googlefindmytools)
+[![Pulls](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2Fipitio%2Fbackage%2Fraw%2Findex%2FP6g9YHK6%2FGoogleFindMyToolsWebUi%2Fgooglefindmytools.json&query=%24.downloads&logo=docker&label=pulls)](https://github.com/users/P6g9YHK6/packages/container/package/googlefindmytools)
+[![Last commit](https://img.shields.io/github/last-commit/P6g9YHK6/GoogleFindMyToolsWebUi/dev)](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/commits/dev)
+[![Dependabot](https://img.shields.io/badge/dependabot-enabled-025e8c?logo=dependabot)](.github/dependabot.yml)
 
 A self-hosted app that logs into your Google account, keeps polling your Find My Device / Find Hub trackers and Android phones, and forwards each new location to your own Traccar, Nextcloud PhoneTrack, OwnTracks Recorder or Home Assistant server, so you keep your location history on your own infrastructure instead of nowhere. One Docker container, a web UI, nothing else to run.
 
@@ -69,7 +76,7 @@ Copy `.env.example` to `.env` and fill in what you need, or pass these directly 
 | `LOCATE_CONCURRENCY` | 5 | Max number of devices being actively located at once. |
 | `LOCATE_TIMEOUT_S` | 60 | How long to wait for a single locate before giving up. |
 | `STALENESS_SWEEP_INTERVAL_S` | 3600 | How often a device with *no* forwarding endpoints configured gets re-checked against its own Alerts threshold (set from its card on the Devices page). A device with endpoints is checked inline on every one of its own polls instead, so this only matters for the rest. |
-| `EID_UPLOAD` | on | Experimental. Your Android phone normally uploads your trackers' upcoming rotating IDs to Google every few days; if it's off for longer than that, crowdsourced reports stop arriving. By default gfmt does that upload itself; `dry-run` only logs what it would send (payload size, entry counts, timestamps) without posting to Google, `off` disables it. Each tracker's clock is calibrated from the reports Google still holds for it (one locate per tracker per run), falling back to its pairing date. Clock zeros are persisted to `data/clock_zeros.yaml` to survive restarts; only re-calibrated if >24h old or reports changed. |
+| `EID_UPLOAD` | on | Experimental. Your Android phone normally uploads your trackers' upcoming rotating IDs to Google every few days; if it's off for longer than that, crowdsourced reports stop arriving. By default gfmt does that upload itself; `dry-run` only logs what it would send (payload size, entry counts, timestamps) without posting to Google, `off` disables it. The same run also refreshes µC (ESP32 etc.) trackers, so with `off` those stop reporting within a day too. Each tracker's clock is calibrated from the reports Google still holds for it (one locate per tracker per run), falling back to its pairing date. Clock zeros are saved per tracker in `data/devices.yaml` to survive restarts and only re-calibrated once they are over 24h old. |
 | `EID_UPLOAD_INTERVAL_S` / `EID_UPLOAD_DRIFT_SLOTS` | 43200 / 2 | How often that upload runs (min 3600), and how many neighbouring ID periods (17 min each) either side of the estimated tracker clock to include, to cover what the calibration can't pin down. |
 | `EID_UPLOAD_MAX_DAYS` | 1 | How many days of future EIDs to upload (each day ≈ 85 entries per tracker). Lower = smaller payload, faster upload. Was 4 days before v2.83; 1 day is enough for the 12h upload interval. |
 | `QUERY_THROTTLE_MAX` / `QUERY_THROTTLE_WINDOW_S` / `QUERY_MIN_SPREAD_S` | 20 / 60 / 1 | Account-wide rate limit against Google's backend. Also editable live from the Config page - no restart needed. |
