@@ -39,11 +39,13 @@ def test_action_requests_get_a_fresh_uuid_each():
     assert first.requestMetadata.requestUuid != second.requestMetadata.requestUuid
 
 
-def test_location_request_asks_for_every_crowdsourced_location():
+def test_location_request_matches_the_find_hub_web_app():
     request = _action(create_location_request("canonic-1", "fcm-token", "req-1"))
 
     assert request.action.HasField("locateTracker")
-    assert request.action.locateTracker.contributorType == DeviceUpdate_pb2.FMDN_ALL_LOCATIONS
+    assert request.action.locateTracker.ByteSize() == 0
+    assert request.requestMetadata.type == DeviceUpdate_pb2.ANDROID_DEVICE
+    assert request.scope.type == DeviceUpdate_pb2.SPOT_DEVICE
     assert request.requestMetadata.requestUuid == "req-1"
 
 
