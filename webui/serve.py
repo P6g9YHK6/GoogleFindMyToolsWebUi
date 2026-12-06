@@ -26,6 +26,8 @@ def _uvicorn_kwargs() -> dict:
     before uvicorn can bind. Kept separate from the uvicorn.run() call
     below so this branch is unit-testable without starting a server."""
     kwargs = {"host": "0.0.0.0", "port": 4321}
+    kwargs["proxy_headers"] = True
+    kwargs["forwarded_allow_ips"] = "*"
     if config.HTTPS_ENABLED:
         cert_path, key_path = tls.ensure_cert()
         kwargs["ssl_certfile"] = cert_path
