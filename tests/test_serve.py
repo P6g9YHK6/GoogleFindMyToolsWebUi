@@ -10,7 +10,12 @@ def test_uvicorn_kwargs_are_plain_http_by_default(monkeypatch):
     monkeypatch.setattr(tls, "ensure_cert", fail_if_called)
 
     kwargs = serve._uvicorn_kwargs()
-    assert kwargs == {"host": "0.0.0.0", "port": 4321}
+    assert kwargs == {
+        "host": "0.0.0.0",
+        "port": 4321,
+        "proxy_headers": True,
+        "forwarded_allow_ips": "*",
+    }
 
 
 def test_uvicorn_kwargs_adds_ssl_files_when_https_enabled(monkeypatch):
