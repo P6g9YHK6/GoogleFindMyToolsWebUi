@@ -399,7 +399,7 @@ def test_forward_one_reports_not_own_report_skip_without_dispatching(monkeypatch
     endpoint_cfg = _traccar_endpoint(skip_if_not_own_report=True)
 
     crowdsourced_location = {"is_semantic": False, "latitude": 1.0, "longitude": 2.0, "time": 1, "is_own_report": False}
-    assert policy._forward_one(endpoint_cfg, crowdsourced_location) == "skipped: not this tracker's own report (crowdsourced by another device)"
+    assert policy._forward_one(endpoint_cfg, crowdsourced_location) == "skipped: not reported by your own devices (crowdsourced)"
     assert dispatched == []  # the network dispatch was never reached
 
     own_location = {"is_semantic": False, "latitude": 1.0, "longitude": 2.0, "time": 1, "is_own_report": True}
