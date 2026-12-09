@@ -33,6 +33,10 @@ def _defaults() -> dict:
         # to None, accuracy to 0, so entries saved before any of those fields
         # existed keep behaving the same way.
         "semantic_location_map": {},
+        # Hours without a new fix from any polled tracker before
+        # webui/staleness.py's check_general_outage warns (a Google-side
+        # outage looks like every tracker going quiet at once). 0 = off.
+        "general_outage_hours": 0,
     }
 
 

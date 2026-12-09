@@ -107,7 +107,11 @@ _APP_SETTINGS_SCHEMA: dict[str, Callable[[Any], Any]] = {
     "apprise_urls": str,
     "apprise_notify_level": str,
     "semantic_location_map": _to_semantic_map,
+    "general_outage_hours": float,
 }
+# Added after the others - a YAML edit written before it existed (or just
+# leaving it out) keeps the current value instead of failing "missing key".
+_OPTIONAL_APP_SETTINGS = {"general_outage_hours"}
 
 router = APIRouter()
 
@@ -159,6 +163,7 @@ async def save_app_settings(
     query_min_spread_s: float = Form(...),
     apprise_urls: str = Form(""),
     apprise_notify_level: str = Form("WARNING"),
+    general_outage_hours: float = Form(0),
 ):
     # The semantic-name/lat/lon rows are a dynamic, variable-length table
     # (see auth/_app_settings.html) - posted as parallel
@@ -175,6 +180,7 @@ async def save_app_settings(
         "apprise_urls": apprise_urls,
         "apprise_notify_level": apprise_notify_level,
         "semantic_location_map": _parse_semantic_map_form(form),
+        "general_outage_hours": max(0.0, general_outage_hours),
     }
     _apply_app_settings(app_settings)
 
@@ -196,8 +202,12 @@ def _validate_app_settings(parsed) -> dict:
     if not isinstance(parsed, dict):
         raise ValueError("must be a mapping, not a list or a bare value")
     result = {}
+    defaults = settings_store.load()
     for key, caster in _APP_SETTINGS_SCHEMA.items():
         if key not in parsed:
+            if key in _OPTIONAL_APP_SETTINGS:
+                result[key] = defaults[key]
+                continue
             raise ValueError(f"missing key {key!r}")
         try:
             result[key] = caster(parsed[key])

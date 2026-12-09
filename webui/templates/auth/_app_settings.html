@@ -45,6 +45,18 @@
     </label>
   </fieldset>
 
+  <fieldset>
+    <legend>General outage alert</legend>
+    <p class="field-hint">Logs a warning (sent through Apprise above) when no polled tracker has reported a new
+       location for this many hours. Every tracker going quiet at once usually means a Google-side problem,
+       like the crowdsourced reports that stopped on 2026-12-01, not dead batteries. Checked once per
+       staleness sweep (hourly by default). 0 disables it.</p>
+    <label>Hours without any new location
+      <input type="number" name="general_outage_hours" min="0" step="1"
+             value="{{ app_settings.general_outage_hours | default(0) }}">
+    </label>
+  </fieldset>
+
   <fieldset id="semantic-map-fieldset">
     <legend>Semantic location mapping</legend>
     <p class="field-hint">Google reports a tracker as being at a named place (e.g. "Nest Mini - Living Room")

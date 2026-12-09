@@ -90,6 +90,7 @@ def test_app_settings_round_trip(client, tmp_path, monkeypatch):
             "query_min_spread_s": "0.5",
             "apprise_urls": "json://example.com/hook",
             "apprise_notify_level": "ERROR",
+            "general_outage_hours": "24",
         })
         assert resp.status_code == 200
         assert "Saved." in resp.text
@@ -101,6 +102,7 @@ def test_app_settings_round_trip(client, tmp_path, monkeypatch):
         assert saved["query_min_spread_s"] == 0.5
         assert saved["apprise_urls"] == "json://example.com/hook"
         assert saved["apprise_notify_level"] == "ERROR"
+        assert saved["general_outage_hours"] == 24.0
 
         # A fresh GET of the Config page reflects the saved settings too.
         page = client.get("/auth")
@@ -330,6 +332,8 @@ def test_save_app_settings_yaml_persists_and_switches_back_to_form(client, tmp_p
         assert saved["query_throttle_max"] == 9
         assert saved["apprise_urls"] == "json://yaml.example/hook"
         assert saved["apprise_notify_level"] == "CRITICAL"
+        # Left out of the YAML above - kept at its default, not a "missing key" error.
+        assert saved["general_outage_hours"] == 0
     finally:
         _remove_apprise_handlers()
 
