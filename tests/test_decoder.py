@@ -115,6 +115,23 @@ def test_get_device_details_extracts_spot_tag_registration_info():
     assert detail["imei"] is None
 
 
+def test_get_device_details_reads_lost_mode_key_rotation_and_shared_flags():
+    device = _tag_device("tag-1", "My Tag")
+    reg = device.information.deviceRegistration
+    reg.lostModeInformation.lostModeEnabled = True
+    reg.keyRotationInformation.keyRotationNeeded = True
+    reg.isShared = True
+    plain = _tag_device("tag-2", "Plain Tag")
+    plain.information.deviceRegistration.manufacturer = "Chipolo"
+
+    device_list = DeviceUpdate_pb2.DevicesList()
+    device_list.deviceMetadata.extend([device, plain])
+
+    flagged, unflagged = get_device_details(device_list)
+    assert (flagged["lost_mode"], flagged["key_rotation_needed"], flagged["is_shared"]) == (True, True, True)
+    assert (unflagged["lost_mode"], unflagged["key_rotation_needed"], unflagged["is_shared"]) == (False, False, False)
+
+
 def test_get_device_details_survives_an_unrecognized_device_type():
     # Google occasionally rolls out new SpotDeviceType values before this
     # enum is updated to match (see decoder.py's comment) - one unrecognized

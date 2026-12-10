@@ -231,11 +231,32 @@ message DeviceTypeInformation {
 
 message DeviceRegistration {
   DeviceTypeInformation deviceTypeInformation = 2;
+  // 14/29/32: names and meaning from leonboe1/Spot (the iOS client), as
+  // carried over by the GoogleFindMy-HA integration - not confirmed by an
+  // observation of our own yet.
+  bool isShared = 14;
   EncryptedUserSecrets encryptedUserSecrets = 19;
   string manufacturer = 20;
   string fastPairModelId = 21;
   int32 pairDate = 23;
+  KeyRotationInformation keyRotationInformation = 29;
+  LostModeInformation lostModeInformation = 32;
   string model = 34;
+
+  message KeyRotationInformation {
+    repeated RotatedEIK rotatedEIKs = 2;
+    bool keyRotationNeeded = 3;
+
+    message RotatedEIK {
+      bytes encryptedEIK = 1;
+      Time creationDate = 8;
+      Time rotationRequestDate = 9;
+    }
+  }
+
+  message LostModeInformation {
+    bool lostModeEnabled = 2;
+  }
 }
 
 message EncryptedUserSecrets {

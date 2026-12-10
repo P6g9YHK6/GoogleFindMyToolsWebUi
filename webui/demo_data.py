@@ -311,6 +311,9 @@ def demo_device_details() -> list[dict]:
             "carrier": spec["carrier"], "codename": spec["codename"], "imei": spec["imei"],
             "registered_at": (now - spec["registered_ago_s"]) if spec["registered_ago_s"] else None,
             "access": [{"email": OWNER_USERNAME, "has_access": True, "is_owner": True, "this_account": True}],
+            "android_id": None, "is_shared": False,
+            "lost_mode": spec["canonic_id"] == "demo-lost-umbrella",
+            "key_rotation_needed": spec["canonic_id"] == "demo-totally-not-tracked-wallet",
         }
         for spec in _DEVICES
     ]

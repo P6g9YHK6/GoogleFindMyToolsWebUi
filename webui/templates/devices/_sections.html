@@ -3,7 +3,7 @@
    the table view's expandable detail row (devices/_rows.html), so both
    views always offer exactly the same controls. #}
 {% from "devices/_macros.html" import duration_field with context %}
-{% if device.manufacturer or device.model or device.carrier or device.codename or device.registered_at_str or device.imei or device.shared_with %}
+{% if device.manufacturer or device.model or device.carrier or device.codename or device.registered_at_str or device.imei or device.shared_with or device.lost_mode or device.key_rotation_needed or device.is_shared %}
   <details class="device-details"{% if sections_open %} open{% endif %}>
     <summary title="Hardware info reported by Google for this device">Details</summary>
     <ul>
@@ -14,6 +14,9 @@
       {% if device.registered_at_str %}<li>Registered: {{ device.registered_at_str }}</li>{% endif %}
       {% if device.imei %}<li>IMEI: {{ device.imei }}</li>{% endif %}
       {% if device.shared_with %}<li>Shared with: {{ device.shared_with | join(", ") }}</li>{% endif %}
+      {% if device.is_shared and not device.shared_with %}<li>Shared tracker</li>{% endif %}
+      {% if device.lost_mode %}<li>Lost mode: on</li>{% endif %}
+      {% if device.key_rotation_needed %}<li>Key rotation: needed</li>{% endif %}
     </ul>
   </details>
 {% endif %}

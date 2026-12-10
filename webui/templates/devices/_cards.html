@@ -10,6 +10,7 @@
         {% if device.alias %}<span class="device-card-alias" title="Local nickname, set from the Edit link below">{{ device.alias }}</span>{% endif %}
       </div>
       <div class="device-card-head-right">
+        {% include "devices/_flags.html" %}
         {% set status = device.staleness_display %}
         {% if status and status.state == "fresh" %}
           <span class="status-chip status-chip--fresh" title="Newest ping is {{ format_duration(status.age_s) }} old - counted fresh under {{ format_duration(status.threshold_s) }}"><i></i>Fresh</span>

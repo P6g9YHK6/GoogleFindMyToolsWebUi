@@ -58,6 +58,7 @@
       {% set status = device.staleness_display %}
       <td data-sort-value="{{ status.state if status else 'zz' }}">
         <div class="chip-row">
+          {% include "devices/_flags.html" %}
           {% if status and status.state == "fresh" %}
             <span class="status-chip status-chip--fresh" title="Newest ping is {{ format_duration(status.age_s) }} old - counted fresh under {{ format_duration(status.threshold_s) }}"><i></i>Fresh</span>
           {% elif status and status.state == "stale" %}

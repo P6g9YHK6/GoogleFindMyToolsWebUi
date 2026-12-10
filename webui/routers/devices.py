@@ -226,6 +226,9 @@ async def get_devices() -> list[dict]:
             ),
             "shared_with": shared_with,
             "phone_status": phone_status,
+            "lost_mode": bool(detail.get("lost_mode")),
+            "key_rotation_needed": bool(detail.get("key_rotation_needed")),
+            "is_shared": bool(detail.get("is_shared")),
         })
     return devices
 

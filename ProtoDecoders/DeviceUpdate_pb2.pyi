@@ -390,20 +390,47 @@ class DeviceTypeInformation(_message.Message):
     def __init__(self, deviceType: _Optional[_Union[SpotDeviceType, str]] = ...) -> None: ...
 
 class DeviceRegistration(_message.Message):
-    __slots__ = ("deviceTypeInformation", "encryptedUserSecrets", "manufacturer", "fastPairModelId", "pairDate", "model")
+    __slots__ = ("deviceTypeInformation", "isShared", "encryptedUserSecrets", "manufacturer", "fastPairModelId", "pairDate", "keyRotationInformation", "lostModeInformation", "model")
+    class KeyRotationInformation(_message.Message):
+        __slots__ = ("rotatedEIKs", "keyRotationNeeded")
+        class RotatedEIK(_message.Message):
+            __slots__ = ("encryptedEIK", "creationDate", "rotationRequestDate")
+            ENCRYPTEDEIK_FIELD_NUMBER: _ClassVar[int]
+            CREATIONDATE_FIELD_NUMBER: _ClassVar[int]
+            ROTATIONREQUESTDATE_FIELD_NUMBER: _ClassVar[int]
+            encryptedEIK: bytes
+            creationDate: _Common_pb2.Time
+            rotationRequestDate: _Common_pb2.Time
+            def __init__(self, encryptedEIK: _Optional[bytes] = ..., creationDate: _Optional[_Union[_Common_pb2.Time, _Mapping]] = ..., rotationRequestDate: _Optional[_Union[_Common_pb2.Time, _Mapping]] = ...) -> None: ...
+        ROTATEDEIKS_FIELD_NUMBER: _ClassVar[int]
+        KEYROTATIONNEEDED_FIELD_NUMBER: _ClassVar[int]
+        rotatedEIKs: _containers.RepeatedCompositeFieldContainer[DeviceRegistration.KeyRotationInformation.RotatedEIK]
+        keyRotationNeeded: bool
+        def __init__(self, rotatedEIKs: _Optional[_Iterable[_Union[DeviceRegistration.KeyRotationInformation.RotatedEIK, _Mapping]]] = ..., keyRotationNeeded: _Optional[bool] = ...) -> None: ...
+    class LostModeInformation(_message.Message):
+        __slots__ = ("lostModeEnabled",)
+        LOSTMODEENABLED_FIELD_NUMBER: _ClassVar[int]
+        lostModeEnabled: bool
+        def __init__(self, lostModeEnabled: _Optional[bool] = ...) -> None: ...
     DEVICETYPEINFORMATION_FIELD_NUMBER: _ClassVar[int]
+    ISSHARED_FIELD_NUMBER: _ClassVar[int]
     ENCRYPTEDUSERSECRETS_FIELD_NUMBER: _ClassVar[int]
     MANUFACTURER_FIELD_NUMBER: _ClassVar[int]
     FASTPAIRMODELID_FIELD_NUMBER: _ClassVar[int]
     PAIRDATE_FIELD_NUMBER: _ClassVar[int]
+    KEYROTATIONINFORMATION_FIELD_NUMBER: _ClassVar[int]
+    LOSTMODEINFORMATION_FIELD_NUMBER: _ClassVar[int]
     MODEL_FIELD_NUMBER: _ClassVar[int]
     deviceTypeInformation: DeviceTypeInformation
+    isShared: bool
     encryptedUserSecrets: EncryptedUserSecrets
     manufacturer: str
     fastPairModelId: str
     pairDate: int
+    keyRotationInformation: DeviceRegistration.KeyRotationInformation
+    lostModeInformation: DeviceRegistration.LostModeInformation
     model: str
-    def __init__(self, deviceTypeInformation: _Optional[_Union[DeviceTypeInformation, _Mapping]] = ..., encryptedUserSecrets: _Optional[_Union[EncryptedUserSecrets, _Mapping]] = ..., manufacturer: _Optional[str] = ..., fastPairModelId: _Optional[str] = ..., pairDate: _Optional[int] = ..., model: _Optional[str] = ...) -> None: ...
+    def __init__(self, deviceTypeInformation: _Optional[_Union[DeviceTypeInformation, _Mapping]] = ..., isShared: _Optional[bool] = ..., encryptedUserSecrets: _Optional[_Union[EncryptedUserSecrets, _Mapping]] = ..., manufacturer: _Optional[str] = ..., fastPairModelId: _Optional[str] = ..., pairDate: _Optional[int] = ..., keyRotationInformation: _Optional[_Union[DeviceRegistration.KeyRotationInformation, _Mapping]] = ..., lostModeInformation: _Optional[_Union[DeviceRegistration.LostModeInformation, _Mapping]] = ..., model: _Optional[str] = ...) -> None: ...
 
 class EncryptedUserSecrets(_message.Message):
     __slots__ = ("encryptedIdentityKey", "ownerKeyVersion", "encryptedAccountKey", "creationDate", "encryptedSha256AccountKeyPublicAddress")

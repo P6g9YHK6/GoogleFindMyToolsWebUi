@@ -454,3 +454,23 @@ def test_save_device_alerts_accepts_a_custom_hours_value(client, tmp_path, monke
     assert latest_values_store.get_device_staleness(FAKE_CANONIC_ID)["threshold_s"] == 5 * 3600
 
 
+
+
+def test_devices_table_shows_lost_and_key_rotation_chips(client, monkeypatch):
+    import webui.routers.devices as devices_router
+    from webui import deps
+
+    real = devices_router.get_device_details
+
+    def flagged(device_list):
+        details = real(device_list)
+        for d in details:
+            d["lost_mode"] = True
+            d["key_rotation_needed"] = True
+        return details
+
+    monkeypatch.setattr(devices_router, "get_device_details", flagged)
+    deps.device_list_cache.invalidate()
+    resp = client.get("/devices/table")
+    assert "status-chip--lost" in resp.text
+    assert "Key rotation: needed" in resp.text

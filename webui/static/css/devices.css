@@ -133,6 +133,11 @@
   background: color-mix(in srgb, var(--text-muted) var(--tint-medium), transparent);
 }
 
+.status-chip--lost {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) var(--tint-medium), transparent);
+}
+
 .status-chip--neutral {
   color: var(--text-muted);
   background: var(--surface-alt);

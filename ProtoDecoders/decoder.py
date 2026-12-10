@@ -116,6 +116,7 @@ def get_device_details(device_list) -> list[dict]:
         image_url = device.imageInformation.imageUrl if device.HasField("imageInformation") else None
 
         manufacturer = model = carrier = codename = imei = device_type = None
+        lost_mode = key_rotation_needed = is_shared = False
         type_id = None
         registered_at = None
         if is_phone and device.HasField("hardwareInfo"):
@@ -129,6 +130,9 @@ def get_device_details(device_list) -> list[dict]:
                 registered_at = hw.registrationTime.seconds
         elif device.information.HasField("deviceRegistration"):
             reg = device.information.deviceRegistration
+            lost_mode = reg.lostModeInformation.lostModeEnabled
+            key_rotation_needed = reg.keyRotationInformation.keyRotationNeeded
+            is_shared = reg.isShared
             manufacturer = reg.manufacturer or None
             model = reg.model or None
             if reg.HasField("deviceTypeInformation"):
@@ -161,6 +165,9 @@ def get_device_details(device_list) -> list[dict]:
                 "manufacturer": manufacturer, "model": model, "carrier": carrier, "codename": codename,
                 "imei": imei, "registered_at": registered_at, "access": access,
                 "android_id": android_id,
+                # Spot-derived registration flags (see DeviceRegistration in
+                # DeviceUpdate.proto) - always False for phones.
+                "lost_mode": lost_mode, "key_rotation_needed": key_rotation_needed, "is_shared": is_shared,
             })
     return result
 
