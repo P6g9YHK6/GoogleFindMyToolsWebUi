@@ -266,6 +266,10 @@ def parse_endpoints_form(form: FormData, existing_endpoints: list[dict]) -> tupl
             errors.append(f"Endpoint {len(endpoints) + 1}: \"{cron_expr}\" is not a valid cron expression")
         entry["cron"] = cron_expr or scheduler.DEFAULT_CRON
 
+        # "normal" is the default and isn't persisted.
+        if field("locate_mode", "normal") == "advanced":
+            entry["locate_mode"] = "advanced"
+
         if field("skip_if_close", "0") == "1":
             entry["skip_if_close"] = True
             try:

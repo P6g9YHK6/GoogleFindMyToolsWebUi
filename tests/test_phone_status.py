@@ -97,7 +97,7 @@ def test_with_phone_status_without_an_answer_changes_nothing():
     assert deps.with_phone_status(locations, None) is locations
 
 
-def test_locate_asks_phones_only(monkeypatch):
+def test_locate_asks_phones_only_and_only_when_requested(monkeypatch):
     calls = []
     monkeypatch.setattr(deps, "get_location_data_for_device", lambda *a: [{"latitude": 1.0, "longitude": 2.0}])
     monkeypatch.setattr(deps, "get_phone_status", lambda android_id, *a: calls.append(android_id) or {"battery_pct": 9})
@@ -105,18 +105,18 @@ def test_locate_asks_phones_only(monkeypatch):
         {"canonic_id": "phone", "is_phone": True, "android_id": 42},
         {"canonic_id": "tag", "is_phone": False, "android_id": None},
     ])
-    monkeypatch.setattr(deps.settings_store, "load", lambda: {"phone_status": True})
 
-    assert deps._locate_with_phone_status("tag", "Tag", 5) == [{"latitude": 1.0, "longitude": 2.0}]
-    assert deps._locate_with_phone_status("phone", "Phone", 5)[0]["battery_pct"] == 9
+    assert deps._locate_with_phone_status("tag", "Tag", 5, True) == [{"latitude": 1.0, "longitude": 2.0}]
+    assert deps._locate_with_phone_status("phone", "Phone", 5, False) == [{"latitude": 1.0, "longitude": 2.0}]
+    assert deps._locate_with_phone_status("phone", "Phone", 5, True)[0]["battery_pct"] == 9
     assert calls == [42]
 
 
-def test_locate_skips_phone_status_when_turned_off(monkeypatch):
-    monkeypatch.setattr(deps, "get_location_data_for_device", lambda *a: [])
-    monkeypatch.setattr(deps, "get_phone_status", lambda *a: (_ for _ in ()).throw(AssertionError("asked")))
-    monkeypatch.setattr(deps.settings_store, "load", lambda: {"phone_status": False})
-    assert deps._locate_with_phone_status("phone", "Phone", 5) == []
+def test_scheduled_locate_is_advanced_only_for_an_advanced_endpoint():
+    from webui import scheduler
+    assert scheduler.wants_phone_status({"locate_mode": "advanced"}) is True
+    assert scheduler.wants_phone_status({"locate_mode": "normal"}) is False
+    assert scheduler.wants_phone_status({}) is False
 
 
 def test_forwarding_context_offers_the_phone_values():
@@ -125,3 +125,18 @@ def test_forwarding_context_offers_the_phone_values():
     assert ctx["wifi_ssid"] == "HomeNet"
     assert ctx["sim_name"] == ""
     assert build_context({}, {}, "Tag")["battery_pct"] == ""
+
+
+def test_endpoint_form_saves_only_an_advanced_request():
+    from starlette.datastructures import FormData
+
+    from webui.forwarders.settings_service import parse_endpoints_form
+
+    def form(mode):
+        return FormData([("ep_order", "0"), ("ep-0-url", "https://example.invalid/x"),
+                         ("ep-0-cron", "*/5 * * * *"), ("ep-0-locate_mode", mode)])
+
+    [advanced], _ = parse_endpoints_form(form("advanced"), [])
+    [normal], _ = parse_endpoints_form(form("normal"), [])
+    assert advanced["locate_mode"] == "advanced"
+    assert "locate_mode" not in normal

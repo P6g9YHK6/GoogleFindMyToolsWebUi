@@ -33,13 +33,19 @@ _consecutive_locate_failures: dict[str, int] = {}
 _last_locate_failure_reason: dict[str, str] = {}
 
 
-async def _locate_with_retries(canonic_id: str, name: str) -> list:
+def wants_phone_status(endpoint_cfg: dict) -> bool:
+    """An endpoint's "Request: Advanced" choice - see
+    settings/_endpoint_fields.html."""
+    return endpoint_cfg.get("locate_mode") == "advanced"
+
+
+async def _locate_with_retries(canonic_id: str, name: str, phone_status: bool = False) -> list:
     for _ in range(_LOCATE_RETRY_ATTEMPTS - 1):
         try:
-            return await locate_device(canonic_id, name)
+            return await locate_device(canonic_id, name, phone_status=phone_status)
         except Exception:
             await asyncio.sleep(_LOCATE_RETRY_DELAY_SECONDS)
-    return await locate_device(canonic_id, name)
+    return await locate_device(canonic_id, name, phone_status=phone_status)
 
 
 def _record_locate_failure(canonic_id: str, name: str, error: Exception) -> None:
@@ -149,7 +155,10 @@ async def _poll_device(canonic_id: str):
             locations = []
         else:
             try:
-                locations = await _locate_with_retries(canonic_id, name)
+                # One locate serves every endpoint due now, so it's an
+                # advanced one if any of them asks for it.
+                phone_status = any(wants_phone_status(endpoints[i]) for i in due_indices)
+                locations = await _locate_with_retries(canonic_id, name, phone_status)
             except Exception as e:
                 locations = []
                 _record_locate_failure(canonic_id, name, e)
@@ -266,7 +275,7 @@ async def forward_now(canonic_id: str, index: int) -> dict | None:
     url, merged = _merged_endpoint(canonic_id, endpoint_cfg)
 
     try:
-        locations = await locate_device(canonic_id, name)
+        locations = await locate_device(canonic_id, name, phone_status=wants_phone_status(endpoint_cfg))
     except Exception as e:
         locations = []
         logger.warning("Locate failed for %s: %s", name, e)

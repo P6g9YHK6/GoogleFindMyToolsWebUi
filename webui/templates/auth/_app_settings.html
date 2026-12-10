@@ -59,13 +59,12 @@
 
   <fieldset>
     <legend>Phone status</legend>
-    <p class="field-hint">On every locate of an Android phone, also ask the phone itself for its battery level,
-       the Wi-Fi network it's on and its SIM name, plus its own location fix. Shown on the Devices page and
-       available to forwarding endpoints as {{ '{{battery_pct}}' }}, {{ '{{wifi_ssid}}' }} and {{ '{{sim_name}}' }}.
-       Costs one extra request per phone locate.</p>
+    <p class="field-hint">When you press Locate on an Android phone, also ask the phone itself for its battery
+       level, the Wi-Fi network it's on and its SIM name, plus its own location fix (the phone gets pinged).
+       Scheduled polls do this per forwarding endpoint instead: its Request setting, Normal or Advanced.</p>
     <label class="checkbox-label">
       <input type="checkbox" name="phone_status" value="1" {% if app_settings.phone_status | default(true) %}checked{% endif %}>
-      Ask phones for their status on each locate
+      Ask phones for their status on a manual Locate
     </label>
   </fieldset>
 

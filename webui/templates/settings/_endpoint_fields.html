@@ -137,6 +137,15 @@
         <option value="" {% if cron_value not in cron_preset_values %}selected{% endif %}>Custom…</option>
       </select>
     </label>
+    <label>Request
+      <select name="ep-{{ idx }}-locate_mode">
+        <option value="normal" {% if endpoint.locate_mode != "advanced" %}selected{% endif %}>Normal: Google's stored reports</option>
+        <option value="advanced" {% if endpoint.locate_mode == "advanced" %}selected{% endif %}>Advanced: also ask the phone itself</option>
+      </select>
+    </label>
+    <p class="field-hint">Android phones only. Advanced also asks the phone for its battery, Wi-Fi network, SIM name
+       and its own fix ({{ '{{battery_pct}}' }}, {{ '{{wifi_ssid}}' }}, {{ '{{sim_name}}' }}) - the phone gets pinged
+       each time. Trackers ignore this.</p>
 
     <details class="cron-advanced" {% if cron_value not in cron_preset_values %}open{% endif %}>
       <summary>Advanced: custom cron schedule</summary>

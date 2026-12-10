@@ -98,9 +98,9 @@ def with_phone_status(locations: list[dict], status: dict | None) -> list[dict]:
     return merged
 
 
-def _locate_with_phone_status(canonic_id: str, name: str, timeout: float) -> list[dict]:
+def _locate_with_phone_status(canonic_id: str, name: str, timeout: float, phone_status: bool) -> list[dict]:
     locations = get_location_data_for_device(canonic_id, name, timeout)
-    if not settings_store.load().get("phone_status", True):
+    if not phone_status:
         return locations
     try:
         android_id = _android_id_for(canonic_id)
@@ -112,7 +112,11 @@ def _locate_with_phone_status(canonic_id: str, name: str, timeout: float) -> lis
     return with_phone_status(locations, get_phone_status(android_id, name, timeout))
 
 
-async def locate_device(canonic_id: str, name: str, timeout: float = config.LOCATE_TIMEOUT_S):
+async def locate_device(canonic_id: str, name: str, timeout: float = config.LOCATE_TIMEOUT_S,
+                        phone_status: bool = False):
+    """phone_status: also ask an Android phone itself for its battery,
+    Wi-Fi, SIM and own fix (an "advanced" request - it pings the phone).
+    No effect on trackers."""
     if demo_mode.is_demo_mode():
         return demo_data.fake_locate_result(canonic_id)
 
@@ -124,9 +128,11 @@ async def locate_device(canonic_id: str, name: str, timeout: float = config.LOCA
     # not once per caller.
     async def _fetch():
         async with _locate_semaphore:
-            return await run_blocking(_locate_with_phone_status, canonic_id, name, timeout)
+            return await run_blocking(_locate_with_phone_status, canonic_id, name, timeout, phone_status)
 
-    return await locate_coalescer.get_or_fetch(canonic_id, _fetch)
+    # A plain locate must never join an advanced one's result (or the other
+    # way round), so they coalesce separately.
+    return await locate_coalescer.get_or_fetch(f"{canonic_id}|phone" if phone_status else canonic_id, _fetch)
 
 
 async def locate_device_with_capture(canonic_id: str, name: str, timeout: float = config.LOCATE_TIMEOUT_S,

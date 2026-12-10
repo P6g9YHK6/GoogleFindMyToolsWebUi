@@ -96,7 +96,7 @@ def test_send_now_route_reflects_this_devices_label_chips(client, monkeypatch):
 
     _sync_device_meta(client, monkeypatch, is_phone=True, carrier="T-Mobile")  # sets up endpoint 0 too
 
-    async def fake_locate_device(canonic_id, name, timeout=None):
+    async def fake_locate_device(canonic_id, name, timeout=None, phone_status=False):
         return [{"is_semantic": False, "latitude": 1.0, "longitude": 2.0, "time": 1}]
 
     monkeypatch.setattr(scheduler, "locate_device", fake_locate_device)
@@ -846,7 +846,7 @@ def test_send_now_forwards_immediately_bypassing_schedule_and_skip(client, monke
     # would normally skip this fix - see latest_values_store, not config_store
     latest_values_store.set_endpoint_state(FAKE_CANONIC_ID, "http://x/", {"last_sent_lat": 1.0, "last_sent_lon": 2.0})
 
-    async def fake_locate_device(canonic_id, name, timeout=None):
+    async def fake_locate_device(canonic_id, name, timeout=None, phone_status=False):
         return [{"is_semantic": False, "latitude": 1.0, "longitude": 2.0, "time": 1}]
 
     monkeypatch.setattr(scheduler, "locate_device", fake_locate_device)
