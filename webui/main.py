@@ -36,6 +36,7 @@ from webui.routers import (
     manage,
     metrics,
     register,
+    scout,
     settings,
     sound,
     tools,
@@ -108,6 +109,7 @@ app.include_router(locate.router)
 app.include_router(sound.router)
 app.include_router(manage.router)
 app.include_router(tools.router)
+app.include_router(scout.router)
 app.include_router(register.router)
 app.include_router(firmware.router)
 app.include_router(auth.router)
