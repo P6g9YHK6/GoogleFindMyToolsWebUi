@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request
 from NovaApi.ListDevices.nbe_list_devices import request_device_list
 from ProtoDecoders.decoder import get_device_details, parse_device_list_protobuf
 from webui import (
+    apple_findmy,
     crypto_status,
     demo_data,
     demo_mode,
@@ -143,6 +144,13 @@ async def get_devices() -> list[dict]:
             return get_device_details(parse_device_list_protobuf(result_hex))
 
         device_details = await run_blocking(device_list_cache.get_or_fetch, _fetch)
+    if demo_mode.is_demo_mode() or demo_mode.devices_placeholder_active():
+        apple_keys = {}
+    else:
+        # Tags only on Apple's network (webui/apple_findmy.py) aren't in
+        # Google's list.
+        device_details = [*device_details, *apple_findmy.extra_device_details()]
+        apple_keys = apple_findmy.all_keys()
 
     devices = []
     for detail in device_details:
@@ -236,6 +244,8 @@ async def get_devices() -> list[dict]:
             "shared_with": shared_with,
             "phone_status": phone_status,
             "crypto": crypto_status.chip(canonic_id),
+            # Which networks this tag is found on (Apple key: webui/apple_findmy.py).
+            "networks": detail.get("networks") or (["google", "apple"] if canonic_id in apple_keys else ["google"]),
             "stats": device_stats.get(canonic_id),
             "lost_mode": bool(detail.get("lost_mode")),
             "lost_contact": lost_mode.device_contact_override(canonic_id) or {},

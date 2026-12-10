@@ -17,9 +17,10 @@ FIELDS: list[tuple[str, str]] = [
     ("aggregated", "Aggregated"),
     ("semantic", "Semantic"),
     ("phone", "Phone's own fix"),
+    ("apple", "Apple Find My"),
 ]
 
-_STATUS_KEYS = {"CROWDSOURCED": "crowdsourced", "AGGREGATED": "aggregated", "SEMANTIC": "semantic", "PHONE": "phone"}
+_STATUS_KEYS = {"CROWDSOURCED": "crowdsourced", "AGGREGATED": "aggregated", "SEMANTIC": "semantic", "PHONE": "phone", "APPLE": "apple"}
 
 
 def _bump(canonic_id: str, counts: dict[str, int]) -> None:

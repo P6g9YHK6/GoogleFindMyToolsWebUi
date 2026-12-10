@@ -44,6 +44,8 @@ def _defaults() -> dict:
         # Contact info a finder sees for a tracker in lost mode, unless the
         # device sets its own (see webui/lost_mode.py).
         "lost_contact": {"phone_number": "", "message": "", "email": ""},
+        # Empty: FindMy.py's built-in anisette (see webui/apple_findmy.py).
+        "apple_anisette_url": "",
     }
 
 

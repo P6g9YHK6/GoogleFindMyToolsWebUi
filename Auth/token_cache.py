@@ -121,12 +121,25 @@ def get_cached_values_with_prefix(prefix: str) -> dict:
     return {name: _decrypt(value) for name, value in _load().items() if name.startswith(prefix)}
 
 
+# Kept by clear_all_cached_values: the Apple side (webui/apple_findmy.py) -
+# its own account, and tag private keys that can't be recovered once lost.
+_KEPT_ON_CLEAR_PREFIX = "apple_"
+
+
 def clear_all_cached_values():
-    """Wipes every cached credential (aas_token, fcm_credentials, shared_key,
-    owner_key, username, ...), e.g. for the web UI's "Clear credentials"
-    button. Writes an empty object rather than deleting the file, matching
-    what get_cached_value/set_cached_value already expect to find."""
-    _save({})
+    """Wipes every cached Google credential (aas_token, fcm_credentials,
+    shared_key, owner_key, username, ...), e.g. for the web UI's "Clear
+    credentials" button. Writes an empty object rather than deleting the
+    file, matching what get_cached_value/set_cached_value already expect to
+    find. Apple entries stay (see _KEPT_ON_CLEAR_PREFIX)."""
+    kept = {name: value for name, value in _load().items() if name.startswith(_KEPT_ON_CLEAR_PREFIX)}
+    _save(kept)
+
+
+def delete_cached_value(name: str):
+    data = _load(strict=True)
+    if data.pop(name, None) is not None:
+        _save(data)
 
 
 def set_cached_value(name: str, value):

@@ -354,6 +354,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // The phone's own answer to a status request (webui/deps.py's
     // with_phone_status), not a report Google stored.
     else if (loc.status === "PHONE") tags.push("phone's own fix");
+    else if (loc.status === "APPLE") tags.push("Apple Find My");
     else if (loc.is_own_report) tags.push("own report");
     else if (loc.status) tags.push(String(loc.status).toLowerCase().replace(/_/g, " "));
     if (!loc.is_semantic && loc.accuracy) tags.push(formatAccuracy(loc.accuracy));

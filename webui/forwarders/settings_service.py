@@ -14,7 +14,7 @@ from starlette.datastructures import FormData
 
 from NovaApi.ListDevices.nbe_list_devices import request_device_list
 from ProtoDecoders.decoder import get_device_details, parse_device_list_protobuf
-from webui import demo_data, demo_mode, device_location_store, scheduler
+from webui import apple_findmy, demo_data, demo_mode, device_location_store, scheduler
 from webui.deps import run_blocking
 from webui.device_list_cache import device_list_cache
 from webui.forwarders import build_context, config_store, device_label_variables, latest_values_store, policy
@@ -87,6 +87,7 @@ async def rows(overrides: dict[str, dict] | None = None, saved_id: str | None = 
         # device_list_cache slot, so both have to ask for the same shape,
         # even though only name/canonic_id are actually used below.
         device_details = await run_blocking(device_list_cache.get_or_fetch, _fetch)
+        device_details = [*device_details, *apple_findmy.extra_device_details()]
     devices = config_store.all_devices()
 
     result = []

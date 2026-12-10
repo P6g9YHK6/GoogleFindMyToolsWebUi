@@ -108,8 +108,9 @@
    managed from the phone itself. #}
 {% if not device.is_phone %}
 <details class="device-details device-manage">
-  <summary title="Lost mode, the contact info a finder sees, renaming and removing this tracker - all changed in your Google account">Manage</summary>
+  <summary title="Lost mode, the contact info a finder sees, renaming, removing, and its Apple Find My key">Manage</summary>
 
+  {% if "google" in (device.networks or ["google"]) %}
   <div class="manage-block">
     <p class="manage-title">Lost mode <span class="status-chip {{ 'status-chip--lost' if device.lost_mode else 'status-chip--neutral' }}"><i></i>{{ 'On' if device.lost_mode else 'Off' }}</span></p>
     <p class="field-hint">While it's on, anyone whose phone spots the tracker can see the contact info below, and every
@@ -160,5 +161,26 @@
     </label>
     <button type="submit" class="btn-outline-danger">Remove tracker</button>
   </form>
+  {% endif %}
+
+  {% set has_apple = "apple" in (device.networks or []) %}
+  <form class="manage-block" hx-post="/devices/{{ device.canonic_id }}/apple-key{{ '/remove' if has_apple else '' }}"
+        hx-target="#device-table" hx-swap="innerHTML">
+    <p class="manage-title">Apple Find My
+      {% if has_apple %}<span class="status-chip status-chip--fresh"><i></i>Key linked</span>{% endif %}</p>
+    {% if has_apple %}
+      <p class="field-hint">This tag's Apple reports are fetched with every locate (needs the Apple account on the
+         Config page).</p>
+      <button type="submit" class="btn-outline-danger">Remove Apple key</button>
+    {% else %}
+      <p class="field-hint">For a tag that also advertises on Apple's network: paste its private key (base64, as
+         OpenHaystack or FindMy.py export it) to fetch its Apple reports too.</p>
+      <label>Private key
+        <input type="password" name="private_key" autocomplete="off" spellcheck="false" required>
+      </label>
+      <button type="submit" class="btn-secondary">Link Apple key</button>
+    {% endif %}
+  </form>
+
 </details>
 {% endif %}

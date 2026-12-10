@@ -9,7 +9,7 @@ from NovaApi.ListDevices.nbe_list_devices import request_device_list
 from NovaApi.query_throttle import query_throttle
 from ProtoDecoders.decoder import get_device_details, parse_device_list_protobuf
 from SpotApi.CreateBleDevice.create_ble_device import register_esp32
-from webui import config, crypto_status, demo_data, demo_mode, device_stats, settings_store
+from webui import apple_findmy, config, crypto_status, demo_data, demo_mode, device_stats, settings_store
 from webui.device_list_cache import device_list_cache
 from webui.locate_coalescer import locate_coalescer
 
@@ -59,7 +59,21 @@ def fetch_device_details() -> list[dict]:
     shared day-long cache (see webui/device_list_cache.py)."""
     def _fetch():
         return get_device_details(parse_device_list_protobuf(request_device_list()))
-    return device_list_cache.get_or_fetch(_fetch)
+    return device_list_cache.get_or_fetch(_fetch) + apple_findmy.extra_device_details()
+
+
+async def _with_apple_report(canonic_id: str, name: str, locations: list[dict]) -> list[dict]:
+    """Adds the newest Apple Find My report for a tag that also has an Apple
+    key (see webui/apple_findmy.py) - an Apple hiccup never costs the
+    Google result."""
+    try:
+        report = await apple_findmy.fetch_location(canonic_id)
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Apple Find My fetch failed for %s: %s", name, e)
+        return locations
+    if report is None:
+        return locations
+    return sorted([*locations, report], key=lambda loc: loc.get("time") or 0, reverse=True)
 
 
 def _android_id_for(canonic_id: str) -> int | None:
@@ -134,6 +148,11 @@ async def locate_device(canonic_id: str, name: str, timeout: float = config.LOCA
     # inside the coalesced fetch, so it's only held once per actual fetch,
     # not once per caller.
     async def _fetch():
+        if canonic_id.startswith(apple_findmy.APPLE_ID_PREFIX):
+            # Only on Apple's network - nothing to ask Google.
+            locations = await _with_apple_report(canonic_id, name, [])
+            device_stats.record_result(canonic_id, locations)
+            return locations
         async with _locate_semaphore:
             try:
                 locations = await run_blocking(_locate_with_phone_status, canonic_id, name, timeout, phone_status)
@@ -141,10 +160,14 @@ async def locate_device(canonic_id: str, name: str, timeout: float = config.LOCA
                 crypto_status.record_failure(canonic_id, name, e)
                 device_stats.record_failure(canonic_id)
                 raise
+        # Crypto status is about the Google reports only, so judged before
+        # any Apple report joins them.
+        google_found = bool(locations)
+        locations = await _with_apple_report(canonic_id, name, locations)
         device_stats.record_result(canonic_id, locations)
         # An empty result (no reports, or a timeout) says nothing about the
         # keys either way.
-        if locations:
+        if google_found:
             crypto_status.record_ok(canonic_id, name)
         return locations
 

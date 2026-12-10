@@ -18,4 +18,21 @@
   </form>
   <div id="eid-result"></div>
 </section>
+
+<section class="tool-card">
+  <h2>Add an Apple Find My tag</h2>
+  <p>A tag that only advertises on Apple's network (OpenHaystack, macless-haystack, a FindMy.py key...). Paste
+     its private key; the tag then shows up on the Devices page and is located through the Apple account on
+     the Config page. For a tag on both networks, link the key from that device's Manage section instead.</p>
+  <form hx-post="/tools/apple-tag" hx-target="#apple-tag-result" hx-swap="innerHTML">
+    <label>Name
+      <input type="text" name="name" maxlength="60" placeholder="Bike tag">
+    </label>
+    <label>Private key (base64)
+      <input type="password" name="private_key" autocomplete="off" spellcheck="false" required>
+    </label>
+    <button type="submit">Add tag</button>
+  </form>
+  <div id="apple-tag-result"></div>
+</section>
 {% endblock %}

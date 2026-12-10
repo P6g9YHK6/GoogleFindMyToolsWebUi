@@ -27,6 +27,7 @@ from webui import (
 from webui.auth_middleware import BasicAuthMiddleware
 from webui.forwarders import config_store
 from webui.routers import (
+    apple,
     auth,
     debug_export,
     devices,
@@ -110,6 +111,7 @@ app.include_router(sound.router)
 app.include_router(manage.router)
 app.include_router(tools.router)
 app.include_router(scout.router)
+app.include_router(apple.router)
 app.include_router(register.router)
 app.include_router(firmware.router)
 app.include_router(auth.router)

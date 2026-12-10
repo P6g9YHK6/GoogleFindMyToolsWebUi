@@ -1,0 +1,53 @@
+{# Apple Find My account card on the Config page (webui/routers/apple.py). #}
+{% if error %}<p class="form-error">{{ error }}</p>{% endif %}
+{% if notice %}<p class="field-hint">{{ notice }}</p>{% endif %}
+
+{% if apple.state == "demo" %}
+  <p>Apple sign-in is disabled on this demo instance.</p>
+
+{% elif apple.state == "signed_in" %}
+  <p>Signed in{% if apple.account %} as <span class="blur-sensitive" tabindex="0" title="Hover or focus to reveal">{{ apple.account }}</span>{% endif %}.
+     Tags with an Apple key get their Apple Find My reports on every locate.</p>
+  <button type="button" class="btn-outline-danger" hx-post="/apple/sign-out" hx-target="#apple-account" hx-swap="innerHTML">Sign out of Apple</button>
+
+{% elif apple.state == "needs_2fa" %}
+  <p>Apple wants a second factor. Pick where to get the code, then enter it.</p>
+  {% for method in apple.methods %}
+    <form class="apple-2fa" hx-post="/apple/2fa/request" hx-target="#apple-account" hx-swap="innerHTML">
+      <input type="hidden" name="method" value="{{ loop.index0 }}">
+      <button type="submit" class="btn-secondary">Send: {{ method }}</button>
+    </form>
+  {% endfor %}
+  <form class="apple-2fa" hx-post="/apple/2fa/submit" hx-target="#apple-account" hx-swap="innerHTML">
+    {% if apple.methods | length > 1 %}
+      <label>Code from
+        <select name="method">
+          {% for method in apple.methods %}<option value="{{ loop.index0 }}">{{ method }}</option>{% endfor %}
+        </select>
+      </label>
+    {% else %}
+      <input type="hidden" name="method" value="0">
+    {% endif %}
+    <label>Code
+      <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required>
+    </label>
+    <button type="submit">Verify</button>
+  </form>
+
+{% else %}
+  <p>Not signed in. Needed only for tags that also advertise on Apple's Find My network.</p>
+  <form class="apple-signin" hx-post="/apple/sign-in" hx-target="#apple-account" hx-swap="innerHTML"
+        hx-indicator="#apple-spinner">
+    <label>Apple ID
+      <input type="email" name="apple_id" autocomplete="username" required>
+    </label>
+    <label>Password
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <button type="submit">Sign in to Apple</button>
+    <span id="apple-spinner" class="action-spinner htmx-indicator" aria-hidden="true"></span>
+  </form>
+  <p class="field-hint">The first sign-in downloads Apple's attestation libraries (a few MB) and can take a
+     minute. A dedicated Apple ID is a good idea: the password is kept in secrets.json so the session can
+     be refreshed.</p>
+{% endif %}

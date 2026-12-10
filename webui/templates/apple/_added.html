@@ -1,0 +1,6 @@
+{% if error %}
+  <p class="form-error">{{ error }}</p>
+{% else %}
+  <p class="flash flash--ok"><svg class="icon icon-sm"><use href="#i-check"/></svg>Added {{ name }}. It shows up on the
+     Devices page; give it forwarding endpoints there like any other device.</p>
+{% endif %}
