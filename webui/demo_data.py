@@ -182,6 +182,11 @@ _ENDPOINTS: dict[str, list[dict]] = {
 }
 
 
+_PHONE_STATUS: dict[str, dict] = {
+    "demo-reverse-engineered-pixel": {"battery_pct": 76, "wifi_ssid": "Definitely Not Google", "sim_name": "Personal"},
+}
+
+
 def _location_for(spec: dict) -> dict:
     """Same shape as NovaApi/ExecuteAction/LocateTracker/decrypt_locations.py's
     decrypt_location_response_locations() produces for one non-semantic
@@ -194,6 +199,11 @@ def _location_for(spec: dict) -> dict:
         "time": fix_time, "is_semantic": False, "semantic_name": None,
         "status": "LAST_KNOWN", "accuracy": spec["accuracy"], "is_own_report": True,
         "map_links": create_map_links(lat, lon),
+        # A phone's own answer to a status request (see webui/deps.py's
+        # with_phone_status): its fix is marked PHONE and every location
+        # carries the battery/Wi-Fi/SIM values.
+        **({"status": "PHONE", "status_id": None, **_PHONE_STATUS[spec["canonic_id"]]}
+           if spec["canonic_id"] in _PHONE_STATUS else {}),
     }
 
 

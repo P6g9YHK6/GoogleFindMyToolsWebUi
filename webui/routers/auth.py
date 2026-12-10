@@ -108,10 +108,11 @@ _APP_SETTINGS_SCHEMA: dict[str, Callable[[Any], Any]] = {
     "apprise_notify_level": str,
     "semantic_location_map": _to_semantic_map,
     "general_outage_hours": float,
+    "phone_status": lambda v: v if isinstance(v, bool) else str(v).strip().lower() in ("1", "true", "yes", "on"),
 }
 # Added after the others - a YAML edit written before it existed (or just
 # leaving it out) keeps the current value instead of failing "missing key".
-_OPTIONAL_APP_SETTINGS = {"general_outage_hours"}
+_OPTIONAL_APP_SETTINGS = {"general_outage_hours", "phone_status"}
 
 router = APIRouter()
 
@@ -181,6 +182,7 @@ async def save_app_settings(
         "apprise_notify_level": apprise_notify_level,
         "semantic_location_map": _parse_semantic_map_form(form),
         "general_outage_hours": max(0.0, general_outage_hours),
+        "phone_status": form.get("phone_status") == "1",
     }
     _apply_app_settings(app_settings)
 

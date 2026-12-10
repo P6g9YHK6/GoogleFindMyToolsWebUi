@@ -66,6 +66,7 @@
           {% if not device.alerts_status.enabled %}
             <span class="status-chip status-chip--off" title="No alert will be sent, no matter how old this device's newest ping gets"><i></i>Tracking off</span>
           {% endif %}
+          {% include "devices/_phone_status.html" %}
         </div>
       </td>
       <td class="location-cell" id="locate-result-{{ loop.index }}">

@@ -37,6 +37,9 @@ def _defaults() -> dict:
         # webui/staleness.py's check_general_outage warns (a Google-side
         # outage looks like every tracker going quiet at once). 0 = off.
         "general_outage_hours": 0,
+        # Ask each phone for its battery, Wi-Fi and SIM (and its own fix)
+        # on every locate - see NovaApi/ExecuteAction/LocatePhone.
+        "phone_status": True,
     }
 
 

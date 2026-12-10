@@ -360,3 +360,17 @@
   margin-top: 0.3rem;
   box-shadow: none;
 }
+
+/* Phone battery / Wi-Fi / SIM chips (devices/_phone_status.html). */
+.phone-chip {
+  margin-bottom: 0;
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone-chip--low {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) var(--tint-medium), transparent);
+}

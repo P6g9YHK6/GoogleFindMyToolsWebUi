@@ -351,9 +351,14 @@ document.addEventListener("DOMContentLoaded", () => {
     // (hardcoded at decode time, see decrypt_locations.py) - call out its
     // actual semantic name instead, that's the meaningful thing here.
     if (loc.is_semantic) tags.push(loc.semantic_name ? `mapped: ${loc.semantic_name}` : "semantic");
+    // The phone's own answer to a status request (webui/deps.py's
+    // with_phone_status), not a report Google stored.
+    else if (loc.status === "PHONE") tags.push("phone's own fix");
     else if (loc.is_own_report) tags.push("own report");
     else if (loc.status) tags.push(String(loc.status).toLowerCase().replace(/_/g, " "));
     if (!loc.is_semantic && loc.accuracy) tags.push(formatAccuracy(loc.accuracy));
+    if (loc.battery_pct != null) tags.push(`battery ${loc.battery_pct}%`);
+    if (loc.wifi_ssid) tags.push(`Wi-Fi ${loc.wifi_ssid}`);
     if (source) tags.push(source);
 
     const coords = `${Number(loc.latitude).toFixed(5)}, ${Number(loc.longitude).toFixed(5)}`;

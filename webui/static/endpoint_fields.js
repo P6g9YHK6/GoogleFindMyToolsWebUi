@@ -15,6 +15,7 @@
   const SAMPLE_VALUES = {
     latitude: "48.8566", longitude: "2.3522", altitude_m: "35", accuracy_m: "12",
     status: "CROWDSOURCED", own_report: "false",
+    battery_pct: "76", wifi_ssid: "HomeNet", sim_name: "Work",
     // current_timestamp isn't a fixed sample like the rest of these - it's
     // "right now" by definition, so the preview computes it fresh below
     // instead of hardcoding a value that would just go stale.

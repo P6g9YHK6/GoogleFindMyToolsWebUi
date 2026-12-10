@@ -182,14 +182,30 @@ class GcmCloudMessagingIdProtobuf(_message.Message):
     def __init__(self, id: _Optional[str] = ...) -> None: ...
 
 class ExecuteActionType(_message.Message):
-    __slots__ = ("locateTracker", "startSound", "stopSound")
+    __slots__ = ("phoneRing", "phoneLocate", "phoneStopRing", "locateTracker", "startSound", "stopSound")
+    PHONERING_FIELD_NUMBER: _ClassVar[int]
+    PHONELOCATE_FIELD_NUMBER: _ClassVar[int]
+    PHONESTOPRING_FIELD_NUMBER: _ClassVar[int]
     LOCATETRACKER_FIELD_NUMBER: _ClassVar[int]
     STARTSOUND_FIELD_NUMBER: _ClassVar[int]
     STOPSOUND_FIELD_NUMBER: _ClassVar[int]
+    phoneRing: ExecuteActionPhoneAction
+    phoneLocate: ExecuteActionPhoneLocate
+    phoneStopRing: ExecuteActionPhoneAction
     locateTracker: ExecuteActionLocateTrackerType
     startSound: ExecuteActionSoundType
     stopSound: ExecuteActionSoundType
-    def __init__(self, locateTracker: _Optional[_Union[ExecuteActionLocateTrackerType, _Mapping]] = ..., startSound: _Optional[_Union[ExecuteActionSoundType, _Mapping]] = ..., stopSound: _Optional[_Union[ExecuteActionSoundType, _Mapping]] = ...) -> None: ...
+    def __init__(self, phoneRing: _Optional[_Union[ExecuteActionPhoneAction, _Mapping]] = ..., phoneLocate: _Optional[_Union[ExecuteActionPhoneLocate, _Mapping]] = ..., phoneStopRing: _Optional[_Union[ExecuteActionPhoneAction, _Mapping]] = ..., locateTracker: _Optional[_Union[ExecuteActionLocateTrackerType, _Mapping]] = ..., startSound: _Optional[_Union[ExecuteActionSoundType, _Mapping]] = ..., stopSound: _Optional[_Union[ExecuteActionSoundType, _Mapping]] = ...) -> None: ...
+
+class ExecuteActionPhoneAction(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class ExecuteActionPhoneLocate(_message.Message):
+    __slots__ = ("key",)
+    KEY_FIELD_NUMBER: _ClassVar[int]
+    key: bytes
+    def __init__(self, key: _Optional[bytes] = ...) -> None: ...
 
 class ExecuteActionLocateTrackerType(_message.Message):
     __slots__ = ("lastHighTrafficEnablingTime", "contributorType")
@@ -206,12 +222,14 @@ class ExecuteActionSoundType(_message.Message):
     def __init__(self, component: _Optional[_Union[DeviceComponent, str]] = ...) -> None: ...
 
 class ExecuteActionScope(_message.Message):
-    __slots__ = ("type", "device")
+    __slots__ = ("phone", "type", "device")
+    PHONE_FIELD_NUMBER: _ClassVar[int]
     TYPE_FIELD_NUMBER: _ClassVar[int]
     DEVICE_FIELD_NUMBER: _ClassVar[int]
+    phone: PhoneInformation
     type: DeviceType
     device: ExecuteActionDeviceIdentifier
-    def __init__(self, type: _Optional[_Union[DeviceType, str]] = ..., device: _Optional[_Union[ExecuteActionDeviceIdentifier, _Mapping]] = ...) -> None: ...
+    def __init__(self, phone: _Optional[_Union[PhoneInformation, _Mapping]] = ..., type: _Optional[_Union[DeviceType, str]] = ..., device: _Optional[_Union[ExecuteActionDeviceIdentifier, _Mapping]] = ...) -> None: ...
 
 class ExecuteActionDeviceIdentifier(_message.Message):
     __slots__ = ("canonicId",)
@@ -244,7 +262,7 @@ class DeviceMetadata(_message.Message):
     def __init__(self, identifierInformation: _Optional[_Union[IdentitfierInformation, _Mapping]] = ..., hardwareInfo: _Optional[_Union[DeviceHardwareInfo, _Mapping]] = ..., information: _Optional[_Union[DeviceInformation, _Mapping]] = ..., userDefinedDeviceName: _Optional[str] = ..., imageInformation: _Optional[_Union[ImageInformation, _Mapping]] = ...) -> None: ...
 
 class DeviceHardwareInfo(_message.Message):
-    __slots__ = ("registrationTime", "model", "manufacturer", "codename", "carrier", "imei", "lastSeenTime")
+    __slots__ = ("registrationTime", "model", "manufacturer", "codename", "carrier", "imei", "lastSeenTime", "wifi", "sim", "battery", "encryptedLocation")
     REGISTRATIONTIME_FIELD_NUMBER: _ClassVar[int]
     MODEL_FIELD_NUMBER: _ClassVar[int]
     MANUFACTURER_FIELD_NUMBER: _ClassVar[int]
@@ -252,6 +270,10 @@ class DeviceHardwareInfo(_message.Message):
     CARRIER_FIELD_NUMBER: _ClassVar[int]
     IMEI_FIELD_NUMBER: _ClassVar[int]
     LASTSEENTIME_FIELD_NUMBER: _ClassVar[int]
+    WIFI_FIELD_NUMBER: _ClassVar[int]
+    SIM_FIELD_NUMBER: _ClassVar[int]
+    BATTERY_FIELD_NUMBER: _ClassVar[int]
+    ENCRYPTEDLOCATION_FIELD_NUMBER: _ClassVar[int]
     registrationTime: _Common_pb2.Time
     model: str
     manufacturer: str
@@ -259,7 +281,61 @@ class DeviceHardwareInfo(_message.Message):
     carrier: str
     imei: str
     lastSeenTime: _Common_pb2.Time
-    def __init__(self, registrationTime: _Optional[_Union[_Common_pb2.Time, _Mapping]] = ..., model: _Optional[str] = ..., manufacturer: _Optional[str] = ..., codename: _Optional[str] = ..., carrier: _Optional[str] = ..., imei: _Optional[str] = ..., lastSeenTime: _Optional[_Union[_Common_pb2.Time, _Mapping]] = ...) -> None: ...
+    wifi: PhoneWifiInformation
+    sim: PhoneSimInformation
+    battery: PhoneBatteryInformation
+    encryptedLocation: PhoneLocationEnvelope
+    def __init__(self, registrationTime: _Optional[_Union[_Common_pb2.Time, _Mapping]] = ..., model: _Optional[str] = ..., manufacturer: _Optional[str] = ..., codename: _Optional[str] = ..., carrier: _Optional[str] = ..., imei: _Optional[str] = ..., lastSeenTime: _Optional[_Union[_Common_pb2.Time, _Mapping]] = ..., wifi: _Optional[_Union[PhoneWifiInformation, _Mapping]] = ..., sim: _Optional[_Union[PhoneSimInformation, _Mapping]] = ..., battery: _Optional[_Union[PhoneBatteryInformation, _Mapping]] = ..., encryptedLocation: _Optional[_Union[PhoneLocationEnvelope, _Mapping]] = ...) -> None: ...
+
+class PhoneWifiInformation(_message.Message):
+    __slots__ = ("ssid",)
+    SSID_FIELD_NUMBER: _ClassVar[int]
+    ssid: bytes
+    def __init__(self, ssid: _Optional[bytes] = ...) -> None: ...
+
+class PhoneSimInformation(_message.Message):
+    __slots__ = ("displayName",)
+    DISPLAYNAME_FIELD_NUMBER: _ClassVar[int]
+    displayName: bytes
+    def __init__(self, displayName: _Optional[bytes] = ...) -> None: ...
+
+class PhoneBatteryInformation(_message.Message):
+    __slots__ = ("level",)
+    LEVEL_FIELD_NUMBER: _ClassVar[int]
+    level: int
+    def __init__(self, level: _Optional[int] = ...) -> None: ...
+
+class PhoneLocationEnvelope(_message.Message):
+    __slots__ = ("encrypted", "time")
+    ENCRYPTED_FIELD_NUMBER: _ClassVar[int]
+    TIME_FIELD_NUMBER: _ClassVar[int]
+    encrypted: PhoneLocationCipher
+    time: _Common_pb2.Time
+    def __init__(self, encrypted: _Optional[_Union[PhoneLocationCipher, _Mapping]] = ..., time: _Optional[_Union[_Common_pb2.Time, _Mapping]] = ...) -> None: ...
+
+class PhoneLocationCipher(_message.Message):
+    __slots__ = ("ciphertext", "iv")
+    CIPHERTEXT_FIELD_NUMBER: _ClassVar[int]
+    IV_FIELD_NUMBER: _ClassVar[int]
+    ciphertext: bytes
+    iv: bytes
+    def __init__(self, ciphertext: _Optional[bytes] = ..., iv: _Optional[bytes] = ...) -> None: ...
+
+class PhoneLocationPlaintext(_message.Message):
+    __slots__ = ("position", "accuracyMeters")
+    POSITION_FIELD_NUMBER: _ClassVar[int]
+    ACCURACYMETERS_FIELD_NUMBER: _ClassVar[int]
+    position: PhoneLocationPosition
+    accuracyMeters: float
+    def __init__(self, position: _Optional[_Union[PhoneLocationPosition, _Mapping]] = ..., accuracyMeters: _Optional[float] = ...) -> None: ...
+
+class PhoneLocationPosition(_message.Message):
+    __slots__ = ("latitude", "longitude")
+    LATITUDE_FIELD_NUMBER: _ClassVar[int]
+    LONGITUDE_FIELD_NUMBER: _ClassVar[int]
+    latitude: float
+    longitude: float
+    def __init__(self, latitude: _Optional[float] = ..., longitude: _Optional[float] = ...) -> None: ...
 
 class ImageInformation(_message.Message):
     __slots__ = ("imageUrl",)
@@ -278,10 +354,12 @@ class IdentitfierInformation(_message.Message):
     def __init__(self, phoneInformation: _Optional[_Union[PhoneInformation, _Mapping]] = ..., type: _Optional[_Union[IdentifierInformationType, str]] = ..., canonicIds: _Optional[_Union[CanonicIds, _Mapping]] = ...) -> None: ...
 
 class PhoneInformation(_message.Message):
-    __slots__ = ("canonicIds",)
+    __slots__ = ("androidId", "canonicIds")
+    ANDROIDID_FIELD_NUMBER: _ClassVar[int]
     CANONICIDS_FIELD_NUMBER: _ClassVar[int]
+    androidId: int
     canonicIds: CanonicIds
-    def __init__(self, canonicIds: _Optional[_Union[CanonicIds, _Mapping]] = ...) -> None: ...
+    def __init__(self, androidId: _Optional[int] = ..., canonicIds: _Optional[_Union[CanonicIds, _Mapping]] = ...) -> None: ...
 
 class CanonicIds(_message.Message):
     __slots__ = ("canonicId",)

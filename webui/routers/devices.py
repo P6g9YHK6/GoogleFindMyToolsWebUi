@@ -159,6 +159,13 @@ async def get_devices() -> list[dict]:
         # - "Owner only" for the common case (just your own account, isOwner
         # true) rather than listing yourself back to yourself.
         shared_with = [a["email"] for a in detail["access"] if not a["this_account"]]
+        # The phone's own battery/Wi-Fi/SIM answer, carried on every
+        # location of its last locate (see webui/deps.py's with_phone_status).
+        phone_status = None
+        for loc in last_locations or []:
+            if any(loc.get(k) is not None for k in ("battery_pct", "wifi_ssid", "sim_name")):
+                phone_status = {k: loc.get(k) for k in ("battery_pct", "wifi_ssid", "sim_name")}
+                break
         # Quiet freshness chip (webui/staleness.py's display_status) - not
         # this device's opt-in alerting status (most devices never configure
         # that, see default_staleness), just "how old is the newest ping".
@@ -218,6 +225,7 @@ async def get_devices() -> list[dict]:
                 if detail["registered_at"] else None
             ),
             "shared_with": shared_with,
+            "phone_status": phone_status,
         })
     return devices
 

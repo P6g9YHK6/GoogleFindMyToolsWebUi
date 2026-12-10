@@ -31,6 +31,7 @@
         </button>
       {% endif %}
       {% if device.type_label %}<span title="Device type reported by Google">{{ device.type_label }}</span>{% endif %}
+      {% include "devices/_phone_status.html" %}
     </div>
 
     <div id="locate-result-{{ loop.index }}">

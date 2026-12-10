@@ -58,9 +58,26 @@ message GcmCloudMessagingIdProtobuf {
 }
 
 message ExecuteActionType {
+  // Phone actions, addressed by Android ID (ExecuteActionScope.phone) -
+  // field numbers from the GoogleFindMy-HA integration's captures
+  // (2026-11): 1 rings the phone, 4 asks it for its status and location,
+  // 5 stops the ring.
+  ExecuteActionPhoneAction phoneRing = 1;
+  ExecuteActionPhoneLocate phoneLocate = 4;
+  ExecuteActionPhoneAction phoneStopRing = 5;
   ExecuteActionLocateTrackerType locateTracker = 30;
   ExecuteActionSoundType startSound = 31;
   ExecuteActionSoundType stopSound = 32;
+}
+
+message ExecuteActionPhoneAction {
+}
+
+message ExecuteActionPhoneLocate {
+  // 16 random bytes, new per request. The phone encrypts its location in
+  // the answer (DeviceHardwareInfo.encryptedLocation) with them as an
+  // AES-128-CBC key.
+  bytes key = 1;
 }
 
 message ExecuteActionLocateTrackerType {
@@ -88,6 +105,7 @@ enum DeviceComponent {
 }
 
 message ExecuteActionScope {
+    PhoneInformation phone = 1;
     DeviceType type = 2;
     ExecuteActionDeviceIdentifier device = 3;
 }
@@ -126,6 +144,48 @@ message DeviceHardwareInfo {
   // device's real-time push-channel data at the same moment - not just
   // inferred from shape.
   Time lastSeenTime = 10;
+  // Only in the push answering a phone locate (ExecuteActionPhoneLocate).
+  PhoneWifiInformation wifi = 30;
+  PhoneSimInformation sim = 31;
+  PhoneBatteryInformation battery = 32;
+  PhoneLocationEnvelope encryptedLocation = 36;
+}
+
+message PhoneWifiInformation {
+  // Name of the connected Wi-Fi network, in double quotes, or Android's
+  // "<unknown ssid>" placeholder when not connected.
+  bytes ssid = 1;
+}
+
+message PhoneSimInformation {
+  // User-defined name of SIM 1 as shown on the phone.
+  bytes displayName = 1;
+}
+
+message PhoneBatteryInformation {
+  // Percent. proto3 drops 0, so 0% and "not reported" look the same.
+  uint64 level = 1;
+}
+
+message PhoneLocationEnvelope {
+  PhoneLocationCipher encrypted = 2;
+  Time time = 4;
+}
+
+message PhoneLocationCipher {
+  bytes ciphertext = 1;
+  bytes iv = 2;
+}
+
+// Decrypted PhoneLocationCipher.ciphertext (AES-128-CBC, PKCS7).
+message PhoneLocationPlaintext {
+  PhoneLocationPosition position = 1;
+  float accuracyMeters = 2;
+}
+
+message PhoneLocationPosition {
+  double latitude = 1;
+  double longitude = 2;
 }
 
 message ImageInformation {
@@ -145,6 +205,9 @@ enum IdentifierInformationType {
 }
 
 message PhoneInformation {
+  // The phone's Android ID (62-bit, GSF id shape). Phone actions address
+  // the phone by this, not by canonic id.
+  uint64 androidId = 1;
   CanonicIds canonicIds = 2;
 }
 

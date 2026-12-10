@@ -57,6 +57,18 @@
     </label>
   </fieldset>
 
+  <fieldset>
+    <legend>Phone status</legend>
+    <p class="field-hint">On every locate of an Android phone, also ask the phone itself for its battery level,
+       the Wi-Fi network it's on and its SIM name, plus its own location fix. Shown on the Devices page and
+       available to forwarding endpoints as {{ '{{battery_pct}}' }}, {{ '{{wifi_ssid}}' }} and {{ '{{sim_name}}' }}.
+       Costs one extra request per phone locate.</p>
+    <label class="checkbox-label">
+      <input type="checkbox" name="phone_status" value="1" {% if app_settings.phone_status | default(true) %}checked{% endif %}>
+      Ask phones for their status on each locate
+    </label>
+  </fieldset>
+
   <fieldset id="semantic-map-fieldset">
     <legend>Semantic location mapping</legend>
     <p class="field-hint">Google reports a tracker as being at a named place (e.g. "Nest Mini - Living Room")

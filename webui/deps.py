@@ -1,13 +1,19 @@
 import asyncio
+import logging
 from concurrent.futures import ThreadPoolExecutor
 
+from NovaApi.ExecuteAction.LocatePhone.phone_status import get_phone_status
 from NovaApi.ExecuteAction.LocateTracker.location_request import get_location_data_for_device
 from NovaApi.ExecuteAction.PlaySound.sound_action import play_sound
+from NovaApi.ListDevices.nbe_list_devices import request_device_list
 from NovaApi.query_throttle import query_throttle
+from ProtoDecoders.decoder import get_device_details, parse_device_list_protobuf
 from SpotApi.CreateBleDevice.create_ble_device import register_esp32
 from webui import config, demo_data, demo_mode, settings_store
 from webui.device_list_cache import device_list_cache
 from webui.locate_coalescer import locate_coalescer
+
+logger = logging.getLogger(__name__)
 
 _locate_semaphore = asyncio.Semaphore(config.LOCATE_CONCURRENCY)
 
@@ -48,6 +54,64 @@ async def run_blocking(func, *args, **kwargs):
     return await loop.run_in_executor(_executor, lambda: func(*args, **kwargs))
 
 
+def fetch_device_details() -> list[dict]:
+    """The account's device list as get_device_details() dicts, through the
+    shared day-long cache (see webui/device_list_cache.py)."""
+    def _fetch():
+        return get_device_details(parse_device_list_protobuf(request_device_list()))
+    return device_list_cache.get_or_fetch(_fetch)
+
+
+def _android_id_for(canonic_id: str) -> int | None:
+    for detail in fetch_device_details():
+        if detail["canonic_id"] == canonic_id:
+            return detail.get("android_id") if detail.get("is_phone") else None
+    return None
+
+
+def with_phone_status(locations: list[dict], status: dict | None) -> list[dict]:
+    """Folds a phone's own answer (NovaApi/ExecuteAction/LocatePhone) into a
+    locate result: its fix goes first as the newest, own report, and every
+    location carries the battery/Wi-Fi/SIM values so the Devices page and
+    the forwarders see them next to whichever fix they use."""
+    if not status:
+        return locations
+    extra = {
+        "battery_pct": status.get("battery_pct"),
+        "wifi_ssid": status.get("wifi_ssid"),
+        "sim_name": status.get("sim_name"),
+    }
+    merged = [{**loc, **extra} for loc in locations]
+    fix = status.get("location")
+    if fix and fix.get("time"):
+        from NovaApi.ExecuteAction.LocateTracker.decrypt_locations import create_map_links
+        merged.insert(0, {
+            "latitude": fix["latitude"], "longitude": fix["longitude"], "altitude": None,
+            "time": fix["time"], "is_semantic": False, "semantic_name": None,
+            # Not one of Common.proto's Status values: the phone answered
+            # this itself rather than Google relaying a stored report.
+            "status": "PHONE", "status_id": None,
+            "accuracy": fix["accuracy"], "is_own_report": True,
+            "map_links": create_map_links(fix["latitude"], fix["longitude"]),
+            **extra,
+        })
+    return merged
+
+
+def _locate_with_phone_status(canonic_id: str, name: str, timeout: float) -> list[dict]:
+    locations = get_location_data_for_device(canonic_id, name, timeout)
+    if not settings_store.load().get("phone_status", True):
+        return locations
+    try:
+        android_id = _android_id_for(canonic_id)
+    except Exception:  # noqa: BLE001 - a device-list hiccup must never cost the locate itself
+        logger.warning("Couldn't look up %s in the device list for a phone status request", name, exc_info=True)
+        return locations
+    if not android_id:
+        return locations
+    return with_phone_status(locations, get_phone_status(android_id, name, timeout))
+
+
 async def locate_device(canonic_id: str, name: str, timeout: float = config.LOCATE_TIMEOUT_S):
     if demo_mode.is_demo_mode():
         return demo_data.fake_locate_result(canonic_id)
@@ -60,7 +124,7 @@ async def locate_device(canonic_id: str, name: str, timeout: float = config.LOCA
     # not once per caller.
     async def _fetch():
         async with _locate_semaphore:
-            return await run_blocking(get_location_data_for_device, canonic_id, name, timeout)
+            return await run_blocking(_locate_with_phone_status, canonic_id, name, timeout)
 
     return await locate_coalescer.get_or_fetch(canonic_id, _fetch)
 

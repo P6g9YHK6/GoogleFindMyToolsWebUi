@@ -8,6 +8,7 @@
   gap: 0.4rem;
   font-size: 0.85rem;
   white-space: nowrap;
+  flex-wrap: wrap;
 }
 
 .device-thumb {

@@ -103,8 +103,12 @@ def get_device_details(device_list) -> list[dict]:
     result = []
     for device in device_list.deviceMetadata:
         is_phone = device.identifierInformation.type == DeviceUpdate_pb2.IDENTIFIER_ANDROID
+        android_id = None
         if is_phone:
             canonic_ids = device.identifierInformation.phoneInformation.canonicIds.canonicId
+            # What phone actions (NovaApi/ExecuteAction/LocatePhone) address
+            # the phone by - 0 means Google didn't send one.
+            android_id = device.identifierInformation.phoneInformation.androidId or None
         else:
             canonic_ids = device.identifierInformation.canonicIds.canonicId
         device_name = device.userDefinedDeviceName
@@ -156,6 +160,7 @@ def get_device_details(device_list) -> list[dict]:
                 "type_id": type_id,
                 "manufacturer": manufacturer, "model": model, "carrier": carrier, "codename": codename,
                 "imei": imei, "registered_at": registered_at, "access": access,
+                "android_id": android_id,
             })
     return result
 

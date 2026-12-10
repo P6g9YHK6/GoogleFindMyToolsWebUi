@@ -1,0 +1,15 @@
+{# Battery / Wi-Fi / SIM chips from a phone's own answer to its last locate
+   (webui/deps.py's with_phone_status) - shared by the card and table views.
+   Nothing renders for trackers or a phone that didn't answer. #}
+{% set ps = device.phone_status %}
+{% if ps %}
+  {% if ps.battery_pct is not none %}
+    <span class="status-chip status-chip--neutral phone-chip{% if ps.battery_pct <= 15 %} phone-chip--low{% endif %}" title="Battery level the phone reported on its last locate"><svg class="icon icon-sm"><use href="#i-battery"/></svg>{{ ps.battery_pct }}%</span>
+  {% endif %}
+  {% if ps.wifi_ssid %}
+    <span class="status-chip status-chip--neutral phone-chip" title="Wi-Fi network the phone was connected to on its last locate"><svg class="icon icon-sm"><use href="#i-wifi"/></svg>{{ ps.wifi_ssid }}</span>
+  {% endif %}
+  {% if ps.sim_name %}
+    <span class="status-chip status-chip--neutral phone-chip" title="SIM name the phone reported"><svg class="icon icon-sm"><use href="#i-sim"/></svg>{{ ps.sim_name }}</span>
+  {% endif %}
+{% endif %}
