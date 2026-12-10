@@ -41,6 +41,9 @@ def _defaults() -> dict:
         # manual Locate - see NovaApi/ExecuteAction/LocatePhone. Scheduled
         # polls follow each endpoint's locate_mode instead.
         "phone_status": True,
+        # Contact info a finder sees for a tracker in lost mode, unless the
+        # device sets its own (see webui/lost_mode.py).
+        "lost_contact": {"phone_number": "", "message": "", "email": ""},
     }
 
 

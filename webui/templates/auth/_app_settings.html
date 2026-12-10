@@ -68,6 +68,22 @@
     </label>
   </fieldset>
 
+  <fieldset>
+    <legend>Lost mode contact</legend>
+    <p class="field-hint">What someone who finds one of your trackers sees while it's in lost mode. Used for every
+       tracker unless its own Manage section on the Devices page sets something else.</p>
+    {% set lc = app_settings.lost_contact or {} %}
+    <label>Phone number
+      <input type="text" name="lost_phone_number" value="{{ lc.phone_number or '' }}">
+    </label>
+    <label>Message
+      <input type="text" name="lost_message" value="{{ lc.message or '' }}" placeholder="Please call me if you find this">
+    </label>
+    <label>Email
+      <input type="email" name="lost_email" value="{{ lc.email or '' }}">
+    </label>
+  </fieldset>
+
   <fieldset id="semantic-map-fieldset">
     <legend>Semantic location mapping</legend>
     <p class="field-hint">Google reports a tracker as being at a named place (e.g. "Nest Mini - Living Room")

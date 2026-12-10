@@ -452,3 +452,56 @@
   font-size: var(--font-size-xs);
   padding: 0.3rem 0.65rem;
 }
+
+/* A device's Manage section (devices/_sections.html). */
+.device-manage .manage-block {
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.device-manage .manage-block:first-of-type {
+  border-top: none;
+}
+
+.manage-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.3rem;
+  color: var(--text);
+  font-weight: 600;
+  font-size: var(--font-size-sm);
+}
+
+.manage-title .status-chip {
+  margin-bottom: 0;
+}
+
+.device-manage label {
+  margin: 0.4rem 0;
+}
+
+.manage-danger .manage-title {
+  color: var(--danger);
+}
+
+/* One-off notice above the devices after a Manage action. */
+.flash {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--radius);
+  font-size: var(--font-size-sm);
+}
+
+.flash--ok {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) var(--tint-medium), transparent);
+}
+
+.flash--error {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) var(--tint-medium), transparent);
+}

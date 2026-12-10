@@ -5,7 +5,16 @@ from fastapi import APIRouter, Request
 
 from NovaApi.ListDevices.nbe_list_devices import request_device_list
 from ProtoDecoders.decoder import get_device_details, parse_device_list_protobuf
-from webui import crypto_status, demo_data, demo_mode, device_location_store, device_stats, scheduler, staleness
+from webui import (
+    crypto_status,
+    demo_data,
+    demo_mode,
+    device_location_store,
+    device_stats,
+    lost_mode,
+    scheduler,
+    staleness,
+)
 from webui.auth_state import is_logged_in
 from webui.deps import run_blocking
 from webui.device_list_cache import device_list_cache
@@ -229,6 +238,7 @@ async def get_devices() -> list[dict]:
             "crypto": crypto_status.chip(canonic_id),
             "stats": device_stats.get(canonic_id),
             "lost_mode": bool(detail.get("lost_mode")),
+            "lost_contact": lost_mode.device_contact_override(canonic_id) or {},
             "key_rotation_needed": bool(detail.get("key_rotation_needed")),
             "is_shared": bool(detail.get("is_shared")),
         })
@@ -272,6 +282,12 @@ def _map_devices_json(devices: list[dict]) -> str:
 
 @router.get("/devices/table")
 async def devices_table(request: Request):
+    return await render_devices_table(request)
+
+
+async def render_devices_table(request: Request, flash: dict | None = None):
+    """The fragment itself, with an optional one-off notice on top (e.g. the
+    outcome of a Manage action, see webui/routers/manage.py)."""
     # devices_placeholder_active() (see webui/demo_mode.py) deliberately does
     # NOT flow through is_logged_in() - it's the "no account yet" case, not
     # "logged in" - so it needs its own clause here rather than relying on
@@ -288,6 +304,8 @@ async def devices_table(request: Request):
             "duration_preset_values": staleness.DURATION_PRESET_VALUES,
             "repeat_off": staleness.REPEAT_OFF,
             "stat_fields": device_stats.FIELDS,
+            "flash": flash,
+            "lost_contact_default": lost_mode.default_contact(),
         }
     )
 

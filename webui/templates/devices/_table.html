@@ -2,6 +2,11 @@
    whichever view this browser picked with the Cards/Table switch -
    webui/routers/devices.py reads that choice from the devices_view cookie,
    so every re-render (refresh, an Alerts save) comes back in the same view. #}
+{% if flash %}
+  <div class="flash {{ 'flash--ok' if flash.ok else 'flash--error' }}" role="status">
+    <svg class="icon icon-sm"><use href="#{{ 'i-check' if flash.ok else 'i-alert' }}"/></svg>{{ flash.message }}
+  </div>
+{% endif %}
 {% if devices_view == "table" %}
   {% include "devices/_rows.html" %}
 {% else %}

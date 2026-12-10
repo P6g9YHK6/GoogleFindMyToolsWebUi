@@ -1,0 +1,65 @@
+import logging
+
+import pytest
+
+from SpotApi.UpdateBleDevice import update_ble_device
+from webui import device_store, lost_mode, settings_store
+from webui.routers import manage
+
+TAG = {"canonic_id": "tag-1", "name": "Keys", "is_phone": False, "type_id": 4, "image_url": "https://img"}
+PHONE = {"canonic_id": "phone-1", "name": "Pixel", "is_phone": True}
+
+
+@pytest.fixture
+def calls(client, monkeypatch):
+    log = []
+    monkeypatch.setattr(manage, "fetch_device_details", lambda: [TAG, PHONE])
+    for fn in ("set_lost_mode", "set_contact_info", "set_description", "delete_device"):
+        monkeypatch.setattr(update_ble_device, fn, lambda *a, _fn=fn: log.append((_fn, *a)))
+    return log
+
+
+def test_lost_mode_on_also_sends_the_default_contact(client, calls, monkeypatch):
+    monkeypatch.setattr(settings_store, "load", lambda: {"lost_contact": {"phone_number": "+41 79", "message": "Call me", "email": ""}})
+    resp = client.post("/devices/tag-1/lost-mode", data={"enabled": "1"})
+    assert ("set_lost_mode", "tag-1", True) in calls
+    assert ("set_contact_info", "tag-1", "+41 79", "Call me", "") in calls
+    assert "lost mode on" in resp.text
+
+
+def test_device_contact_overrides_the_default_per_field(client, calls, monkeypatch):
+    monkeypatch.setattr(settings_store, "load", lambda: {"lost_contact": {"phone_number": "+41 79", "message": "Call me", "email": "a@b.c"}})
+    client.post("/devices/tag-1/lost-contact", data={"message": "Bike keys, reward"})
+    assert ("set_contact_info", "tag-1", "+41 79", "Bike keys, reward", "a@b.c") in calls
+
+
+def test_rename_keeps_type_and_image(client, calls):
+    client.post("/devices/tag-1/rename", data={"name": " Car keys "})
+    assert ("set_description", "tag-1", "Car keys", 4, "https://img") in calls
+
+
+def test_delete_needs_the_exact_name(client, calls):
+    device_store.mutate_device("tag-1", lambda e: e.update({"stats": {"locates": 3}}))
+    resp = client.post("/devices/tag-1/delete", data={"confirm_name": "keys"})
+    assert not any(c[0] == "delete_device" for c in calls)
+    assert "exact name" in resp.text
+
+    client.post("/devices/tag-1/delete", data={"confirm_name": "Keys"})
+    assert ("delete_device", "tag-1") in calls
+    assert "tag-1" not in device_store.load().get("devices", {})
+
+
+def test_phones_are_refused(client, calls):
+    resp = client.post("/devices/phone-1/lost-mode", data={"enabled": "1"})
+    assert calls == []
+    assert "Only trackers" in resp.text
+
+
+def test_alert_only_for_lost_devices_with_a_new_fix(caplog):
+    caplog.set_level(logging.WARNING, logger="webui.lost_mode")
+    fix = {"latitude": 47.1, "longitude": 8.5, "time": 10, "is_own_report": False, "status": "CROWDSOURCED"}
+    lost_mode.alert_if_found("Keys", False, [fix])
+    lost_mode.alert_if_found("Keys", True, [{"latitude": None, "time": 5}])
+    assert caplog.text == ""
+    lost_mode.alert_if_found("Keys", True, [fix])
+    assert "Lost device Keys has a new location" in caplog.text

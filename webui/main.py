@@ -33,6 +33,7 @@ from webui.routers import (
     firmware,
     locate,
     logs,
+    manage,
     metrics,
     register,
     settings,
@@ -104,6 +105,8 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 app.include_router(devices.router)
 app.include_router(locate.router)
 app.include_router(sound.router)
+app.include_router(manage.router)
+app.include_router(manage.router)
 app.include_router(register.router)
 app.include_router(firmware.router)
 app.include_router(auth.router)

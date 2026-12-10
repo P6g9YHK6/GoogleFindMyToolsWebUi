@@ -5,9 +5,10 @@ from datetime import datetime
 
 from croniter import croniter
 
-from webui import demo_mode, device_location_store, settings_store, staleness, ws
+from webui import demo_mode, device_location_store, lost_mode, settings_store, staleness, ws
 from webui.auth_state import is_logged_in
 from webui.deps import locate_device
+from webui.device_list_cache import device_list_cache
 from webui.forwarders import config_store, latest_values_store, log_store, semantic_map
 
 # These six are underscore-prefixed but deliberately shared with this module
@@ -119,6 +120,17 @@ def cron_preview(cron_expr: str, count: int = 3, base: datetime | None = None) -
     return {"valid": True, "runs_str": [r.strftime("%Y-%m-%d %H:%M") for r in runs]}
 
 
+async def _alert_if_lost_device_found(canonic_id: str, name: str, new_locations: list[dict]) -> None:
+    # Only the device list already cached (page loads and settings syncs
+    # keep it fresh, and a lost mode change through the Manage section
+    # refreshes it) - a poll never fetches it just for this.
+    details = device_list_cache.peek()
+    if not new_locations or not details:
+        return
+    is_lost = any(d["canonic_id"] == canonic_id and d.get("lost_mode") for d in details)
+    lost_mode.alert_if_found(name, is_lost, new_locations)
+
+
 async def _poll_device(canonic_id: str):
     while True:
         device_cfg = config_store.get_device_config(canonic_id)
@@ -188,6 +200,10 @@ async def _poll_device(canonic_id: str):
             is_most_recent_by_index = [
                 most_recent_time is None or loc.get("time") == most_recent_time for loc in locations
             ]
+            await _alert_if_lost_device_found(
+                canonic_id, name,
+                [loc for loc, seen in zip(locations, already_seen_by_index) if not seen],
+            )
 
         # Keyed by endpoint index (last location in the batch wins), also
         # carrying which location + merged config/state each result used -

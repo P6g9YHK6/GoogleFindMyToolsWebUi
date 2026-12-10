@@ -408,8 +408,86 @@ message DeviceDescription {
     string userDefinedName = 1;
     SpotDeviceType deviceType = 2;
     repeated DeviceComponentInformation deviceComponentsInformation = 9;
+    ContactInfo contactInfo = 12;
+    RingingVolume ringingVolume = 13;
+
+    // Shown to whoever finds the tracker while it's in lost mode.
+    message ContactInfo {
+        string phoneNumber = 1;
+        string infoMessage = 2;
+        string email = 4;
+    }
+
+    enum RingingVolume {
+        FACTORY_DEFAULT = 0;
+        LOW = 1;
+        MEDIUM = 2;
+        HIGH = 3;
+    }
 }
 
 message DeviceComponentInformation {
     string imageUrl = 1;
+    DeviceComponent deviceComponent = 2;
+}
+// Spot write API (SpotService/UpdateBleDevice, DeleteBleDevice,
+// GetScannedDeviceInfo, RotateBleDeviceKeys) - message layout from
+// leonboe1/Spot, the iOS Find Hub client.
+message UpdateBleDeviceRequest {
+    UpdateBleDeviceValue value = 1;
+    UpdateBleDeviceScope scope = 2;
+
+    message UpdateBleDeviceValue {
+        CanonicId canonicId = 1;
+        DeviceDescription description = 2;
+        EncryptedUserSecrets encryptedUserSecrets = 19;
+        LostModeValue lostMode = 32;
+
+        message LostModeValue {
+            bool enableLostMode = 1;
+        }
+    }
+
+    // Field mask of what the request changes, e.g. "lost_info.lost_state",
+    // "description" or "description.contact_info".
+    message UpdateBleDeviceScope {
+        string scope = 1;
+    }
+}
+
+message DeleteBleDeviceRequest {
+    CanonicId deviceToBeDeleted = 1;
+}
+
+message TrackerIdentifier {
+    bytes truncatedEid = 6;
+    bytes canonicDeviceId = 7;
+}
+
+message GetScannedDeviceInfoRequest {
+    TrackerIdentifier identifier = 1;
+    string languageTag = 3;  // e.g. "en-us"
+}
+
+message GetScannedDeviceInfoResponse {
+    int32 trackableComponent = 2;
+    string manufacturerName = 5;
+    repeated DeviceComponentInformation deviceComponentsInformation = 6;
+    string modelName = 9;
+    string disableTrackerInstructionsUrl = 10;
+    repeated string enableOwnerInformationModeInstructions = 12;
+}
+
+message RotateBleDeviceKeysRequest {
+    CanonicId canonicId = 1;
+    RotatedUserSecrets rotatedUserSecrets = 3;
+
+    message RotatedUserSecrets {
+        EncryptedUserSecrets encryptedUserSecrets = 1;
+        PublicKeyIdList publicKeyIdList = 2;
+        int32 pairDate = 3;
+        bytes ringKey = 4;
+        bytes recoveryKey = 5;
+        bytes unwantedTrackingKey = 6;
+    }
 }

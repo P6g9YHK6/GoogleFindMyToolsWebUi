@@ -103,3 +103,54 @@
   </div>
 </details>
 
+
+{# Changes at Google (webui/routers/manage.py) - trackers only, phones are
+   managed from the phone itself. #}
+{% if not device.is_phone %}
+<details class="device-details device-manage">
+  <summary title="Lost mode, the contact info a finder sees, renaming and removing this tracker - all changed in your Google account">Manage</summary>
+
+  <div class="manage-block">
+    <p class="manage-title">Lost mode <span class="status-chip {{ 'status-chip--lost' if device.lost_mode else 'status-chip--neutral' }}"><i></i>{{ 'On' if device.lost_mode else 'Off' }}</span></p>
+    <p class="field-hint">While it's on, anyone whose phone spots the tracker can see the contact info below, and every
+       scheduled poll that brings in a new location sends an alert.</p>
+    <form hx-post="/devices/{{ device.canonic_id }}/lost-mode" hx-target="#device-table" hx-swap="innerHTML">
+      <input type="hidden" name="enabled" value="{{ '0' if device.lost_mode else '1' }}">
+      <button type="submit" class="{{ 'btn-secondary' if device.lost_mode else '' }}">Turn lost mode {{ 'off' if device.lost_mode else 'on' }}</button>
+    </form>
+  </div>
+
+  <form class="manage-block" hx-post="/devices/{{ device.canonic_id }}/lost-contact" hx-target="#device-table" hx-swap="innerHTML">
+    <p class="manage-title">Contact info for finders</p>
+    <p class="field-hint">Empty fields use the default from App settings.</p>
+    <label>Phone number
+      <input type="text" name="phone_number" value="{{ device.lost_contact.phone_number or '' }}" placeholder="{{ lost_contact_default.phone_number }}">
+    </label>
+    <label>Message
+      <input type="text" name="message" value="{{ device.lost_contact.message or '' }}" placeholder="{{ lost_contact_default.message }}">
+    </label>
+    <label>Email
+      <input type="email" name="email" value="{{ device.lost_contact.email or '' }}" placeholder="{{ lost_contact_default.email }}">
+    </label>
+    <button type="submit" class="btn-secondary">Save contact info</button>
+  </form>
+
+  <form class="manage-block" hx-post="/devices/{{ device.canonic_id }}/rename" hx-target="#device-table" hx-swap="innerHTML">
+    <p class="manage-title">Name in your Google account</p>
+    <label>Name
+      <input type="text" name="name" value="{{ device.name }}" maxlength="60" required>
+    </label>
+    <button type="submit" class="btn-secondary">Rename at Google</button>
+  </form>
+
+  <form class="manage-block manage-danger" hx-post="/devices/{{ device.canonic_id }}/delete" hx-target="#device-table" hx-swap="innerHTML">
+    <p class="manage-title">Remove from your account</p>
+    <p class="field-hint">Deletes the tracker from your Google account and its data here. This can't be undone.
+       Type <b>{{ device.name }}</b> to confirm.</p>
+    <label>Device name
+      <input type="text" name="confirm_name" autocomplete="off" required>
+    </label>
+    <button type="submit" class="btn-outline-danger">Remove tracker</button>
+  </form>
+</details>
+{% endif %}
