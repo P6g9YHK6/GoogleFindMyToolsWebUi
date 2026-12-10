@@ -1,109 +1,107 @@
-<form hx-post="/auth/settings" hx-target="this" hx-swap="outerHTML">
-  <button type="button" class="btn-secondary"
-          hx-get="/auth/settings/yaml" hx-target="closest .app-settings-editor" hx-swap="innerHTML">
-    Edit as YAML
-  </button>
+{# App settings form (webui/routers/auth.py's /auth/settings). Every field
+   name here is what that route parses - keep them when moving things. #}
+<form class="settings-form" hx-post="/auth/settings" hx-target="this" hx-swap="outerHTML">
+  <div class="settings-layout">
+    <nav class="settings-nav" aria-label="Settings sections">
+      <a href="#set-google">Google API limits</a>
+      <a href="#set-notify">Notifications</a>
+      <a href="#set-phones">Phones</a>
+      <a href="#set-lost">Lost mode contact</a>
+      <a href="#set-apple">Apple</a>
+      <a href="#semantic-map-fieldset">Semantic places</a>
+    </nav>
 
-  <fieldset>
-    <legend>Google API query throttle</legend>
-    <p class="field-hint">Applies to every request this app makes to Google (device list, locate, sound,
-       register) - see the live queue above.</p>
+    <div class="settings-groups">
+      <fieldset id="set-google" class="settings-group">
+        <legend>Google API limits</legend>
+        <p class="field-hint">Every request to Google (device list, locate, sound, register) waits its turn here.
+           0 turns a limit off.</p>
+        <div class="field-row">
+          <label>Max queries per window
+            <input type="number" name="query_throttle_max" min="0" step="1" value="{{ app_settings.query_throttle_max }}">
+          </label>
+          <label>Window (seconds)
+            <input type="number" name="query_throttle_window_s" min="0" step="1" value="{{ app_settings.query_throttle_window_s }}">
+          </label>
+          <label>Min. spread (seconds)
+            <input type="number" name="query_min_spread_s" min="0" step="0.1" value="{{ app_settings.query_min_spread_s }}">
+          </label>
+        </div>
+      </fieldset>
 
-    <label>Max queries per window
-      <input type="number" name="query_throttle_max" min="0" step="1"
-             value="{{ app_settings.query_throttle_max }}">
-    </label>
-    <label>Window (seconds)
-      <input type="number" name="query_throttle_window_s" min="0" step="1"
-             value="{{ app_settings.query_throttle_window_s }}">
-    </label>
-    <label>Minimum spread between queries (seconds)
-      <input type="number" name="query_min_spread_s" min="0" step="0.1"
-             value="{{ app_settings.query_min_spread_s }}">
-    </label>
-    <p class="field-hint">0 disables that particular limit.</p>
-  </fieldset>
+      <fieldset id="set-notify" class="settings-group">
+        <legend>Notifications</legend>
+        <p class="field-hint">Every warning or worse logged anywhere in the app goes out through
+           <a href="https://github.com/caronc/apprise" target="_blank" rel="noopener">Apprise</a>
+           (Discord, Telegram, Gotify, email, ntfy, and more).</p>
+        <label>Apprise URLs (one per line, or comma-separated)
+          <textarea name="apprise_urls" rows="3" class="url-input">{{ app_settings.apprise_urls }}</textarea>
+        </label>
+        <div class="field-row">
+          <label>Minimum level
+            <select name="apprise_notify_level">
+              {% for level in ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] %}
+                <option value="{{ level }}" {% if app_settings.apprise_notify_level == level %}selected{% endif %}>{{ level }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>General outage alert after (hours)
+            <input type="number" name="general_outage_hours" min="0" step="1" value="{{ app_settings.general_outage_hours | default(0) }}">
+          </label>
+        </div>
+        <p class="field-hint">The outage alert warns when no polled tracker has reported anything new for that long,
+           which usually means a Google-side problem rather than dead batteries. 0 turns it off.</p>
+      </fieldset>
 
-  <fieldset>
-    <legend>Apprise notifications</legend>
-    <p class="field-hint">Sends a notification for every warning-or-worse logged anywhere in the app
-       (locate failures, forwarding failures, sign-in failures, ...). See
-       <a href="https://github.com/caronc/apprise" target="_blank" rel="noopener">the apprise docs</a>
-       for the URL format (Discord, Telegram, email, ntfy, dozens more).</p>
+      <fieldset id="set-phones" class="settings-group">
+        <legend>Phones</legend>
+        <label class="checkbox-label">
+          <input type="checkbox" name="phone_status" value="1" {% if app_settings.phone_status | default(true) %}checked{% endif %}>
+          Ask the phone for its battery, Wi-Fi, SIM and own fix when you press Locate
+        </label>
+        <p class="field-hint">The phone gets pinged each time. Scheduled polls follow each forwarding endpoint's
+           Request setting (Normal or Advanced) instead.</p>
+      </fieldset>
 
-    <label>Apprise URLs (one per line, or comma-separated)
-      <textarea name="apprise_urls" rows="3" class="url-input">{{ app_settings.apprise_urls }}</textarea>
-    </label>
-    <label>Minimum level to notify on
-      <select name="apprise_notify_level">
-        {% for level in ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] %}
-          <option value="{{ level }}" {% if app_settings.apprise_notify_level == level %}selected{% endif %}>
-            {{ level }}
-          </option>
-        {% endfor %}
-      </select>
-    </label>
-  </fieldset>
+      <fieldset id="set-lost" class="settings-group">
+        <legend>Lost mode contact</legend>
+        <p class="field-hint">What a finder sees for a tracker in lost mode, unless the tracker's own Manage section
+           on the Devices page sets something else.</p>
+        {% set lc = app_settings.lost_contact or {} %}
+        <div class="field-row">
+          <label>Phone number
+            <input type="text" name="lost_phone_number" value="{{ lc.phone_number or '' }}">
+          </label>
+          <label>Email
+            <input type="email" name="lost_email" value="{{ lc.email or '' }}">
+          </label>
+        </div>
+        <label>Message
+          <input type="text" name="lost_message" value="{{ lc.message or '' }}" placeholder="Please call me if you find this">
+        </label>
+      </fieldset>
 
-  <fieldset>
-    <legend>General outage alert</legend>
-    <p class="field-hint">Logs a warning (sent through Apprise above) when no polled tracker has reported a new
-       location for this many hours. Every tracker going quiet at once usually means a Google-side problem,
-       like the crowdsourced reports that stopped on 2026-12-01, not dead batteries. Checked once per
-       staleness sweep (hourly by default). 0 disables it.</p>
-    <label>Hours without any new location
-      <input type="number" name="general_outage_hours" min="0" step="1"
-             value="{{ app_settings.general_outage_hours | default(0) }}">
-    </label>
-  </fieldset>
+      <fieldset id="set-apple" class="settings-group">
+        <legend>Apple</legend>
+        <label>Anisette server URL
+          <input type="url" name="apple_anisette_url" value="{{ app_settings.apple_anisette_url or '' }}" placeholder="Empty: generated inside this container">
+        </label>
+        <p class="field-hint">Apple's sign-in needs anisette data. Leave empty to generate it here, or point to an
+           anisette server such as a <code>dadoum/anisette-v3-server</code> container.</p>
+      </fieldset>
 
-  <fieldset>
-    <legend>Phone status</legend>
-    <p class="field-hint">When you press Locate on an Android phone, also ask the phone itself for its battery
-       level, the Wi-Fi network it's on and its SIM name, plus its own location fix (the phone gets pinged).
-       Scheduled polls do this per forwarding endpoint instead: its Request setting, Normal or Advanced.</p>
-    <label class="checkbox-label">
-      <input type="checkbox" name="phone_status" value="1" {% if app_settings.phone_status | default(true) %}checked{% endif %}>
-      Ask phones for their status on a manual Locate
-    </label>
-  </fieldset>
-
-  <fieldset>
-    <legend>Apple anisette server</legend>
-    <p class="field-hint">Apple's sign-in needs anisette data. Left empty, it's generated inside this container
-       (Apple's libraries are downloaded once). Set a URL to use an anisette server instead, e.g. a
-       <code>dadoum/anisette-v3-server</code> container.</p>
-    <label>Server URL
-      <input type="url" name="apple_anisette_url" value="{{ app_settings.apple_anisette_url or '' }}" placeholder="http://anisette:6969">
-    </label>
-  </fieldset>
-
-  <fieldset>
-    <legend>Lost mode contact</legend>
-    <p class="field-hint">What someone who finds one of your trackers sees while it's in lost mode. Used for every
-       tracker unless its own Manage section on the Devices page sets something else.</p>
-    {% set lc = app_settings.lost_contact or {} %}
-    <label>Phone number
-      <input type="text" name="lost_phone_number" value="{{ lc.phone_number or '' }}">
-    </label>
-    <label>Message
-      <input type="text" name="lost_message" value="{{ lc.message or '' }}" placeholder="Please call me if you find this">
-    </label>
-    <label>Email
-      <input type="email" name="lost_email" value="{{ lc.email or '' }}">
-    </label>
-  </fieldset>
-
-  <fieldset id="semantic-map-fieldset">
-    <legend>Semantic location mapping</legend>
-    <p class="field-hint">Google reports a tracker as being at a named place (e.g. "Nest Mini - Living Room")
-       instead of GPS coordinates when it's near one of your other Find My Network devices - with no coordinates,
-       forwarding has nothing to send. Map a semantic name here to fixed coordinates and a matching reading is
-       forwarded using them, still flagged as a semantic (not GPS) fix. With Full match the name must equal
-       exactly what Google reports, case included; Partial match only requires it to appear somewhere in what
-       Google reports, case-insensitively - check the Devices page or a Forwarding Log entry's payload for the
-       exact text. Altitude is required. Accuracy is the radius in meters sent with the fix, leave it at 0 unless
-       your destination needs one: Home Assistant's OwnTracks integration ignores a fix with an accuracy of 0.</p>
+      <fieldset id="semantic-map-fieldset" class="settings-group">
+        <legend>Semantic places</legend>
+        <p class="field-hint">Near one of your other Find Hub devices, Google reports a named place (e.g. "Nest Mini -
+           Living Room") instead of coordinates, which leaves forwarding nothing to send. Map a name to fixed
+           coordinates here and such readings are forwarded with them, still flagged as semantic.</p>
+        <details class="config-help">
+          <summary>Matching rules</summary>
+          <p>Full match needs the exact name Google reports, case included; Partial match only needs it to appear
+             somewhere in it, case-insensitively. The Devices page and the Forwarding Log show the exact text.
+             Altitude is required. Accuracy is the radius in meters sent with the fix; leave it at 0 unless your
+             destination needs one (Home Assistant's OwnTracks integration ignores a fix with accuracy 0).</p>
+        </details>
     <div class="kv-section">
       <div class="kv-head"><h3>Mappings</h3><button type="button" class="btn-add" id="semantic-map-add">+ Add row</button></div>
       <table>
@@ -128,7 +126,10 @@
         </tbody>
       </table>
     </div>
-  </fieldset>
+      </fieldset>
+    </div>
+  </div>
+
   <script>
     // Scoped entirely to this fieldset rather than a document-level
     // delegated handler (contrast static/endpoint_fields.js's kvRow/
@@ -161,9 +162,14 @@
     })();
   </script>
 
-  {% if saved %}
-    <p class="endpoint-status endpoint-status--ok"><svg class="icon icon-sm"><use href="#i-check"/></svg> Saved.</p>
-  {% endif %}
-
-  <button type="submit">Save settings</button>
+  <div class="settings-savebar">
+    {% if saved %}
+      <span class="endpoint-status endpoint-status--ok"><svg class="icon icon-sm"><use href="#i-check"/></svg> Saved.</span>
+    {% endif %}
+    <button type="button" class="btn-secondary"
+            hx-get="/auth/settings/yaml" hx-target="closest .app-settings-editor" hx-swap="innerHTML">
+      Edit as YAML
+    </button>
+    <button type="submit">Save settings</button>
+  </div>
 </form>
