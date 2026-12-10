@@ -1,5 +1,14 @@
 <div class="device-row" id="device-{{ row.canonic_id }}" data-dirty="">
-  <p class="unsaved-banner" hidden><span class="status-dot" aria-hidden="true"></span>Unsaved changes</p>
+  <div class="unsaved-banner" hidden>
+    <span><span class="status-dot" aria-hidden="true"></span>Unsaved changes</span>
+    {# Same reload as the Revert button at the bottom of the form - its
+       btn-revert class is what clears the unsaved flag afterwards (see
+       endpoint_fields.js's htmx:afterSwap handler). #}
+    <button type="button" class="btn-secondary btn-small btn-revert"
+            hx-get="/settings/devices/{{ row.canonic_id }}"
+            hx-target="next .device-editor" hx-swap="innerHTML"
+            hx-confirm="Discard unsaved changes to this device?">Discard</button>
+  </div>
   <div class="device-editor">
     {% include "settings/_device_form.html" %}
   </div>

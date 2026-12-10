@@ -126,14 +126,28 @@
 }
 
 .unsaved-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
   font-size: 0.8rem;
   font-weight: 500;
   color: var(--warning);
   background: color-mix(in srgb, var(--warning) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--warning) var(--tint-border), var(--border));
   border-radius: var(--radius-sm);
-  padding: 0.4rem 0.75rem;
+  padding: 0.35rem 0.4rem 0.35rem 0.75rem;
   margin: 0 0 0.75rem;
+}
+
+.unsaved-banner[hidden] {
+  display: none;
+}
+
+.unsaved-banner .btn-revert {
+  margin: 0;
+  padding: 0.25rem 0.7rem;
+  font-size: var(--font-size-xs);
 }
 
 .status-dot {

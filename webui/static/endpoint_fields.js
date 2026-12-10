@@ -490,8 +490,8 @@
     const dirty = row.dataset.dirty === "1";
     const banner = row.querySelector(":scope > .unsaved-banner");
     if (banner) banner.hidden = !dirty;
-    const revertBtn = row.querySelector(".btn-revert");
-    if (revertBtn) revertBtn.hidden = !dirty;
+    // The form's own Revert button; the banner's Discard hides with the banner.
+    row.querySelectorAll(".device-editor .btn-revert").forEach((btn) => { btn.hidden = !dirty; });
   }
 
   function setDirty(row, dirty) {
