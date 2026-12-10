@@ -222,13 +222,15 @@ _EXTRA_PINGS: dict[str, list[tuple]] = {
         ("SEMANTIC", "Home", 3600),
         (-0.0021, 0.0017, 9000, 35, "CROWDSOURCED"),
     ],
+    "demo-totally-not-tracked-wallet": [
+        (-0.0035, 0.0058, 5400, 900, "AGGREGATED"),
+    ],
+    # The dual Google + Apple tag: its newest fix came from Apple's network.
     "demo-self-hosted-bike": [
+        (0.0021, -0.0012, -1200, 30, "APPLE"),
         (0.0045, 0.0062, 1800, 25, "CROWDSOURCED"),
         (0.0098, 0.0101, 3900, 30, "CROWDSOURCED"),
         (0.0151, 0.0127, 6100, 40, "CROWDSOURCED"),
-    ],
-    "demo-totally-not-tracked-wallet": [
-        (-0.0035, 0.0058, 5400, 900, "AGGREGATED"),
     ],
 }
 
@@ -251,6 +253,7 @@ def _extra_locations_for(spec: dict) -> list[dict]:
             "latitude": lat, "longitude": lon, "altitude": spec["altitude"],
             "time": newest - older_s, "is_semantic": False, "semantic_name": None,
             "status": status, "accuracy": accuracy, "is_own_report": False,
+            **({"source": "apple"} if status == "APPLE" else {}),
             "map_links": create_map_links(lat, lon),
         })
     return out
@@ -313,6 +316,8 @@ def demo_device_details() -> list[dict]:
             "access": [{"email": OWNER_USERNAME, "has_access": True, "is_owner": True, "this_account": True}],
             "android_id": None, "is_shared": False,
             "lost_mode": spec["canonic_id"] == "demo-lost-umbrella",
+            # A DIY tag on both networks (see webui/apple_findmy.py).
+            "networks": ["google", "apple"] if spec["canonic_id"] == "demo-self-hosted-bike" else ["google"],
             "key_rotation_needed": spec["canonic_id"] == "demo-totally-not-tracked-wallet",
         }
         for spec in _DEVICES
