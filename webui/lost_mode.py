@@ -13,8 +13,8 @@ CONTACT_FIELDS = ("phone_number", "message", "email")
 
 
 def default_contact() -> dict:
-    stored = settings_store.load().get("lost_contact") or {}
-    return {k: str(stored.get(k) or "") for k in CONTACT_FIELDS}
+    settings = settings_store.load()
+    return {k: str(settings.get(f"lost_contact_{k}") or "") for k in CONTACT_FIELDS}
 
 
 def device_contact_override(canonic_id: str) -> dict | None:

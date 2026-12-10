@@ -38,7 +38,7 @@ from google.protobuf import text_format
 from NovaApi.ExecuteAction.LocateTracker.decrypt_locations import create_map_links
 from NovaApi.ListDevices.nbe_list_devices import request_device_list
 from ProtoDecoders.decoder import custom_message_formatter, get_device_details, parse_device_list_protobuf
-from webui import config, demo_mode, settings_store, system_log_store
+from webui import config, demo_mode, settings_registry, system_log_store
 from webui.auth_state import is_logged_in
 from webui.deps import locate_device_with_capture, run_blocking
 from webui.device_list_cache import device_list_cache
@@ -114,18 +114,18 @@ async def _locate_all(devices: list[dict]) -> dict[str, dict]:
 
 
 def _non_secret_settings_summary() -> dict:
-    """Only the harmless, non-secret pieces of settings_store.load() - never
-    the raw apprise_urls string, which can carry tokens in apprise's own
-    non-http URL schemes (discord://, telegram://, ntfy://, ...) that
-    _redact_urls's http(s)-only regex wouldn't catch."""
-    settings = settings_store.load()
-    return {
-        "apprise_configured": bool(settings.get("apprise_urls")),
-        "apprise_notify_level": settings.get("apprise_notify_level"),
-        "query_throttle_max": settings.get("query_throttle_max"),
-        "query_throttle_window_s": settings.get("query_throttle_window_s"),
-        "query_min_spread_s": settings.get("query_min_spread_s"),
-    }
+    """Every setting with where it came from (env / file / default), minus
+    secrets and the raw apprise_urls string, which can carry tokens in
+    apprise's own non-http URL schemes (discord://, telegram://, ntfy://,
+    ...) that _redact_urls's http(s)-only regex wouldn't catch."""
+    summary = {}
+    for row in settings_registry.describe():
+        setting = row["setting"]
+        if setting.secret or setting.key == "apprise_urls":
+            summary[setting.key] = {"configured": row["has_value"], "source": row["source"]}
+        else:
+            summary[setting.key] = {"value": row["value"], "source": row["source"]}
+    return summary
 
 
 def _random_text_like(value: str) -> str:

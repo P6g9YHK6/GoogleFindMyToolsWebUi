@@ -20,7 +20,7 @@ def calls(client, monkeypatch):
 
 
 def test_lost_mode_on_also_sends_the_default_contact(client, calls, monkeypatch):
-    monkeypatch.setattr(settings_store, "load", lambda: {"lost_contact": {"phone_number": "+41 79", "message": "Call me", "email": ""}})
+    monkeypatch.setattr(settings_store, "load", lambda: {"lost_contact_phone_number": "+41 79", "lost_contact_message": "Call me", "lost_contact_email": ""})
     resp = client.post("/devices/tag-1/lost-mode", data={"enabled": "1"})
     assert ("set_lost_mode", "tag-1", True) in calls
     assert ("set_contact_info", "tag-1", "+41 79", "Call me", "") in calls
@@ -28,7 +28,7 @@ def test_lost_mode_on_also_sends_the_default_contact(client, calls, monkeypatch)
 
 
 def test_device_contact_overrides_the_default_per_field(client, calls, monkeypatch):
-    monkeypatch.setattr(settings_store, "load", lambda: {"lost_contact": {"phone_number": "+41 79", "message": "Call me", "email": "a@b.c"}})
+    monkeypatch.setattr(settings_store, "load", lambda: {"lost_contact_phone_number": "+41 79", "lost_contact_message": "Call me", "lost_contact_email": "a@b.c"})
     client.post("/devices/tag-1/lost-contact", data={"message": "Bike keys, reward"})
     assert ("set_contact_info", "tag-1", "+41 79", "Bike keys, reward", "a@b.c") in calls
 
