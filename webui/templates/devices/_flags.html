@@ -4,6 +4,9 @@
 {% if device.lost_mode %}
   <span class="status-chip status-chip--lost" title="Lost mode is on for this device in your Google account"><i></i>Lost</span>
 {% endif %}
+{% if device.crypto %}
+  <span class="status-chip status-chip--lost" title="{{ device.crypto.hint }}"><svg class="icon icon-sm"><use href="#i-alert"/></svg>{{ device.crypto.label }}</span>
+{% endif %}
 {% if device.key_rotation_needed %}
   <span class="status-chip status-chip--stale" title="Google flags this tracker's keys as due for rotation"><svg class="icon icon-sm"><use href="#i-refresh"/></svg>Keys</span>
 {% endif %}

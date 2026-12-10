@@ -341,6 +341,9 @@ def demo_devices_store() -> dict:
             },
             "location": {"locations": [location, *_extra_locations_for(spec)], "fetched_at": location["time"]},
         }
+        if canonic_id == "demo-firmware-flasher-bag":
+            # Shows the encryption-status chip (see webui/crypto_status.py).
+            entry["crypto"] = {"state": "decrypt_failed", "since": int(time.time()) - 3600, "detail": "MAC check failed"}
         staleness_cfg = _staleness_for(spec)
         if staleness_cfg is not None:
             entry["staleness"] = staleness_cfg
