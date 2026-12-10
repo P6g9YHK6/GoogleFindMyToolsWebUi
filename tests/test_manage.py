@@ -63,3 +63,36 @@ def test_alert_only_for_lost_devices_with_a_new_fix(caplog):
     assert caplog.text == ""
     lost_mode.alert_if_found("Keys", True, [fix])
     assert "Lost device Keys has a new location" in caplog.text
+
+
+def test_rotate_keys_route(client, calls, monkeypatch):
+    from SpotApi.RotateBleDeviceKeys import rotate_ble_device_keys
+    monkeypatch.setattr(rotate_ble_device_keys, "rotate_keys", lambda cid: calls.append(("rotate", cid)))
+    resp = client.post("/devices/tag-1/rotate-keys")
+    assert ("rotate", "tag-1") in calls
+    assert "keys re-submitted" in resp.text
+
+
+def test_rotate_request_reuses_secrets_and_derives_keys():
+    from FMDNCrypto.key_derivation import FMDNOwnerOperations
+    from ProtoDecoders import DeviceUpdate_pb2
+    from SpotApi.RotateBleDeviceKeys.rotate_ble_device_keys import build_rotate_request
+
+    reg = DeviceUpdate_pb2.DeviceRegistration()
+    reg.encryptedUserSecrets.encryptedIdentityKey = b"eik"
+    reg.encryptedUserSecrets.ownerKeyVersion = 2
+    reg.encryptedUserSecrets.creationDate.seconds = 1
+    reg.pairDate = 123
+    identity_key = bytes(32)
+    request = build_rotate_request("tag-1", reg, identity_key, now=999)
+
+    keys = FMDNOwnerOperations()
+    keys.generate_keys(identity_key)
+    secrets = request.rotatedUserSecrets
+    assert request.canonicId.id == "tag-1"
+    assert secrets.encryptedUserSecrets.encryptedIdentityKey == b"eik"
+    assert secrets.encryptedUserSecrets.ownerKeyVersion == 2
+    assert secrets.encryptedUserSecrets.creationDate.seconds == 999
+    assert secrets.pairDate == 123
+    assert (secrets.ringKey, secrets.recoveryKey, secrets.unwantedTrackingKey) == (
+        keys.ringing_key, keys.recovery_key, keys.tracking_key)

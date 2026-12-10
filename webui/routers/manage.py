@@ -7,6 +7,7 @@ import logging
 
 from fastapi import APIRouter, Form, Request
 
+from SpotApi.RotateBleDeviceKeys import rotate_ble_device_keys
 from SpotApi.UpdateBleDevice import update_ble_device
 from webui import auth_state, demo_mode, device_store, lost_mode, scheduler
 from webui.deps import fetch_device_details, run_blocking
@@ -93,6 +94,15 @@ async def rename(request: Request, canonic_id: str, name: str = Form("")):
         return f"renamed to {new_name}"
 
     return await _run(request, canonic_id, action, "Rename")
+
+
+@router.post("/devices/{canonic_id}/rotate-keys")
+async def rotate_keys(request: Request, canonic_id: str):
+    async def action(detail):
+        await run_blocking(rotate_ble_device_keys.rotate_keys, canonic_id)
+        return "keys re-submitted"
+
+    return await _run(request, canonic_id, action, "Key rotation")
 
 
 @router.post("/devices/{canonic_id}/delete")

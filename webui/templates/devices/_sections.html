@@ -143,6 +143,14 @@
     <button type="submit" class="btn-secondary">Rename at Google</button>
   </form>
 
+  <form class="manage-block" hx-post="/devices/{{ device.canonic_id }}/rotate-keys" hx-target="#device-table" hx-swap="innerHTML">
+    <p class="manage-title">Keys
+      {% if device.key_rotation_needed %}<span class="status-chip status-chip--stale"><i></i>Rotation needed</span>{% endif %}</p>
+    <p class="field-hint">Re-submits this tracker's keys to Google, which clears its "rotation needed" flag. The
+       tracker's own key doesn't change, so it keeps working as is.</p>
+    <button type="submit" class="{{ '' if device.key_rotation_needed else 'btn-secondary' }}">Rotate keys</button>
+  </form>
+
   <form class="manage-block manage-danger" hx-post="/devices/{{ device.canonic_id }}/delete" hx-target="#device-table" hx-swap="innerHTML">
     <p class="manage-title">Remove from your account</p>
     <p class="field-hint">Deletes the tracker from your Google account and its data here. This can't be undone.
