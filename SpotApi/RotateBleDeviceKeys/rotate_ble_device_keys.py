@@ -38,7 +38,7 @@ def build_rotate_request(canonic_id: str, registration, identity_key: bytes, now
     return request
 
 
-def _registration_for(canonic_id: str):
+def registration_for(canonic_id: str):
     for device in parse_device_list_protobuf(request_device_list()).deviceMetadata:
         if any(c.id == canonic_id for c in device.identifierInformation.canonicIds.canonicId):
             return device.information.deviceRegistration
@@ -46,7 +46,7 @@ def _registration_for(canonic_id: str):
 
 
 def rotate_keys(canonic_id: str) -> None:
-    registration = _registration_for(canonic_id)
+    registration = registration_for(canonic_id)
     identity_key = retrieve_identity_key(registration)
     request = build_rotate_request(canonic_id, registration, identity_key)
     spot_request("RotateBleDeviceKeys", request.SerializeToString())

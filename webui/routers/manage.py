@@ -9,6 +9,7 @@ from fastapi import APIRouter, Form, Request
 
 from SpotApi.RotateBleDeviceKeys import rotate_ble_device_keys
 from SpotApi.UpdateBleDevice import update_ble_device
+from SpotApi.UploadOwnerScans import upload_owner_scans
 from webui import auth_state, demo_mode, device_store, lost_mode, scheduler
 from webui.deps import fetch_device_details, run_blocking
 from webui.device_list_cache import device_list_cache
@@ -103,6 +104,29 @@ async def rotate_keys(request: Request, canonic_id: str):
         return "keys re-submitted"
 
     return await _run(request, canonic_id, action, "Key rotation")
+
+
+@router.post("/devices/{canonic_id}/owner-location")
+async def owner_location(canonic_id: str, latitude: float = Form(...), longitude: float = Form(...),
+                         accuracy: float = Form(10.0)):
+    """From the map's right-click menu: report the tracker at that spot as
+    an owner report. JSON, not the devices fragment - the map shows the
+    outcome in its own popup."""
+    if demo_mode.is_demo_mode():
+        return {"ok": False, "message": "Not available in the demo."}
+    if not auth_state.is_logged_in():
+        return {"ok": False, "message": "Not signed in."}
+    detail = await _detail(canonic_id)
+    if detail is None or detail.get("is_phone"):
+        return {"ok": False, "message": "Only trackers can be reported."}
+    try:
+        await run_blocking(upload_owner_scans.upload_owner_location, canonic_id, latitude, longitude,
+                           max(1.0, min(accuracy, 10000.0)))
+    except Exception as e:
+        logger.warning("Owner location upload failed for %s: %s", detail["name"], e)
+        return {"ok": False, "message": str(e)}
+    logger.info("Reported %s at %.5f, %.5f as an owner report", detail["name"], latitude, longitude)
+    return {"ok": True, "message": f"Reported {detail['name']} here. Google shows it on the next locate."}
 
 
 @router.post("/devices/{canonic_id}/delete")

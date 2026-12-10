@@ -667,6 +667,53 @@ document.addEventListener("DOMContentLoaded", () => {
     if (locateMeBtn) locateMeBtn.title = `Couldn't get your location: ${e.message}`;
   });
 
+  // Right-click (long-press on touch) on the map: report one of your
+  // trackers at that spot as an owner report (webui/routers/manage.py's
+  // owner-location route) - for when you know where it is but no phone
+  // has seen it.
+  map.on("contextmenu", (e) => {
+    const trackers = Array.from(deviceLocationsByCanonicId.entries())
+      .filter(([, d]) => !d.isPhone)
+      .sort((a, b) => (a[1].alias || a[1].name).localeCompare(b[1].alias || b[1].name));
+    if (!trackers.length) return;
+    const { lat, lng } = e.latlng;
+    const options = trackers.map(([id, d]) => `<option value="${escapeHtml(id)}">${escapeHtml(d.alias || d.name)}</option>`).join("");
+    L.popup({ className: "map-popup-wrap", maxWidth: 280 })
+      .setLatLng(e.latlng)
+      .setContent(`<form class="map-popup owner-report-form">
+        <div class="map-popup-title"><b>Report a tracker here</b></div>
+        <div class="map-popup-sub">${lat.toFixed(5)}, ${lng.toFixed(5)} - sent to Google as an owner report</div>
+        <select name="canonic_id" aria-label="Tracker">${options}</select>
+        <label class="owner-report-acc">Accuracy (m) <input type="number" name="accuracy" value="10" min="1" max="10000"></label>
+        <input type="hidden" name="latitude" value="${lat}"><input type="hidden" name="longitude" value="${lng}">
+        <button type="submit">Report here</button>
+        <div class="owner-report-result" role="status"></div>
+      </form>`)
+      .openOn(map);
+  });
+
+  document.addEventListener("submit", async (e) => {
+    const form = e.target.closest(".owner-report-form");
+    if (!form) return;
+    e.preventDefault();
+    const result = form.querySelector(".owner-report-result");
+    const button = form.querySelector("button");
+    button.disabled = true;
+    result.textContent = "Sending…";
+    try {
+      const data = new FormData(form);
+      const resp = await fetch(`/devices/${encodeURIComponent(data.get("canonic_id"))}/owner-location`, { method: "POST", body: data });
+      const body = await resp.json();
+      result.textContent = body.message;
+      result.className = `owner-report-result ${body.ok ? "is-ok" : "is-error"}`;
+    } catch (err) {
+      result.textContent = `Failed: ${err}`;
+      result.className = "owner-report-result is-error";
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   // Seeds the map with whatever locations are already on file, so pins show
   // up on page load instead of waiting for a live locate - called by
   // devices/_table.html's inline script once its htmx "load" response
@@ -678,6 +725,7 @@ document.addEventListener("DOMContentLoaded", () => {
     for (const device of devices || []) {
       deviceLocationsByCanonicId.set(device.canonic_id, {
         name: device.name, alias: device.alias, locations: device.locations, source: null,
+        isPhone: !!device.is_phone,
       });
       renderDeviceMarkers(device.canonic_id);
     }
@@ -729,8 +777,10 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       if (msg.type !== "locate_result") return;
 
+      const known = deviceLocationsByCanonicId.get(msg.canonic_id);
       deviceLocationsByCanonicId.set(msg.canonic_id, {
         name: msg.name, alias: msg.alias, locations: msg.locations, source: msg.source,
+        isPhone: known ? known.isPhone : false,
       });
       const latlngs = renderDeviceMarkers(msg.canonic_id);
       renderMapPanel();

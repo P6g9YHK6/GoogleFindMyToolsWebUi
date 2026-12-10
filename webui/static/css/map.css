@@ -658,3 +658,31 @@ li[data-loc-key].loc-glow {
     width: calc(100% - 4.5rem);
   }
 }
+
+/* "Report a tracker here" popup (right-click on the map, static/app.js). */
+.owner-report-form select,
+.owner-report-form input[type="number"] {
+  width: 100%;
+  font-size: var(--font-size-sm);
+}
+
+.owner-report-acc {
+  margin: 0;
+  font-size: 0.78rem;
+}
+
+.owner-report-form button {
+  margin-top: 0.2rem;
+}
+
+.owner-report-result {
+  font-size: 0.78rem;
+}
+
+.owner-report-result.is-ok {
+  color: var(--success);
+}
+
+.owner-report-result.is-error {
+  color: var(--danger);
+}

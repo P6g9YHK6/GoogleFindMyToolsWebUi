@@ -273,6 +273,7 @@ def _map_devices_json(devices: list[dict]) -> str:
             "canonic_id": d["canonic_id"],
             "name": d["name"],
             "alias": d["alias"],
+            "is_phone": d["is_phone"],
             "locations": d["last_locations"] or [],
         }
         for d in devices

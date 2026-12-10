@@ -742,3 +742,43 @@ class RotateBleDeviceKeysRequest(_message.Message):
     canonicId: CanonicId
     rotatedUserSecrets: RotateBleDeviceKeysRequest.RotatedUserSecrets
     def __init__(self, canonicId: _Optional[_Union[CanonicId, _Mapping]] = ..., rotatedUserSecrets: _Optional[_Union[RotateBleDeviceKeysRequest.RotatedUserSecrets, _Mapping]] = ...) -> None: ...
+
+class GooglePublicKeys(_message.Message):
+    __slots__ = ("eciesAeadHkdfPublicKeys",)
+    class EciesAeadHkdfPublicKeys(_message.Message):
+        __slots__ = ("keys",)
+        class EciesAeadHkdfPublicKey(_message.Message):
+            __slots__ = ("keyInformation", "keyIdentifier")
+            class KeyInformation(_message.Message):
+                __slots__ = ("name", "material")
+                class KeyMaterial(_message.Message):
+                    __slots__ = ("x", "y")
+                    X_FIELD_NUMBER: _ClassVar[int]
+                    Y_FIELD_NUMBER: _ClassVar[int]
+                    x: bytes
+                    y: bytes
+                    def __init__(self, x: _Optional[bytes] = ..., y: _Optional[bytes] = ...) -> None: ...
+                NAME_FIELD_NUMBER: _ClassVar[int]
+                MATERIAL_FIELD_NUMBER: _ClassVar[int]
+                name: str
+                material: GooglePublicKeys.EciesAeadHkdfPublicKeys.EciesAeadHkdfPublicKey.KeyInformation.KeyMaterial
+                def __init__(self, name: _Optional[str] = ..., material: _Optional[_Union[GooglePublicKeys.EciesAeadHkdfPublicKeys.EciesAeadHkdfPublicKey.KeyInformation.KeyMaterial, _Mapping]] = ...) -> None: ...
+            KEYINFORMATION_FIELD_NUMBER: _ClassVar[int]
+            KEYIDENTIFIER_FIELD_NUMBER: _ClassVar[int]
+            keyInformation: GooglePublicKeys.EciesAeadHkdfPublicKeys.EciesAeadHkdfPublicKey.KeyInformation
+            keyIdentifier: int
+            def __init__(self, keyInformation: _Optional[_Union[GooglePublicKeys.EciesAeadHkdfPublicKeys.EciesAeadHkdfPublicKey.KeyInformation, _Mapping]] = ..., keyIdentifier: _Optional[int] = ...) -> None: ...
+        KEYS_FIELD_NUMBER: _ClassVar[int]
+        keys: _containers.RepeatedCompositeFieldContainer[GooglePublicKeys.EciesAeadHkdfPublicKeys.EciesAeadHkdfPublicKey]
+        def __init__(self, keys: _Optional[_Iterable[_Union[GooglePublicKeys.EciesAeadHkdfPublicKeys.EciesAeadHkdfPublicKey, _Mapping]]] = ...) -> None: ...
+    ECIESAEADHKDFPUBLICKEYS_FIELD_NUMBER: _ClassVar[int]
+    eciesAeadHkdfPublicKeys: GooglePublicKeys.EciesAeadHkdfPublicKeys
+    def __init__(self, eciesAeadHkdfPublicKeys: _Optional[_Union[GooglePublicKeys.EciesAeadHkdfPublicKeys, _Mapping]] = ...) -> None: ...
+
+class UploadScansRequest(_message.Message):
+    __slots__ = ("reportsEncryptedWithServerKey", "droidGuardResults")
+    REPORTSENCRYPTEDWITHSERVERKEY_FIELD_NUMBER: _ClassVar[int]
+    DROIDGUARDRESULTS_FIELD_NUMBER: _ClassVar[int]
+    reportsEncryptedWithServerKey: bytes
+    droidGuardResults: str
+    def __init__(self, reportsEncryptedWithServerKey: _Optional[bytes] = ..., droidGuardResults: _Optional[str] = ...) -> None: ...

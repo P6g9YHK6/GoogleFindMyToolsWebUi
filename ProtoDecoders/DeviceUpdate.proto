@@ -491,3 +491,34 @@ message RotateBleDeviceKeysRequest {
         bytes unwantedTrackingKey = 6;
     }
 }
+
+// SpotService/GetServicePublicKey - Google's key that uploaded reports are
+// encrypted to (ECIES on P-256), and SpotService/UploadOwnerScans. Layout
+// from leonboe1/Spot.
+message GooglePublicKeys {
+    EciesAeadHkdfPublicKeys eciesAeadHkdfPublicKeys = 1;
+
+    message EciesAeadHkdfPublicKeys {
+        repeated EciesAeadHkdfPublicKey keys = 2;
+
+        message EciesAeadHkdfPublicKey {
+            KeyInformation keyInformation = 1;
+            int32 keyIdentifier = 3;
+
+            message KeyInformation {
+                string name = 1;
+                KeyMaterial material = 2;
+
+                message KeyMaterial {
+                    bytes x = 3;
+                    bytes y = 4;
+                }
+            }
+        }
+    }
+}
+
+message UploadScansRequest {
+    bytes reportsEncryptedWithServerKey = 1;
+    string droidGuardResults = 2;
+}
