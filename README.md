@@ -90,8 +90,8 @@ Open `http://localhost:4321` → **Config** → **Sign in with Google**. Source 
 | Map with device list | Satellite style, popup |
 | ![Endpoint settings](docs/screenshots/endpoint.png) | ![Config page](docs/screenshots/config.png) |
 | Forwarding endpoint and variables | Config |
-| ![Tools page](docs/screenshots/tools.png) | |
-| Tools | |
+| ![Tools page](docs/screenshots/tools.png) | ![Firmware builder](docs/screenshots/firmware.png) |
+| Tools | Firmware builder |
 
 ## Configuration
 
