@@ -11,7 +11,7 @@ import time
 
 from fastapi import APIRouter, Response
 
-from webui import config, demo_mode, staleness, system_log_store
+from webui import apple_findmy, config, demo_mode, device_store, eid_upload, staleness, system_log_store
 from webui.auth_state import is_logged_in
 from webui.deps import query_gate
 from webui.forwarders import config_store, latest_values_store, log_store
@@ -30,7 +30,79 @@ def _forward_status_bucket(status: str) -> str:
     return "skipped"
 
 
-def _render() -> str:
+def _label(value) -> str:
+    """A Prometheus label value: backslash, quote and newline escaped."""
+    return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+
+
+def _series(lines: list[str], name: str, help_text: str, kind: str, samples: list[tuple[dict, float]]) -> None:
+    if not samples:
+        return
+    lines += [f"# HELP {name} {help_text}", f"# TYPE {name} {kind}"]
+    for labels, value in samples:
+        rendered = ",".join(f'{k}="{_label(v)}"' for k, v in labels.items())
+        lines.append(f"{name}{{{rendered}}} {value:g}" if rendered else f"{name} {value:g}")
+    lines.append("")
+
+
+def _device_metrics(lines: list[str]) -> None:
+    """Per device and per endpoint, from what devices.yaml already holds:
+    the last fix, the phone's battery, the locate counters, the encryption
+    status, and each endpoint's last forward."""
+    fix_time, fix_accuracy, polled, battery, locates, reports, crypto_ok = [], [], [], [], [], [], []
+    forward_time, forward_ok = [], []
+    for canonic_id, entry in (device_store.load().get("devices") or {}).items():
+        cfg = entry.get("config") or {}
+        device = {"device": cfg.get("display_name") or cfg.get("google_name") or canonic_id, "id": canonic_id}
+
+        location = entry.get("location") or {}
+        fixes = [loc for loc in location.get("locations") or [] if loc.get("time") and loc.get("latitude") is not None]
+        if fixes:
+            newest = max(fixes, key=lambda loc: loc["time"])
+            fix_time.append((device, newest["time"]))
+            if newest.get("accuracy"):
+                fix_accuracy.append((device, float(newest["accuracy"])))
+            pct = next((loc.get("battery_pct") for loc in fixes if loc.get("battery_pct") is not None), None)
+            if pct is not None:
+                battery.append((device, pct))
+        if location.get("fetched_at"):
+            polled.append((device, location["fetched_at"]))
+
+        stats = entry.get("stats") or {}
+        for key in ("locates", "empty", "failed"):
+            if key in stats:
+                locates.append(({**device, "result": key}, stats[key]))
+        for key in ("own", "crowdsourced", "aggregated", "semantic", "phone", "apple"):
+            if key in stats:
+                reports.append(({**device, "kind": key}, stats[key]))
+
+        crypto = (entry.get("crypto") or {}).get("state")
+        if crypto:
+            crypto_ok.append((device, 1 if crypto == "ok" else 0))
+
+        for index, endpoint in enumerate(cfg.get("endpoints") or []):
+            if not isinstance(endpoint, dict):
+                continue
+            state = latest_values_store.get_endpoint_state(canonic_id, endpoint.get("url", ""))
+            labels = {**device, "endpoint": endpoint.get("alias") or f"endpoint {index + 1}"}
+            if state.get("last_forward_time"):
+                forward_time.append((labels, state["last_forward_time"]))
+            status = state.get("last_forward_status")
+            if status:
+                forward_ok.append((labels, 1 if status == "ok" else 0))
+
+    _series(lines, "gfmt_device_last_fix_timestamp_seconds", "Time of the newest stored fix per device.", "gauge", fix_time)
+    _series(lines, "gfmt_device_last_fix_accuracy_meters", "Accuracy radius of the newest stored fix.", "gauge", fix_accuracy)
+    _series(lines, "gfmt_device_last_polled_timestamp_seconds", "When this app last fetched the device's location.", "gauge", polled)
+    _series(lines, "gfmt_device_battery_percent", "Battery level a phone reported on its last status request.", "gauge", battery)
+    _series(lines, "gfmt_device_locates_total", "Locates by outcome, since the device's counters were last reset.", "counter", locates)
+    _series(lines, "gfmt_device_reports_total", "Location reports received, by kind.", "counter", reports)
+    _series(lines, "gfmt_device_encryption_ok", "Whether the device's reports decrypted on the last locate that returned any.", "gauge", crypto_ok)
+    _series(lines, "gfmt_endpoint_last_forward_timestamp_seconds", "Time of each endpoint's last forward attempt.", "gauge", forward_time)
+    _series(lines, "gfmt_endpoint_last_forward_ok", "Whether each endpoint's last forward succeeded.", "gauge", forward_ok)
+
+
+def _render(apple_signed_in: bool | None = None) -> str:
     lines = [
         "# HELP gfmt_uptime_seconds Seconds since this process started.",
         "# TYPE gfmt_uptime_seconds counter",
@@ -112,9 +184,29 @@ def _render() -> str:
         "",
     ]
 
+    _series(lines, "gfmt_build_info", "Build of the running image.", "gauge", [(
+        {"sha": config.GFMT_BUILD_SHA if config.GFMT_BUILD_SHA == "dev" else config.GFMT_BUILD_SHA[:7],
+         "branch": config.GFMT_BUILD_BRANCH or "unknown"}, 1,
+    )])
+    if apple_signed_in is not None:
+        _series(lines, "gfmt_apple_signed_in", "Whether an Apple account is signed in for Find My.", "gauge",
+                [({}, 1 if apple_signed_in else 0)])
+    last_upload = eid_upload.last_upload_at()
+    if last_upload:
+        _series(lines, "gfmt_eid_upload_last_timestamp_seconds", "When tracker EIDs were last uploaded to Google.",
+                "gauge", [({}, last_upload)])
+    if not demo_mode.is_demo_mode():
+        _device_metrics(lines)
+
     return "\n".join(lines)
 
 
 @router.get("/metrics")
 async def metrics():
-    return Response(_render(), media_type="text/plain; version=0.0.4; charset=utf-8")
+    apple = None
+    if not demo_mode.is_demo_mode():
+        try:
+            apple = (await apple_findmy.status()).get("state") == "signed_in"
+        except Exception:  # noqa: BLE001 - a scrape never fails over Apple
+            apple = None
+    return Response(_render(apple), media_type="text/plain; version=0.0.4; charset=utf-8")
