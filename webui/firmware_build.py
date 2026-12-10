@@ -156,7 +156,8 @@ async def _run_build(board: str, eid_hex: str, device_name: str = "GFMT Tracker"
 
         _write_build_config(src_dir, board, eid_hex, device_name, adv_interval_ms,
                              tx_power_dbm, tracking_protection,
-                             battery_level, firmware_store.flags_mask_for(eid_hex))
+                             battery_level, firmware_store.flags_mask_for(eid_hex),
+                             firmware_store.apple_adv_key_for(eid_hex))
         if target == "esp32c3":
             # The checked-in sdkconfig is generated for plain "esp32" - drop
             # the copy and run set-target so a fresh one gets generated for
@@ -210,7 +211,8 @@ async def _run_build(board: str, eid_hex: str, device_name: str = "GFMT Tracker"
 
 def _write_build_config(src_dir: pathlib.Path, board: str, eid_hex: str, device_name: str,
                          adv_interval_ms: int, tx_power_dbm: int, tracking_protection: bool,
-                         battery_level: int = 1, flags_mask: int | None = None):
+                         battery_level: int = 1, flags_mask: int | None = None,
+                         apple_adv_key_hex: str | None = None):
     """Overwrites main/build_config.h (see that file) in this build's throwaway copy
     with the values chosen on the Firmware page - main.c #includes it, so this is the
     one place any of them get baked into the binary. Never touches the checked-in
@@ -234,6 +236,10 @@ def _write_build_config(src_dir: pathlib.Path, board: str, eid_hex: str, device_
             f"#define GFMT_FLAGS_XOR_MASK 0x{flags_mask:02x}",
             f"#define GFMT_BATTERY_LEVEL {battery_level}",
         ]
+    # Registered for both networks: also advertise on Apple Find My, in
+    # turns with the FMDN frame (see main.c).
+    if apple_adv_key_hex and re.fullmatch(r"[0-9a-fA-F]{56}", apple_adv_key_hex):
+        lines.append(f'#define GFMT_APPLE_ADV_KEY "{apple_adv_key_hex.lower()}"')
     if board == "esp32":
         lines.append(f"#define GFMT_TX_POWER_LEVEL {_TX_POWER_ENUM[tx_power_dbm]}")
     (src_dir / "main" / "build_config.h").write_text("\n".join(lines) + "\n")

@@ -316,6 +316,7 @@ async def render_devices_table(request: Request, flash: dict | None = None):
             "repeat_off": staleness.REPEAT_OFF,
             "stat_fields": device_stats.FIELDS,
             "flash": flash,
+            "apple_pending": [] if demo_mode.is_demo_mode() else apple_findmy.pending_keys(),
             "lost_contact_default": lost_mode.default_contact(),
         }
     )

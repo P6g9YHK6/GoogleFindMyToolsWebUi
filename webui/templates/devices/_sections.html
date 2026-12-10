@@ -181,6 +181,20 @@
       <button type="submit" class="btn-secondary">Link Apple key</button>
     {% endif %}
   </form>
+  {% if not has_apple and apple_pending %}
+    <form class="manage-block" hx-post="/devices/{{ device.canonic_id }}/apple-key/link-registration"
+          hx-target="#device-table" hx-swap="innerHTML">
+      <p class="field-hint">Or take the Apple key made when this tag was registered on the Firmware page for both networks:</p>
+      <label>Registration
+        <select name="eid_hex">
+          {% for p in apple_pending %}
+            <option value="{{ p.eid_hex }}">{{ p.name or "Unnamed" }} - {{ p.eid_hex[:8] }}… ({{ short_time(p.added_at) }})</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button type="submit" class="btn-secondary">Link from registration</button>
+    </form>
+  {% endif %}
 
 </details>
 {% endif %}

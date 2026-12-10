@@ -83,3 +83,25 @@ def test_link_key_from_the_manage_section(client):
 
 def test_account_card_signed_out(client):
     assert "Sign in to Apple" in client.get("/apple/account").text
+
+
+def test_registration_key_waits_until_linked(client):
+    adv_hex = apple_findmy.create_pending_for_registration("AB" * 20, "Dual tag")
+    assert len(bytes.fromhex(adv_hex)) == 28
+    [pending] = apple_findmy.pending_keys()
+    assert pending["eid_hex"] == "ab" * 20 and pending["name"] == "Dual tag"
+
+    from tests.conftest import FAKE_CANONIC_ID
+    resp = client.post(f"/devices/{FAKE_CANONIC_ID}/apple-key/link-registration", data={"eid_hex": "ab" * 20})
+    assert "linked from the registration" in resp.text
+    assert apple_findmy.pending_keys() == []
+    assert apple_findmy.get_key(FAKE_CANONIC_ID)["name"] == "Dual tag"
+
+
+def test_build_config_carries_the_apple_key(tmp_path):
+    from webui import firmware_build
+    (tmp_path / "main").mkdir()
+    firmware_build._write_build_config(tmp_path, "esp32", "aa" * 20, "Tag", 20, 9, True, 1, None, "BC" * 28)
+    assert '#define GFMT_APPLE_ADV_KEY "' + "bc" * 28 + '"' in (tmp_path / "main" / "build_config.h").read_text()
+    firmware_build._write_build_config(tmp_path, "esp32", "aa" * 20, "Tag", 20, 9, True, 1, None, "zz")
+    assert "GFMT_APPLE_ADV_KEY" not in (tmp_path / "main" / "build_config.h").read_text()

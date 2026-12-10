@@ -82,6 +82,16 @@ async def unlink_key(request: Request, device_id: str):
     return await render_devices_table(request, {"ok": True, "message": "Apple Find My key removed"})
 
 
+@router.post("/devices/{device_id}/apple-key/link-registration")
+@login_required
+async def link_registration(request: Request, device_id: str, eid_hex: str = Form("")):
+    try:
+        apple_findmy.link_pending(eid_hex, device_id)
+    except Exception as e:  # noqa: BLE001
+        return await render_devices_table(request, {"ok": False, "message": str(e)})
+    return await render_devices_table(request, {"ok": True, "message": "Apple Find My key linked from the registration"})
+
+
 @router.post("/tools/apple-tag")
 @login_required
 async def add_apple_tag(request: Request, name: str = Form(""), private_key: str = Form("")):

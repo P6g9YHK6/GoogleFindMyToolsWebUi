@@ -110,7 +110,7 @@ def _save_unlocked(data: dict):
 def record_registration(eid_hex: str, pair_date: int, *, display_name: str = "", device_type: str = "",
                          manufacturer_name: str = "", model_name: str = "", image_url: str = "",
                          experimental_official_app_compat: bool = False, keep_track: bool = False,
-                         flags_mask: int | None = None):
+                         flags_mask: int | None = None, apple_adv_key_hex: str | None = None):
     if demo_mode.is_demo_mode():
         # A demo visitor's /register click must never write a real entry to
         # shared disk - see webui/demo_mode.py. The fake EID (see
@@ -134,6 +134,9 @@ def record_registration(eid_hex: str, pair_date: int, *, display_name: str = "",
             "experimental_official_app_compat": experimental_official_app_compat,
             "keep_track": keep_track,
             "flags_mask": flags_mask,
+            # Public Apple advertisement key for a tag on both networks
+            # (webui/apple_findmy.py keeps the private half).
+            "apple_adv_key_hex": apple_adv_key_hex,
             **DEFAULT_BUILD_SETTINGS,
         })
         data["entries"] = data["entries"][:_MAX_ENTRIES]
@@ -149,6 +152,15 @@ def flags_mask_for(eid_hex: str) -> int | None:
     for entry in entries:
         if entry.get("eid_hex", "").lower() == eid_hex.lower() and entry.get("flags_mask") is not None:
             return int(entry["flags_mask"])
+    return None
+
+
+def apple_adv_key_for(eid_hex: str) -> str | None:
+    with _lock:
+        entries = _load_unlocked().get("entries", [])
+    for entry in entries:
+        if entry.get("eid_hex", "").lower() == eid_hex.lower() and entry.get("apple_adv_key_hex"):
+            return entry["apple_adv_key_hex"]
     return None
 
 

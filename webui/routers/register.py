@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
 
-from webui import firmware_store, identity_validation
+from webui import apple_findmy as apple_findmy_store
+from webui import demo_mode, firmware_store, identity_validation
 from webui.deps import register_tracker
 from webui.templating import templates
 
@@ -38,6 +39,7 @@ async def register_submit(
     # it drops out of the POST body just the same. Defaulting to True here
     # instead would mean unchecking it silently did nothing.
     keep_track: bool = Form(False),
+    apple_findmy: bool = Form(False),
 ):
     display_name, manufacturer_name = display_name.strip(), manufacturer_name.strip()
     model_name, image_url = model_name.strip(), image_url.strip()
@@ -72,6 +74,10 @@ async def register_submit(
         manufacturer_name=manufacturer_name, model_name=model_name, image_url=image_url,
         experimental_official_app_compat=experimental_official_app_compat, keep_track=keep_track,
         flags_mask=result.get("flags_mask"),
+        apple_adv_key_hex=(
+            apple_findmy_store.create_pending_for_registration(result["eid_hex"], display_name)
+            if apple_findmy and not demo_mode.is_demo_mode() else None
+        ),
     )
     firmware_store.record_identity(display_name, device_type, manufacturer_name, model_name, image_url,
                                     experimental_official_app_compat)

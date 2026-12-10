@@ -242,3 +242,41 @@ async def fetch_location(device_id: str) -> dict | None:
         # Session tokens can be refreshed along the way.
         _save(account)
     return _to_location(report) if report is not None else None
+
+
+# --- Keys made at registration (Firmware page) -------------------------------
+# A DIY tag registered for both networks gets its Apple key right away, but
+# its Google canonic id only shows up in the device list later, with nothing
+# tying it back to the registration - so the key waits here, by EID, until
+# it's linked from the tracker's Manage section.
+_PENDING_PREFIX = "apple_pending_"
+
+
+def create_pending_for_registration(eid_hex: str, name: str) -> str:
+    """Returns the public advertisement key (hex) the firmware build needs."""
+    from findmy import KeyPair
+
+    key = KeyPair.new()
+    set_cached_value(_PENDING_PREFIX + eid_hex.lower(), json.dumps({
+        "private_key_b64": key.private_key_b64, "name": name.strip(), "added_at": int(time.time()),
+    }))
+    return key.adv_key_bytes.hex()
+
+
+def pending_keys() -> list[dict]:
+    pending = []
+    for cache_key, raw in get_cached_values_with_prefix(_PENDING_PREFIX).items():
+        if raw:
+            entry = json.loads(raw)
+            pending.append({"eid_hex": cache_key[len(_PENDING_PREFIX):], "name": entry.get("name") or "",
+                            "added_at": entry.get("added_at")})
+    return sorted(pending, key=lambda p: p.get("added_at") or 0, reverse=True)
+
+
+def link_pending(eid_hex: str, device_id: str) -> None:
+    raw = get_cached_value(_PENDING_PREFIX + eid_hex.lower())
+    if not raw:
+        raise ValueError("That registration has no Apple key waiting")
+    entry = json.loads(raw)
+    set_key(device_id, entry["private_key_b64"], entry.get("name") or "")
+    delete_cached_value(_PENDING_PREFIX + eid_hex.lower())
