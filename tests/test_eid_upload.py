@@ -580,3 +580,11 @@ def test_upload_gives_up_if_the_past_only_retry_is_refused_too(monkeypatch):
 
     with pytest.raises(RuntimeError):
         upload.refresh_owned_trackers(device_list, drift_slots=0)
+
+
+def test_last_upload_time_survives_a_restart(tmp_path, monkeypatch):
+    from webui import config, eid_upload
+    monkeypatch.setattr(config, "EID_UPLOAD_STATE_PATH", tmp_path / "eid_upload_state.yaml")
+    assert eid_upload.last_upload_at() == 0
+    eid_upload._save_last_upload_at(1_800_000_000.7)
+    assert eid_upload.last_upload_at() == 1_800_000_000

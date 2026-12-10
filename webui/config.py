@@ -35,9 +35,8 @@ STALENESS_SWEEP_INTERVAL_S = int(os.environ.get("STALENESS_SWEEP_INTERVAL_S", "3
 # Experimental stand-in for the owner's Android phone uploading upcoming
 # tracker EIDs (see webui/eid_upload.py): "off", "dry-run" (log only) or "on".
 EID_UPLOAD = os.environ.get("EID_UPLOAD", "on").strip().lower()
-EID_UPLOAD_INTERVAL_S = int(os.environ.get("EID_UPLOAD_INTERVAL_S", str(12 * 3600)))
+EID_UPLOAD_INTERVAL_S = int(os.environ.get("EID_UPLOAD_INTERVAL_S", str(24 * 3600)))
 EID_UPLOAD_DRIFT_SLOTS = int(os.environ.get("EID_UPLOAD_DRIFT_SLOTS", "2"))
-EID_UPLOAD_MAX_DAYS = int(os.environ.get("EID_UPLOAD_MAX_DAYS", "1"))
 
 # Account-wide throttle for every blocking call to Google's backend - see
 # webui/deps.py's run_blocking. At most QUERY_THROTTLE_MAX requests per
@@ -78,6 +77,8 @@ DEVICES_PATH = DATA_DIR / "devices.yaml"
 FORWARDING_CONFIG_PATH = DATA_DIR / "forwarding.yaml"
 FORWARDING_CONFIG_LEGACY_JSON_PATH = DATA_DIR / "forwarding_config.json"
 FORWARD_LOG_PATH = DATA_DIR / "forward.log"
+# When webui/eid_upload.py last uploaded, so a restart doesn't upload again early.
+EID_UPLOAD_STATE_PATH = DATA_DIR / "eid_upload_state.yaml"
 FORWARD_LOG_LEGACY_JSON_PATH = DATA_DIR / "forward_log.json"
 FORWARD_LOG_MAX_ENTRIES = int(os.environ.get("FORWARD_LOG_MAX_ENTRIES", "1000"))
 APP_SETTINGS_PATH = DATA_DIR / "config.yaml"
