@@ -25,6 +25,7 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from google.protobuf.message import DecodeError
 
 from Auth.fcm_receiver import FcmReceiver
+from NovaApi.ExecuteAction import sent_requests
 from NovaApi.ExecuteAction.nbe_execute_action import client_id, serialize_action_request
 from NovaApi.nova_request import nova_request
 from NovaApi.scopes import NOVA_ACTION_API_SCOPE
@@ -145,6 +146,7 @@ def get_phone_status(android_id: int, name: str, timeout: float = 60) -> dict | 
     result = None
     received = threading.Event()
     request_uuid = generate_random_uuid()
+    sent_requests.note(request_uuid, "phone_status", None, name)
     key = os.urandom(LOCATE_KEY_BYTES)
     receiver = FcmReceiver()
 

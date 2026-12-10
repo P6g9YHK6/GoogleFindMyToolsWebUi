@@ -115,7 +115,7 @@ def stub_backend(monkeypatch):
 
     monkeypatch.setattr(locate, "locate_device", fake_locate_device)
 
-    async def fake_set_sound(canonic_id, should_start):
+    async def fake_set_sound(canonic_id, should_start, name=None):
         return {"ok": True}
 
     monkeypatch.setattr(sound, "set_sound", fake_set_sound)

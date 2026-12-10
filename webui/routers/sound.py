@@ -3,6 +3,7 @@ import logging
 from fastapi import APIRouter, HTTPException, Request
 
 from webui.deps import set_sound
+from webui.forwarders import config_store
 from webui.templating import templates
 
 logger = logging.getLogger("webui.sound")
@@ -16,7 +17,9 @@ async def sound(request: Request, canonic_id: str, action: str):
         raise HTTPException(status_code=400, detail="action must be 'start' or 'stop'")
 
     try:
-        await set_sound(canonic_id, action == "start")
+        device_cfg = config_store.get_device_config(canonic_id)
+        name = (device_cfg.get("display_name") if device_cfg else None) or canonic_id
+        await set_sound(canonic_id, action == "start", name)
     except Exception as e:
         # Used to just hand back whatever set_sound() raised/returned as
         # bare JSON - with no hx-target on the button that posted here,

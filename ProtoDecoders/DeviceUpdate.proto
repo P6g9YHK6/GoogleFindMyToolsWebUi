@@ -268,7 +268,18 @@ message EncryptedUserSecrets {
 }
 
 message LocationInformation {
+  // Sound acknowledgements (measured by the GoogleFindMy-HA integration,
+  // 2026-12): a start is answered in field 1, a stop - or a start the
+  // tracker didn't carry out - in field 2.
+  SoundActionStatus soundStarted = 1;
+  SoundActionStatus soundStoppedOrFailed = 2;
   LocationsAndTimestampsWrapper reports = 3;
+}
+
+message SoundActionStatus {
+  optional bytes accepted = 1;  // Google took the request
+  optional bytes failure = 2;
+  optional bytes executed = 3;  // the tracker carried it out
 }
 
 message LocationsAndTimestampsWrapper {

@@ -447,10 +447,24 @@ class EncryptedUserSecrets(_message.Message):
     def __init__(self, encryptedIdentityKey: _Optional[bytes] = ..., ownerKeyVersion: _Optional[int] = ..., encryptedAccountKey: _Optional[bytes] = ..., creationDate: _Optional[_Union[_Common_pb2.Time, _Mapping]] = ..., encryptedSha256AccountKeyPublicAddress: _Optional[bytes] = ...) -> None: ...
 
 class LocationInformation(_message.Message):
-    __slots__ = ("reports",)
+    __slots__ = ("soundStarted", "soundStoppedOrFailed", "reports")
+    SOUNDSTARTED_FIELD_NUMBER: _ClassVar[int]
+    SOUNDSTOPPEDORFAILED_FIELD_NUMBER: _ClassVar[int]
     REPORTS_FIELD_NUMBER: _ClassVar[int]
+    soundStarted: SoundActionStatus
+    soundStoppedOrFailed: SoundActionStatus
     reports: LocationsAndTimestampsWrapper
-    def __init__(self, reports: _Optional[_Union[LocationsAndTimestampsWrapper, _Mapping]] = ...) -> None: ...
+    def __init__(self, soundStarted: _Optional[_Union[SoundActionStatus, _Mapping]] = ..., soundStoppedOrFailed: _Optional[_Union[SoundActionStatus, _Mapping]] = ..., reports: _Optional[_Union[LocationsAndTimestampsWrapper, _Mapping]] = ...) -> None: ...
+
+class SoundActionStatus(_message.Message):
+    __slots__ = ("accepted", "failure", "executed")
+    ACCEPTED_FIELD_NUMBER: _ClassVar[int]
+    FAILURE_FIELD_NUMBER: _ClassVar[int]
+    EXECUTED_FIELD_NUMBER: _ClassVar[int]
+    accepted: bytes
+    failure: bytes
+    executed: bytes
+    def __init__(self, accepted: _Optional[bytes] = ..., failure: _Optional[bytes] = ..., executed: _Optional[bytes] = ...) -> None: ...
 
 class LocationsAndTimestampsWrapper(_message.Message):
     __slots__ = ("recentLocationAndNetworkLocations",)

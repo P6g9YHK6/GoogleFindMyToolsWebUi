@@ -177,10 +177,10 @@ async def locate_device_with_capture(canonic_id: str, name: str, timeout: float 
     return locations, capture
 
 
-async def set_sound(canonic_id: str, should_start: bool):
+async def set_sound(canonic_id: str, should_start: bool, name: str | None = None):
     if demo_mode.is_demo_mode():
         return demo_data.fake_sound_result(should_start)
-    return await run_blocking(play_sound, canonic_id, should_start)
+    return await run_blocking(play_sound, canonic_id, should_start, name)
 
 
 async def register_tracker(

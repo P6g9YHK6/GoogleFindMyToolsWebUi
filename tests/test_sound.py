@@ -26,7 +26,7 @@ def test_sound_failure_renders_a_warning_glyph_instead_of_a_bare_500(client, mon
     own label - see webui/routers/sound.py) - a failure now renders the
     same status slot Play sound/Stop sound already swap into, just in its
     error state, with the real reason in the tooltip."""
-    async def failing_set_sound(canonic_id, should_start):
+    async def failing_set_sound(canonic_id, should_start, name=None):
         raise RuntimeError("FCM token missing")
 
     monkeypatch.setattr(sound, "set_sound", failing_set_sound)

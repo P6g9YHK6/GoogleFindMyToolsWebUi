@@ -703,12 +703,30 @@ document.addEventListener("DOMContentLoaded", () => {
     renderDeviceMarkers(canonicId);
   }, true);
 
+  // The tracker's own confirmation of a Play/Stop Sound (webui/push_watch.py),
+  // replacing the "request sent" tick next to the sound buttons.
+  const SOUND_STATES = {
+    ringing: ["Ringing", "status-chip--fresh"],
+    not_ringing: ["Didn't ring", "status-chip--stale"],
+    stopped: ["Stopped", "status-chip--neutral"],
+  };
+  function showSoundStatus(canonicId, state) {
+    const slot = document.getElementById(`sound-status-${canonicId}`);
+    const [label, cls] = SOUND_STATES[state] || [];
+    if (!slot || !label) return;
+    slot.innerHTML = `<span class="status-chip ${cls}"><i></i>${label}</span>`;
+  }
+
   function connect() {
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
     const socket = new WebSocket(`${proto}//${location.host}/ws/locations`);
 
     socket.onmessage = (event) => {
       const msg = JSON.parse(event.data);
+      if (msg.type === "sound_status") {
+        showSoundStatus(msg.canonic_id, msg.state);
+        return;
+      }
       if (msg.type !== "locate_result") return;
 
       deviceLocationsByCanonicId.set(msg.canonic_id, {

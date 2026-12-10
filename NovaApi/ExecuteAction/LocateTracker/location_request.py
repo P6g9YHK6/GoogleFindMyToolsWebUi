@@ -10,6 +10,7 @@ from google.protobuf import text_format
 
 from Auth.fcm_receiver import FcmReceiver
 from example_data_provider import get_example_data
+from NovaApi.ExecuteAction import sent_requests
 from NovaApi.ExecuteAction.LocateTracker.decrypt_locations import decrypt_location_response_locations
 from NovaApi.ExecuteAction.nbe_execute_action import create_action_request, serialize_action_request
 from NovaApi.nova_request import nova_request
@@ -47,6 +48,7 @@ def get_location_data_for_device(canonic_device_id, name, timeout: float = 60, c
     result = None
     received = threading.Event()
     request_uuid = generate_random_uuid()
+    sent_requests.note(request_uuid, "locate", canonic_device_id, name)
     receiver = FcmReceiver()
 
     def handle_location_response(response):

@@ -18,6 +18,7 @@ from webui import (
     firmware_build,
     log_capture,
     notify,
+    push_watch,
     scheduler,
     settings_store,
     staleness,
@@ -67,6 +68,9 @@ async def lifespan(app: FastAPI):
         # and skipping both avoids a poll/sweep loop ticking forever against
         # fake data with nothing real to show for it.
         scheduler.start_all()
+        # Sound confirmations and pushes nobody here asked for (see
+        # webui/push_watch.py) - just a hook, opens no connection itself.
+        push_watch.install(asyncio.get_running_loop())
         # Independent of scheduler.start_all() above - see webui/staleness.py's
         # own docstring for why a device with no forwarding endpoints (never
         # polled by any of that module's per-device loops) still needs this.
