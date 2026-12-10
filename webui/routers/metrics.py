@@ -8,6 +8,7 @@ counting what's already in memory or on disk.
 """
 
 import time
+from collections.abc import Sequence
 
 from fastapi import APIRouter, Response
 
@@ -35,7 +36,7 @@ def _label(value) -> str:
     return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
 
 
-def _series(lines: list[str], name: str, help_text: str, kind: str, samples: list[tuple[dict, float]]) -> None:
+def _series(lines: list[str], name: str, help_text: str, kind: str, samples: Sequence[tuple[dict, float]]) -> None:
     if not samples:
         return
     lines += [f"# HELP {name} {help_text}", f"# TYPE {name} {kind}"]
