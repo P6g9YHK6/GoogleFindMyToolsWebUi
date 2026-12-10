@@ -197,6 +197,55 @@ def _location_for(spec: dict) -> dict:
     }
 
 
+# Older readings Google bundles into the same answer, per device - so the
+# demo shows what a real account does: "+N more pings", crowdsourced and
+# aggregated reports next to the device's own, a semantic place, and
+# accuracy circles from a few metres to most of a kilometre. Each entry:
+# (lat offset, lon offset, seconds older than the newest fix, accuracy in
+# metres, status), or a ("SEMANTIC", name, seconds older) tuple.
+_EXTRA_PINGS: dict[str, list[tuple]] = {
+    "demo-the-decoy-keys": [
+        (0.0006, -0.0011, 1500, 45, "CROWDSOURCED"),
+        (0.0031, 0.0042, 7200, 260, "AGGREGATED"),
+    ],
+    "demo-schrodingers-backpack": [
+        ("SEMANTIC", "Home", 3600),
+        (-0.0021, 0.0017, 9000, 35, "CROWDSOURCED"),
+    ],
+    "demo-self-hosted-bike": [
+        (0.0045, 0.0062, 1800, 25, "CROWDSOURCED"),
+        (0.0098, 0.0101, 3900, 30, "CROWDSOURCED"),
+        (0.0151, 0.0127, 6100, 40, "CROWDSOURCED"),
+    ],
+    "demo-totally-not-tracked-wallet": [
+        (-0.0035, 0.0058, 5400, 900, "AGGREGATED"),
+    ],
+}
+
+
+def _extra_locations_for(spec: dict) -> list[dict]:
+    newest = int(time.time()) - spec["seen_ago_s"]
+    out = []
+    for ping in _EXTRA_PINGS.get(spec["canonic_id"], []):
+        if ping[0] == "SEMANTIC":
+            _, place, older_s = ping
+            out.append({
+                "latitude": None, "longitude": None, "altitude": None,
+                "time": newest - older_s, "is_semantic": True, "semantic_name": place,
+                "status": "SEMANTIC", "accuracy": 0, "is_own_report": True, "map_links": None,
+            })
+            continue
+        dlat, dlon, older_s, accuracy, status = ping
+        lat, lon = round(spec["lat"] + dlat, 5), round(spec["lon"] + dlon, 5)
+        out.append({
+            "latitude": lat, "longitude": lon, "altitude": spec["altitude"],
+            "time": newest - older_s, "is_semantic": False, "semantic_name": None,
+            "status": status, "accuracy": accuracy, "is_own_report": False,
+            "map_links": create_map_links(lat, lon),
+        })
+    return out
+
+
 def _device_meta_for(spec: dict) -> dict:
     """Same shape webui/forwarders/settings_service.py's
     device_meta_from_detail() persists into a device's config - computed by
@@ -277,7 +326,7 @@ def demo_devices_store() -> dict:
                 "device_meta": _device_meta_for(spec),
                 "endpoints": _endpoints_for(canonic_id),
             },
-            "location": {"locations": [location], "fetched_at": location["time"]},
+            "location": {"locations": [location, *_extra_locations_for(spec)], "fetched_at": location["time"]},
         }
         staleness_cfg = _staleness_for(spec)
         if staleness_cfg is not None:
