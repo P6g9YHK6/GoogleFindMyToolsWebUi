@@ -81,13 +81,17 @@ Open `http://localhost:4321` → **Config** → **Sign in with Google**. Source 
 - Prometheus `/metrics`, debug export
 
 ## Screenshots
-<img width="1867" height="942" alt="image" src="https://github.com/user-attachments/assets/2097fb72-b9d9-4cf1-8b3e-1d5c85042b9d" />
-<img width="1900" height="863" alt="image" src="https://github.com/user-attachments/assets/5ca7601c-cfd2-46ff-b4cd-dc261c04bcc3" />
-<img width="1644" height="1280" alt="image" src="https://github.com/user-attachments/assets/f26fd1b3-a7bf-4c5b-8343-631a69918299" />
-<img width="982" height="784" alt="image" src="https://github.com/user-attachments/assets/5c609a37-4d6c-4243-9736-56bb720f22d7" />
 
-
-
+| | |
+|---|---|
+| ![Devices, table view](docs/screenshots/devices-table.png) | ![Devices, card view](docs/screenshots/devices-cards.png) |
+| Devices, table view | Devices, card view |
+| ![Map](docs/screenshots/map.jpg) | ![Map popup, satellite](docs/screenshots/map-popup.jpg) |
+| Map with device list | Satellite style, popup |
+| ![Endpoint settings](docs/screenshots/endpoint.png) | ![Config page](docs/screenshots/config.png) |
+| Forwarding endpoint and variables | Config |
+| ![Tools page](docs/screenshots/tools.png) | |
+| Tools | |
 
 ## Configuration
 
