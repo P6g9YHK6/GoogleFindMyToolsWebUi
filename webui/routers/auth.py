@@ -7,6 +7,7 @@ from fastapi import APIRouter, Form, Request
 
 from Auth.fcm_receiver import FcmReceiver
 from Auth.token_cache import clear_all_cached_values, get_cached_value
+from SpotApi.identity_key import clear_identity_key_cache
 from webui import browser_provisioning, demo_data, demo_mode, notify, settings_store
 from webui.auth_state import is_logged_in
 from webui.deps import query_gate
@@ -308,6 +309,8 @@ async def auth_clear(request: Request):
     # never does, with no error either time). Reset it too so a fresh sign-in
     # right after this button actually starts clean.
     FcmReceiver().clear()
+    # Decrypted tracker keys belong to the account that was just cleared.
+    clear_identity_key_cache()
     return templates.TemplateResponse(request, "auth/_status.html", {
         "status": _auth_status(),
     })
