@@ -3,9 +3,9 @@
    the table view's expandable detail row (devices/_rows.html), so both
    views always offer exactly the same controls. #}
 {% from "devices/_macros.html" import duration_field with context %}
-{% if device.manufacturer or device.model or device.carrier or device.codename or device.registered_at_str or device.imei or device.shared_with or device.lost_mode or device.key_rotation_needed or device.is_shared %}
+{% if device.manufacturer or device.model or device.carrier or device.codename or device.registered_at_str or device.imei or device.shared_with or device.lost_mode or device.key_rotation_needed or device.is_shared or device.stats %}
   <details class="device-details"{% if sections_open %} open{% endif %}>
-    <summary title="Hardware info reported by Google for this device">Details</summary>
+    <summary title="Hardware info reported by Google for this device, and this app's locate counters">Details</summary>
     <ul>
       {% if device.manufacturer %}<li>Manufacturer: {{ device.manufacturer }}</li>{% endif %}
       {% if device.model %}<li>Model: {{ device.model }}</li>{% endif %}
@@ -18,6 +18,17 @@
       {% if device.lost_mode %}<li>Lost mode: on</li>{% endif %}
       {% if device.key_rotation_needed %}<li>Key rotation: needed</li>{% endif %}
     </ul>
+    {% if device.stats %}
+      <div class="device-stats" title="Counted by this app since {{ ping_time(device.stats.since) }}">
+        <dl>
+          {% for key, label in stat_fields %}
+            <div><dt>{{ label }}</dt><dd>{{ device.stats[key] | default(0) }}</dd></div>
+          {% endfor %}
+        </dl>
+        <button type="button" class="btn-secondary btn-small" hx-post="/devices/{{ device.canonic_id }}/stats/reset"
+                hx-target="#device-table" hx-swap="innerHTML">Reset counters</button>
+      </div>
+    {% endif %}
   </details>
 {% endif %}
 

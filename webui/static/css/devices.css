@@ -415,3 +415,40 @@
 .map-menu-copy.copied .mono {
   color: var(--success);
 }
+
+/* Locate counters in a device's Details (devices/_sections.html). */
+.device-stats {
+  margin-top: 0.6rem;
+}
+
+.device-stats dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: 0.35rem;
+  margin: 0 0 0.5rem;
+}
+
+.device-stats dl > div {
+  display: flex;
+  flex-direction: column;
+  padding: 0.35rem 0.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+}
+
+.device-stats dt {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.device-stats dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  color: var(--text);
+}
+
+.device-stats .btn-small {
+  font-size: var(--font-size-xs);
+  padding: 0.3rem 0.65rem;
+}

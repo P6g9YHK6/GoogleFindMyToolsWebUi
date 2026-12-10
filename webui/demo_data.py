@@ -341,6 +341,14 @@ def demo_devices_store() -> dict:
             },
             "location": {"locations": [location, *_extra_locations_for(spec)], "fetched_at": location["time"]},
         }
+        # Locate counters for the Details section (see webui/device_stats.py),
+        # scaled off the device's spec so they differ per device.
+        polls = 40 + len(spec["name"]) * 7
+        extra = len(_EXTRA_PINGS.get(canonic_id, []))
+        entry["stats"] = {
+            "since": int(time.time()) - 3 * 86400, "locates": polls, "empty": polls // 9, "failed": polls // 25,
+            "own": polls - polls // 9, "crowdsourced": extra * 11, "aggregated": extra * 2,
+        }
         if canonic_id == "demo-firmware-flasher-bag":
             # Shows the encryption-status chip (see webui/crypto_status.py).
             entry["crypto"] = {"state": "decrypt_failed", "since": int(time.time()) - 3600, "detail": "MAC check failed"}

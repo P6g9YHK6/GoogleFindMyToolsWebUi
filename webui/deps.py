@@ -9,7 +9,7 @@ from NovaApi.ListDevices.nbe_list_devices import request_device_list
 from NovaApi.query_throttle import query_throttle
 from ProtoDecoders.decoder import get_device_details, parse_device_list_protobuf
 from SpotApi.CreateBleDevice.create_ble_device import register_esp32
-from webui import config, crypto_status, demo_data, demo_mode, settings_store
+from webui import config, crypto_status, demo_data, demo_mode, device_stats, settings_store
 from webui.device_list_cache import device_list_cache
 from webui.locate_coalescer import locate_coalescer
 
@@ -132,7 +132,9 @@ async def locate_device(canonic_id: str, name: str, timeout: float = config.LOCA
                 locations = await run_blocking(_locate_with_phone_status, canonic_id, name, timeout, phone_status)
             except Exception as e:
                 crypto_status.record_failure(canonic_id, name, e)
+                device_stats.record_failure(canonic_id)
                 raise
+        device_stats.record_result(canonic_id, locations)
         # An empty result (no reports, or a timeout) says nothing about the
         # keys either way.
         if locations:

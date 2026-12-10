@@ -5,7 +5,7 @@ from fastapi import APIRouter, Request
 
 from NovaApi.ListDevices.nbe_list_devices import request_device_list
 from ProtoDecoders.decoder import get_device_details, parse_device_list_protobuf
-from webui import crypto_status, demo_data, demo_mode, device_location_store, scheduler, staleness
+from webui import crypto_status, demo_data, demo_mode, device_location_store, device_stats, scheduler, staleness
 from webui.auth_state import is_logged_in
 from webui.deps import run_blocking
 from webui.device_list_cache import device_list_cache
@@ -227,6 +227,7 @@ async def get_devices() -> list[dict]:
             "shared_with": shared_with,
             "phone_status": phone_status,
             "crypto": crypto_status.chip(canonic_id),
+            "stats": device_stats.get(canonic_id),
             "lost_mode": bool(detail.get("lost_mode")),
             "key_rotation_needed": bool(detail.get("key_rotation_needed")),
             "is_shared": bool(detail.get("is_shared")),
@@ -286,6 +287,7 @@ async def devices_table(request: Request):
             "duration_presets": staleness.DURATION_PRESETS,
             "duration_preset_values": staleness.DURATION_PRESET_VALUES,
             "repeat_off": staleness.REPEAT_OFF,
+            "stat_fields": device_stats.FIELDS,
         }
     )
 
@@ -300,6 +302,14 @@ async def devices_refresh(request: Request):
     same table a plain page load would, now forced to actually hit Google
     instead of serving the cached list."""
     device_list_cache.invalidate()
+    return await devices_table(request)
+
+
+@router.post("/devices/{canonic_id}/stats/reset")
+async def reset_device_stats(request: Request, canonic_id: str):
+    if not is_logged_in() and not demo_mode.devices_placeholder_active():
+        return templates.TemplateResponse(request, "_not_signed_in.html", {})
+    device_stats.reset(canonic_id)
     return await devices_table(request)
 
 
