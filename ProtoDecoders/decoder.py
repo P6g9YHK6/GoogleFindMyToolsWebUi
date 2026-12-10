@@ -153,9 +153,17 @@ def get_device_details(device_list) -> list[dict]:
             for a in device.information.accessInformation
         ]
 
-        for canonic_id in canonic_ids:
+        ids = [c.id for c in canonic_ids]
+        if not ids and is_phone and android_id:
+            # A phone Google lists without a canonic id - only phone actions
+            # (addressed by Android ID) reach it. Imported here, not at the
+            # top: phone_status itself imports this module.
+            from NovaApi.ExecuteAction.LocatePhone.phone_status import phone_row_id
+            ids = [phone_row_id(android_id)]
+
+        for canonic_id in ids:
             result.append({
-                "name": device_name, "canonic_id": canonic_id.id, "last_seen": last_seen,
+                "name": device_name, "canonic_id": canonic_id, "last_seen": last_seen,
                 "is_phone": is_phone, "image_url": image_url or None, "device_type": device_type,
                 # Same SpotDeviceType as device_type above, but the raw numeric
                 # enum value, for callers that want to key off it without string

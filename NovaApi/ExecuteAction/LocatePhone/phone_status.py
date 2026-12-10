@@ -42,18 +42,59 @@ _UNKNOWN_SSID = "<unknown ssid>"
 _SSID_MAX_OCTETS = 32
 
 
-def create_phone_locate_request(android_id: int, fcm_token: str, request_uuid: str, key: bytes) -> str:
+PHONE_ID_PREFIX = "android-"
+
+
+def phone_row_id(android_id: int) -> str:
+    """Local id for a phone Google lists without a canonic id: a keyed hash
+    of its Android ID (a hardware-bound identifier that shouldn't end up in
+    devices.yaml, logs or URLs). The key is random per install, kept in the
+    token cache, so the id stays stable across restarts."""
+    import hashlib
+    import hmac
+
+    from Auth.token_cache import get_cached_value, set_cached_value
+
+    key_hex = get_cached_value("phone_id_key")
+    if not key_hex:
+        key_hex = os.urandom(32).hex()
+        set_cached_value("phone_id_key", key_hex)
+    digest = hmac.new(bytes.fromhex(key_hex), str(android_id).encode(), hashlib.sha256).hexdigest()
+    return PHONE_ID_PREFIX + digest[:20]
+
+
+def _phone_action_request(android_id: int, fcm_token: str, request_uuid: str) -> DeviceUpdate_pb2.ExecuteActionRequest:
     request = DeviceUpdate_pb2.ExecuteActionRequest()
     request.scope.type = DeviceUpdate_pb2.DeviceType.ANDROID_DEVICE
     request.scope.phone.androidId = android_id
-    request.action.phoneLocate.key = key
 
     request.requestMetadata.type = DeviceUpdate_pb2.DeviceType.ANDROID_DEVICE
     request.requestMetadata.requestUuid = request_uuid
     request.requestMetadata.fmdClientUuid = client_id
     request.requestMetadata.gcmRegistrationId.id = fcm_token
     request.requestMetadata.unknown = True
+    return request
+
+
+def create_phone_locate_request(android_id: int, fcm_token: str, request_uuid: str, key: bytes) -> str:
+    request = _phone_action_request(android_id, fcm_token, request_uuid)
+    request.action.phoneLocate.key = key
     return serialize_action_request(request)
+
+
+def create_phone_ring_request(android_id: int, fcm_token: str, request_uuid: str, start: bool) -> str:
+    request = _phone_action_request(android_id, fcm_token, request_uuid)
+    (request.action.phoneRing if start else request.action.phoneStopRing).SetInParent()
+    return serialize_action_request(request)
+
+
+def ring_phone(android_id: int, start: bool, name: str | None = None) -> dict:
+    """Ring (or stop ringing) a phone addressed by its Android ID."""
+    request_uuid = generate_random_uuid()
+    sent_requests.note(request_uuid, "phone_ring" if start else "phone_stop_ring", None, name)
+    fcm_token = FcmReceiver().get_fcm_token()
+    nova_request(NOVA_ACTION_API_SCOPE, create_phone_ring_request(android_id, fcm_token, request_uuid, start))
+    return {"ok": True, "should_start": start}
 
 
 def _clean_text(raw: bytes, max_octets: int | None = None) -> str | None:

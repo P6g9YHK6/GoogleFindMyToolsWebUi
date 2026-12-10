@@ -140,3 +140,44 @@ def test_endpoint_form_saves_only_an_advanced_request():
     [normal], _ = parse_endpoints_form(form("normal"), [])
     assert advanced["locate_mode"] == "advanced"
     assert "locate_mode" not in normal
+
+
+def test_phone_without_canonic_id_gets_a_stable_hashed_id(monkeypatch):
+    from ProtoDecoders.decoder import get_device_details
+
+    cache = {}
+    monkeypatch.setattr("Auth.token_cache.get_cached_value", lambda name: cache.get(name))
+    monkeypatch.setattr("Auth.token_cache.set_cached_value", lambda name, value: cache.__setitem__(name, value))
+
+    device_list = DeviceUpdate_pb2.DevicesList()
+    phone = device_list.deviceMetadata.add()
+    phone.identifierInformation.type = DeviceUpdate_pb2.IDENTIFIER_ANDROID
+    phone.identifierInformation.phoneInformation.androidId = 1234567890123456789
+    phone.userDefinedDeviceName = "Old phone"
+
+    [first] = get_device_details(device_list)
+    [again] = get_device_details(device_list)
+    assert first["canonic_id"].startswith(phone_status.PHONE_ID_PREFIX)
+    assert first["canonic_id"] == again["canonic_id"]
+    assert "1234567890123456789" not in first["canonic_id"]
+    assert first["android_id"] == 1234567890123456789
+
+
+def test_locate_of_a_phone_only_device_uses_the_phone_answer(monkeypatch):
+    phone_id = phone_status.PHONE_ID_PREFIX + "abc"
+    monkeypatch.setattr(deps, "get_location_data_for_device", lambda *a: (_ for _ in ()).throw(AssertionError("tracker locate")))
+    monkeypatch.setattr(deps, "fetch_device_details", lambda: [{"canonic_id": phone_id, "is_phone": True, "android_id": 7}])
+    monkeypatch.setattr(deps, "get_phone_status", lambda android_id, *a: {
+        "battery_pct": 40, "wifi_ssid": None, "sim_name": None,
+        "location": {"latitude": 1.0, "longitude": 2.0, "accuracy": 5.0, "time": 50}})
+    [fix] = deps._locate_with_phone_status(phone_id, "Old phone", 5, False)
+    assert fix["status"] == "PHONE" and fix["battery_pct"] == 40
+
+
+def test_ring_request_uses_phone_actions():
+    for start, field in ((True, 1), (False, 5)):
+        hex_payload = phone_status.create_phone_ring_request(42, "fcm", "req", start)
+        request = DeviceUpdate_pb2.ExecuteActionRequest()
+        request.ParseFromString(binascii.unhexlify(hex_payload))
+        assert [f.number for f, _ in request.action.ListFields()] == [field]
+        assert request.scope.phone.androidId == 42

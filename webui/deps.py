@@ -2,7 +2,7 @@ import asyncio
 import logging
 from concurrent.futures import ThreadPoolExecutor
 
-from NovaApi.ExecuteAction.LocatePhone.phone_status import get_phone_status
+from NovaApi.ExecuteAction.LocatePhone.phone_status import PHONE_ID_PREFIX, get_phone_status, ring_phone
 from NovaApi.ExecuteAction.LocateTracker.location_request import get_location_data_for_device
 from NovaApi.ExecuteAction.PlaySound.sound_action import play_sound
 from NovaApi.ListDevices.nbe_list_devices import request_device_list
@@ -99,6 +99,13 @@ def with_phone_status(locations: list[dict], status: dict | None) -> list[dict]:
 
 
 def _locate_with_phone_status(canonic_id: str, name: str, timeout: float, phone_status: bool) -> list[dict]:
+    if canonic_id.startswith(PHONE_ID_PREFIX):
+        # No canonic id to run a tracker locate with - the phone's own
+        # answer is all there is.
+        android_id = _android_id_for(canonic_id)
+        if not android_id:
+            raise ValueError(f"{name} is no longer in the account's device list")
+        return with_phone_status([], get_phone_status(android_id, name, timeout))
     locations = get_location_data_for_device(canonic_id, name, timeout)
     if not phone_status:
         return locations
@@ -182,6 +189,11 @@ async def locate_device_with_capture(canonic_id: str, name: str, timeout: float 
 async def set_sound(canonic_id: str, should_start: bool, name: str | None = None):
     if demo_mode.is_demo_mode():
         return demo_data.fake_sound_result(should_start)
+    if canonic_id.startswith(PHONE_ID_PREFIX):
+        android_id = await run_blocking(_android_id_for, canonic_id)
+        if not android_id:
+            raise ValueError("This phone is no longer in the account's device list")
+        return await run_blocking(ring_phone, android_id, should_start, name)
     return await run_blocking(play_sound, canonic_id, should_start, name)
 
 
