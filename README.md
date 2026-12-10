@@ -95,7 +95,7 @@ Open `http://localhost:4321` → **Config** → **Sign in with Google**. Source 
 
 ## Configuration
 
-Every setting is an **environment variable** or a **config.yaml key** (in the data dir, edited on the Config page). **The environment variable always wins**; the Config page shows those fields locked. "Live" settings apply on save, "restart" ones after a container restart.
+Every setting is an **environment variable** or a **config.yaml key** (in the data dir, edited on the Config page). **The environment variable always wins** (an empty one counts as unset); the Config page shows those fields locked. "Live" settings apply on save, "restart" ones after a container restart.
 
 | Env only (needed before config.yaml is read) | Default | |
 |---|---|---|

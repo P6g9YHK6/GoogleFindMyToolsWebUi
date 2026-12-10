@@ -173,8 +173,16 @@ def parse(setting: Setting, raw: Any) -> Any:
     return text
 
 
+def _env_value(setting: Setting) -> str | None:
+    """The setting's environment variable, or None if it isn't set. An
+    empty value counts as not set - compose files often pass VAR= through
+    for optional settings."""
+    value = os.environ.get(setting.env)
+    return value if value not in (None, "") else None
+
+
 def env_locked(key: str) -> bool:
-    return BY_KEY[key].env in os.environ
+    return _env_value(BY_KEY[key]) is not None
 
 
 def read_file() -> dict:
@@ -190,9 +198,10 @@ def read_file() -> dict:
 
 
 def _resolve(setting: Setting, file_values: dict) -> tuple[Any, str]:
-    if setting.env in os.environ:
+    env_value = _env_value(setting)
+    if env_value is not None:
         try:
-            return parse(setting, os.environ[setting.env]), "env"
+            return parse(setting, env_value), "env"
         except (ValueError, json.JSONDecodeError):
             pass  # an unreadable env value falls back, it never takes the app down
     if setting.key in file_values:

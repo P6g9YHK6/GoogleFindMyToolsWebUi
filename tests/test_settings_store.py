@@ -79,3 +79,10 @@ def test_apprise_env_shapes_settings_for_notify_module(store):
 def test_load_ignores_a_corrupt_file(store):
     store.write_text("not: valid: yaml: [")
     assert settings_store.load()["query_throttle_max"] == 20
+
+
+def test_an_empty_env_var_counts_as_unset(store, monkeypatch):
+    monkeypatch.setenv("GFMT_TLS_SAN", "")
+    settings_store.save({"gfmt_tls_san": "nas.lan"})
+    assert not settings_registry.env_locked("gfmt_tls_san")
+    assert settings_registry.effective("gfmt_tls_san") == "nas.lan"
