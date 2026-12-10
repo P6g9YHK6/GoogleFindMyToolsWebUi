@@ -154,6 +154,15 @@ def get_phone_status(android_id: int, name: str, timeout: float = 60) -> dict | 
         if device_update.fcmMetadata.requestUuid != request_uuid:
             return
         result = parse_phone_status(device_update, key)
+        hw = device_update.deviceMetadata.hardwareInfo
+        # Which fields the phone sent and which survived parsing - presence
+        # only, never the values (Wi-Fi and SIM names are personal data).
+        logger.info(
+            "Phone status for %s answered: battery=%s wifi=%s sim=%s (sent=%s, %s bytes) own_fix=%s",
+            name, result["battery_pct"] is not None, result["wifi_ssid"] is not None,
+            result["sim_name"] is not None, hw.HasField("sim"), len(hw.sim.displayName),
+            result["location"] is not None,
+        )
         received.set()
 
     fcm_token = receiver.register_for_location_updates(handle_response)
