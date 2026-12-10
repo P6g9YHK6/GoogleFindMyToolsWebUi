@@ -1,0 +1,20 @@
+{% if error %}
+  <p class="form-error">{{ error }}</p>
+{% elif result %}
+  <div class="eid-result">
+    {% if result.image_url %}<img src="{{ result.image_url }}" alt="" class="eid-result-img" loading="lazy">{% endif %}
+    <dl>
+      <dt>Manufacturer</dt><dd>{{ result.manufacturer or "-" }}</dd>
+      <dt>Model</dt><dd>{{ result.model or "-" }}</dd>
+    </dl>
+    {% if result.disable_instructions_url %}
+      <p><a href="{{ result.disable_instructions_url }}" target="_blank" rel="noopener">How to disable this tracker</a></p>
+    {% endif %}
+    {% if result.owner_info_instructions %}
+      <ul class="eid-steps">{% for step in result.owner_info_instructions %}<li>{{ step }}</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+{% elif searched %}
+  <p>Google doesn't know this EID - it may have rotated already (they change every few minutes to hours), or it
+     isn't a Find Hub tracker.</p>
+{% endif %}

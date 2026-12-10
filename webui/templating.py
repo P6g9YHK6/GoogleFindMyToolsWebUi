@@ -109,6 +109,7 @@ _NAV_PAGES = {
     "/firmware": "firmware",
     "/settings": "settings",
     "/logs": "logs",
+    "/tools": "tools",
     "/auth": "auth",
 }
 
