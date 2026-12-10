@@ -172,6 +172,14 @@ python main.py
 
 Needs an up-to-date Chrome for the first sign-in (`GFMT_CHROME_BINARY` points at a specific one), saved to `Auth/auth.yaml` (copy it to a headless machine to skip Chrome there).
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, [ARCHITECTURE.md](ARCHITECTURE.md) for how the pieces fit, and [SECURITY.md](SECURITY.md) to report a vulnerability privately.
+
 ## TODO
 - Add a new Bluetooth tracker via browser api
 - Esp32 proximity trackers feature
+
+## License
+
+[GPL-3.0](LICENSE), same as upstream [leonboe1/GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools).
