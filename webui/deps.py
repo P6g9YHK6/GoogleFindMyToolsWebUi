@@ -209,7 +209,7 @@ async def locate_device_with_capture(canonic_id: str, name: str, timeout: float 
     return locations, capture
 
 
-async def set_sound(canonic_id: str, should_start: bool, name: str | None = None):
+async def set_sound(canonic_id: str, should_start: bool, name: str | None = None, component: int = 0):
     if demo_mode.is_demo_mode():
         return demo_data.fake_sound_result(should_start)
     if canonic_id.startswith(PHONE_ID_PREFIX):
@@ -217,7 +217,7 @@ async def set_sound(canonic_id: str, should_start: bool, name: str | None = None
         if not android_id:
             raise ValueError("This phone is no longer in the account's device list")
         return await run_blocking(ring_phone, android_id, should_start, name)
-    return await run_blocking(play_sound, canonic_id, should_start, name)
+    return await run_blocking(play_sound, canonic_id, should_start, name, component)
 
 
 async def register_tracker(

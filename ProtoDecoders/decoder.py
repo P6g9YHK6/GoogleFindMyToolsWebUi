@@ -88,6 +88,32 @@ def get_last_seen(device) -> int | None:
     return None
 
 
+_COMPONENT_NAMES = {
+    DeviceUpdate_pb2.DEVICE_COMPONENT_LEFT: "left",
+    DeviceUpdate_pb2.DEVICE_COMPONENT_RIGHT: "right",
+    DeviceUpdate_pb2.DEVICE_COMPONENT_CASE: "case",
+}
+
+
+_COMPONENT_ORDER = [DeviceUpdate_pb2.DEVICE_COMPONENT_LEFT, DeviceUpdate_pb2.DEVICE_COMPONENT_RIGHT,
+                    DeviceUpdate_pb2.DEVICE_COMPONENT_CASE]
+
+
+def _components(type_info) -> list[dict]:
+    """The separately ringable parts of a multi-part device (earbuds: left,
+    right, case), each with Google's photo of it. Empty for a one-piece
+    tracker."""
+    parts = {}
+    for detail in type_info.componentDetails:
+        if detail.component in _COMPONENT_NAMES:
+            parts[detail.component] = detail.detail.imageUrl or None
+    for info in type_info.deviceComponentsInformation:
+        if info.deviceComponent in _COMPONENT_NAMES and not parts.get(info.deviceComponent):
+            parts[info.deviceComponent] = info.imageUrl or None
+    return [{"component": _COMPONENT_NAMES[c], "component_id": int(c), "image_url": url}
+            for c, url in sorted(parts.items(), key=lambda item: _COMPONENT_ORDER.index(item[0]))]
+
+
 def get_device_details(device_list) -> list[dict]:
     """Every field the Devices page wants to show, per canonic id - a richer
     view than get_canonic_ids' plain (name, canonic_id, last_seen) tuples,
@@ -117,6 +143,9 @@ def get_device_details(device_list) -> list[dict]:
 
         manufacturer = model = carrier = codename = imei = device_type = None
         lost_mode = key_rotation_needed = is_shared = False
+        ringing_volume = None
+        ringing_volume_supported = False
+        components: list[dict] = []
         type_id = None
         registered_at = None
         if is_phone and device.HasField("hardwareInfo"):
@@ -133,6 +162,13 @@ def get_device_details(device_list) -> list[dict]:
             lost_mode = reg.lostModeInformation.lostModeEnabled
             key_rotation_needed = reg.keyRotationInformation.keyRotationNeeded
             is_shared = reg.isShared
+            ringing_volume_supported = reg.capabilities.ringingVolumeSupported
+            type_info = reg.deviceTypeInformation
+            # proto3 can't tell "factory default" (0) from "not sent", so a
+            # volume is only reported for a tracker that says it has one.
+            if ringing_volume_supported or type_info.ringingVolume:
+                ringing_volume = DeviceUpdate_pb2.DeviceDescription.RingingVolume.Name(type_info.ringingVolume)
+            components = _components(type_info)
             manufacturer = reg.manufacturer or None
             model = reg.model or None
             if reg.HasField("deviceTypeInformation"):
@@ -176,6 +212,8 @@ def get_device_details(device_list) -> list[dict]:
                 # Spot-derived registration flags (see DeviceRegistration in
                 # DeviceUpdate.proto) - always False for phones.
                 "lost_mode": lost_mode, "key_rotation_needed": key_rotation_needed, "is_shared": is_shared,
+                "ringing_volume": ringing_volume, "ringing_volume_supported": ringing_volume_supported,
+                "components": components,
             })
     return result
 

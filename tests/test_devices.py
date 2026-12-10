@@ -474,3 +474,26 @@ def test_devices_table_shows_lost_and_key_rotation_chips(client, monkeypatch):
     resp = client.get("/devices/table")
     assert "status-chip--lost" in resp.text
     assert "Key rotation: needed" in resp.text
+
+
+def test_devices_table_shows_parts_and_ringing_volume(client, monkeypatch):
+    import webui.routers.devices as devices_router
+    from webui import deps
+
+    real = devices_router.get_device_details
+
+    def with_parts(device_list):
+        details = real(device_list)
+        for d in details:
+            d["components"] = [{"component": "left", "component_id": 2, "image_url": None},
+                               {"component": "case", "component_id": 3, "image_url": None}]
+            d["ringing_volume"] = "HIGH"
+            d["ringing_volume_supported"] = True
+        return details
+
+    monkeypatch.setattr(devices_router, "get_device_details", with_parts)
+    deps.device_list_cache.invalidate()
+    page = client.get("/devices/table").text
+    assert "sound/start?component=2" in page and "sound/stop?component=3" in page
+    assert "Ringing volume: high" in page
+    assert 'hx-post="/devices/' in page and "/ringing-volume" in page

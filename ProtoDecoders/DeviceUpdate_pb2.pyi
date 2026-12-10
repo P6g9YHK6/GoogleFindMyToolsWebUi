@@ -384,13 +384,29 @@ class DeviceInformation(_message.Message):
     def __init__(self, deviceRegistration: _Optional[_Union[DeviceRegistration, _Mapping]] = ..., locationInformation: _Optional[_Union[LocationInformation, _Mapping]] = ..., accessInformation: _Optional[_Iterable[_Union[AccessInformation, _Mapping]]] = ...) -> None: ...
 
 class DeviceTypeInformation(_message.Message):
-    __slots__ = ("deviceType",)
+    __slots__ = ("deviceType", "deviceComponentsInformation", "contactInfo", "ringingVolume", "componentDetails")
     DEVICETYPE_FIELD_NUMBER: _ClassVar[int]
+    DEVICECOMPONENTSINFORMATION_FIELD_NUMBER: _ClassVar[int]
+    CONTACTINFO_FIELD_NUMBER: _ClassVar[int]
+    RINGINGVOLUME_FIELD_NUMBER: _ClassVar[int]
+    COMPONENTDETAILS_FIELD_NUMBER: _ClassVar[int]
     deviceType: SpotDeviceType
-    def __init__(self, deviceType: _Optional[_Union[SpotDeviceType, str]] = ...) -> None: ...
+    deviceComponentsInformation: _containers.RepeatedCompositeFieldContainer[DeviceComponentInformation]
+    contactInfo: DeviceDescription.ContactInfo
+    ringingVolume: DeviceDescription.RingingVolume
+    componentDetails: _containers.RepeatedCompositeFieldContainer[DeviceComponentDetail]
+    def __init__(self, deviceType: _Optional[_Union[SpotDeviceType, str]] = ..., deviceComponentsInformation: _Optional[_Iterable[_Union[DeviceComponentInformation, _Mapping]]] = ..., contactInfo: _Optional[_Union[DeviceDescription.ContactInfo, _Mapping]] = ..., ringingVolume: _Optional[_Union[DeviceDescription.RingingVolume, str]] = ..., componentDetails: _Optional[_Iterable[_Union[DeviceComponentDetail, _Mapping]]] = ...) -> None: ...
+
+class DeviceComponentDetail(_message.Message):
+    __slots__ = ("component", "detail")
+    COMPONENT_FIELD_NUMBER: _ClassVar[int]
+    DETAIL_FIELD_NUMBER: _ClassVar[int]
+    component: DeviceComponent
+    detail: DeviceComponentInformation
+    def __init__(self, component: _Optional[_Union[DeviceComponent, str]] = ..., detail: _Optional[_Union[DeviceComponentInformation, _Mapping]] = ...) -> None: ...
 
 class DeviceRegistration(_message.Message):
-    __slots__ = ("deviceTypeInformation", "isShared", "encryptedUserSecrets", "manufacturer", "fastPairModelId", "pairDate", "keyRotationInformation", "lostModeInformation", "model")
+    __slots__ = ("deviceTypeInformation", "capabilities", "isShared", "encryptedUserSecrets", "manufacturer", "fastPairModelId", "pairDate", "keyRotationInformation", "lostModeInformation", "model")
     class KeyRotationInformation(_message.Message):
         __slots__ = ("rotatedEIKs", "keyRotationNeeded")
         class RotatedEIK(_message.Message):
@@ -413,6 +429,7 @@ class DeviceRegistration(_message.Message):
         lostModeEnabled: bool
         def __init__(self, lostModeEnabled: _Optional[bool] = ...) -> None: ...
     DEVICETYPEINFORMATION_FIELD_NUMBER: _ClassVar[int]
+    CAPABILITIES_FIELD_NUMBER: _ClassVar[int]
     ISSHARED_FIELD_NUMBER: _ClassVar[int]
     ENCRYPTEDUSERSECRETS_FIELD_NUMBER: _ClassVar[int]
     MANUFACTURER_FIELD_NUMBER: _ClassVar[int]
@@ -422,6 +439,7 @@ class DeviceRegistration(_message.Message):
     LOSTMODEINFORMATION_FIELD_NUMBER: _ClassVar[int]
     MODEL_FIELD_NUMBER: _ClassVar[int]
     deviceTypeInformation: DeviceTypeInformation
+    capabilities: DeviceCapabilities
     isShared: bool
     encryptedUserSecrets: EncryptedUserSecrets
     manufacturer: str
@@ -430,7 +448,7 @@ class DeviceRegistration(_message.Message):
     keyRotationInformation: DeviceRegistration.KeyRotationInformation
     lostModeInformation: DeviceRegistration.LostModeInformation
     model: str
-    def __init__(self, deviceTypeInformation: _Optional[_Union[DeviceTypeInformation, _Mapping]] = ..., isShared: _Optional[bool] = ..., encryptedUserSecrets: _Optional[_Union[EncryptedUserSecrets, _Mapping]] = ..., manufacturer: _Optional[str] = ..., fastPairModelId: _Optional[str] = ..., pairDate: _Optional[int] = ..., keyRotationInformation: _Optional[_Union[DeviceRegistration.KeyRotationInformation, _Mapping]] = ..., lostModeInformation: _Optional[_Union[DeviceRegistration.LostModeInformation, _Mapping]] = ..., model: _Optional[str] = ...) -> None: ...
+    def __init__(self, deviceTypeInformation: _Optional[_Union[DeviceTypeInformation, _Mapping]] = ..., capabilities: _Optional[_Union[DeviceCapabilities, _Mapping]] = ..., isShared: _Optional[bool] = ..., encryptedUserSecrets: _Optional[_Union[EncryptedUserSecrets, _Mapping]] = ..., manufacturer: _Optional[str] = ..., fastPairModelId: _Optional[str] = ..., pairDate: _Optional[int] = ..., keyRotationInformation: _Optional[_Union[DeviceRegistration.KeyRotationInformation, _Mapping]] = ..., lostModeInformation: _Optional[_Union[DeviceRegistration.LostModeInformation, _Mapping]] = ..., model: _Optional[str] = ...) -> None: ...
 
 class EncryptedUserSecrets(_message.Message):
     __slots__ = ("encryptedIdentityKey", "ownerKeyVersion", "encryptedAccountKey", "creationDate", "encryptedSha256AccountKeyPublicAddress")
@@ -603,14 +621,16 @@ class UploadPrecomputedPublicKeyIdsRequest(_message.Message):
     def __init__(self, deviceEids: _Optional[_Iterable[_Union[UploadPrecomputedPublicKeyIdsRequest.DevicePublicKeyIds, _Mapping]]] = ...) -> None: ...
 
 class DeviceCapabilities(_message.Message):
-    __slots__ = ("isAdvertising", "capableComponents", "trackableComponents")
+    __slots__ = ("isAdvertising", "ringingVolumeSupported", "capableComponents", "trackableComponents")
     ISADVERTISING_FIELD_NUMBER: _ClassVar[int]
+    RINGINGVOLUMESUPPORTED_FIELD_NUMBER: _ClassVar[int]
     CAPABLECOMPONENTS_FIELD_NUMBER: _ClassVar[int]
     TRACKABLECOMPONENTS_FIELD_NUMBER: _ClassVar[int]
     isAdvertising: bool
+    ringingVolumeSupported: bool
     capableComponents: int
     trackableComponents: int
-    def __init__(self, isAdvertising: _Optional[bool] = ..., capableComponents: _Optional[int] = ..., trackableComponents: _Optional[int] = ...) -> None: ...
+    def __init__(self, isAdvertising: _Optional[bool] = ..., ringingVolumeSupported: _Optional[bool] = ..., capableComponents: _Optional[int] = ..., trackableComponents: _Optional[int] = ...) -> None: ...
 
 class DeviceDescription(_message.Message):
     __slots__ = ("userDefinedName", "deviceType", "deviceComponentsInformation", "contactInfo", "ringingVolume")

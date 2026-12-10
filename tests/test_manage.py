@@ -35,7 +35,7 @@ def test_device_contact_overrides_the_default_per_field(client, calls, monkeypat
 
 def test_rename_keeps_type_and_image(client, calls):
     client.post("/devices/tag-1/rename", data={"name": " Car keys "})
-    assert ("set_description", "tag-1", "Car keys", 4, "https://img") in calls
+    assert ("set_description", "tag-1", "Car keys", 4, "https://img", None) in calls
 
 
 def test_delete_needs_the_exact_name(client, calls):
@@ -96,3 +96,9 @@ def test_rotate_request_reuses_secrets_and_derives_keys():
     assert secrets.pairDate == 123
     assert (secrets.ringKey, secrets.recoveryKey, secrets.unwantedTrackingKey) == (
         keys.ringing_key, keys.recovery_key, keys.tracking_key)
+
+
+def test_ringing_volume_route(client, calls, monkeypatch):
+    monkeypatch.setattr(update_ble_device, "set_ringing_volume", lambda *a: calls.append(("set_ringing_volume", *a)))
+    client.post("/devices/tag-1/ringing-volume", data={"volume": "3"})
+    assert ("set_ringing_volume", "tag-1", 3) in calls

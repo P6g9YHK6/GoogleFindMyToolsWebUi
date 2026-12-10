@@ -227,6 +227,17 @@ message DeviceInformation {
 
 message DeviceTypeInformation {
   SpotDeviceType deviceType = 2;
+  // 9/12/13 from leonboe1/Spot, 15 measured by the GoogleFindMy-HA
+  // integration on Pixel Buds (one entry per part: left, right, case).
+  repeated DeviceComponentInformation deviceComponentsInformation = 9;
+  DeviceDescription.ContactInfo contactInfo = 12;
+  DeviceDescription.RingingVolume ringingVolume = 13;
+  repeated DeviceComponentDetail componentDetails = 15;
+}
+
+message DeviceComponentDetail {
+  DeviceComponent component = 1;
+  DeviceComponentInformation detail = 2;
 }
 
 message DeviceRegistration {
@@ -234,6 +245,7 @@ message DeviceRegistration {
   // 14/29/32: names and meaning from leonboe1/Spot (the iOS client), as
   // carried over by the GoogleFindMy-HA integration - not confirmed by an
   // observation of our own yet.
+  DeviceCapabilities capabilities = 11;
   bool isShared = 14;
   EncryptedUserSecrets encryptedUserSecrets = 19;
   string manufacturer = 20;
@@ -400,6 +412,7 @@ message UploadPrecomputedPublicKeyIdsRequest {
 
 message DeviceCapabilities {
     bool isAdvertising = 1;
+    bool ringingVolumeSupported = 4;
     int32 capableComponents = 5;
     int32 trackableComponents = 6;
 }

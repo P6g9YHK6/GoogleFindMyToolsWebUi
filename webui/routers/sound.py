@@ -12,14 +12,14 @@ router = APIRouter()
 
 
 @router.post("/devices/{canonic_id}/sound/{action}")
-async def sound(request: Request, canonic_id: str, action: str):
+async def sound(request: Request, canonic_id: str, action: str, component: int = 0):
     if action not in ("start", "stop"):
         raise HTTPException(status_code=400, detail="action must be 'start' or 'stop'")
 
     try:
         device_cfg = config_store.get_device_config(canonic_id)
         name = (device_cfg.get("display_name") if device_cfg else None) or canonic_id
-        await set_sound(canonic_id, action == "start", name)
+        await set_sound(canonic_id, action == "start", name, component if component in (0, 1, 2, 3) else 0)
     except Exception as e:
         # Used to just hand back whatever set_sound() raised/returned as
         # bare JSON - with no hx-target on the button that posted here,

@@ -39,17 +39,31 @@ def set_contact_info(canonic_id: str, phone_number: str = "", message: str = "",
     _update(canonic_id, "description.contact_info", request)
 
 
-def set_description(canonic_id: str, name: str, device_type: int, image_url: str = "") -> None:
-    """Renames the tracker. The "description" scope replaces type and image
-    too, so the caller passes the current ones to keep them."""
+def set_description(canonic_id: str, name: str, device_type: int, image_url: str = "",
+                    components: list[dict] | None = None) -> None:
+    """Renames the tracker. The "description" scope replaces type and
+    images too, so the caller passes the current ones to keep them - for a
+    multi-part device (earbuds) one image per part, from get_device_details's
+    "components"."""
     request = DeviceUpdate_pb2.UpdateBleDeviceRequest()
     description = request.value.description
     description.userDefinedName = name
     description.deviceType = device_type
-    component = description.deviceComponentsInformation.add()
-    component.deviceComponent = DeviceUpdate_pb2.DeviceComponent.DEVICE_COMPONENT_UNSPECIFIED
-    component.imageUrl = image_url
+    for part in components or [{"component_id": DeviceUpdate_pb2.DeviceComponent.DEVICE_COMPONENT_UNSPECIFIED,
+                                "image_url": image_url}]:
+        entry = description.deviceComponentsInformation.add()
+        entry.deviceComponent = part["component_id"]
+        entry.imageUrl = part.get("image_url") or ""
     _update(canonic_id, "description", request)
+
+
+def set_ringing_volume(canonic_id: str, volume: int) -> None:
+    """Experimental: Spot never sends this, so the field mask is inferred
+    from the message layout. Google refuses a wrong mask rather than
+    applying it, so a failure changes nothing."""
+    request = DeviceUpdate_pb2.UpdateBleDeviceRequest()
+    request.value.description.ringingVolume = volume
+    _update(canonic_id, "description.ringing_volume", request)
 
 
 def delete_device(canonic_id: str) -> None:

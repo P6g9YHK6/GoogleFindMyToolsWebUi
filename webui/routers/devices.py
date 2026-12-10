@@ -251,6 +251,9 @@ async def get_devices() -> list[dict]:
             "lost_contact": lost_mode.device_contact_override(canonic_id) or {},
             "key_rotation_needed": bool(detail.get("key_rotation_needed")),
             "is_shared": bool(detail.get("is_shared")),
+            "ringing_volume": detail.get("ringing_volume"),
+            "ringing_volume_supported": bool(detail.get("ringing_volume_supported")),
+            "components": detail.get("components") or [],
         })
     return devices
 

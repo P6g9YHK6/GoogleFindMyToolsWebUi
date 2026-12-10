@@ -3,7 +3,7 @@
    the table view's expandable detail row (devices/_rows.html), so both
    views always offer exactly the same controls. #}
 {% from "devices/_macros.html" import duration_field with context %}
-{% if device.manufacturer or device.model or device.carrier or device.codename or device.registered_at_str or device.imei or device.shared_with or device.lost_mode or device.key_rotation_needed or device.is_shared or device.stats %}
+{% if device.manufacturer or device.model or device.carrier or device.codename or device.registered_at_str or device.imei or device.shared_with or device.lost_mode or device.key_rotation_needed or device.is_shared or device.stats or device.components or device.ringing_volume %}
   <details class="device-details"{% if sections_open %} open{% endif %}>
     <summary title="Hardware info reported by Google for this device, and this app's locate counters">Details</summary>
     <ul>
@@ -17,7 +17,25 @@
       {% if device.is_shared and not device.shared_with %}<li>Shared tracker</li>{% endif %}
       {% if device.lost_mode %}<li>Lost mode: on</li>{% endif %}
       {% if device.key_rotation_needed %}<li>Key rotation: needed</li>{% endif %}
+      {% if device.ringing_volume %}<li>Ringing volume: {{ device.ringing_volume | replace("_", " ") | lower }}</li>{% endif %}
     </ul>
+    {% if device.components %}
+      {# Earbuds and other multi-part devices: each part rings on its own. #}
+      <div class="device-parts">
+        {% for part in device.components %}
+          <div class="device-part">
+            {% if part.image_url %}<img src="{{ part.image_url }}" alt="" loading="lazy">{% endif %}
+            <span>{{ part.component | capitalize }}</span>
+            <button type="button" class="btn-icon" title="Play a sound on the {{ part.component }} part"
+                    hx-post="/devices/{{ device.canonic_id }}/sound/start?component={{ part.component_id }}"
+                    hx-target="#sound-status-{{ device.canonic_id }}" hx-swap="innerHTML"><svg class="icon icon-sm"><use href="#i-volume"/></svg></button>
+            <button type="button" class="btn-icon" title="Stop the sound on the {{ part.component }} part"
+                    hx-post="/devices/{{ device.canonic_id }}/sound/stop?component={{ part.component_id }}"
+                    hx-target="#sound-status-{{ device.canonic_id }}" hx-swap="innerHTML"><svg class="icon icon-sm"><use href="#i-mute"/></svg></button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
     {% if device.stats %}
       <div class="device-stats" title="Counted by this app since {{ ping_time(device.stats.since) }}">
         <dl>
@@ -161,6 +179,21 @@
     </label>
     <button type="submit" class="btn-outline-danger">Remove tracker</button>
   </form>
+  {% endif %}
+
+  {% if device.ringing_volume_supported %}
+    <form class="manage-block" hx-post="/devices/{{ device.canonic_id }}/ringing-volume" hx-target="#device-table" hx-swap="innerHTML">
+      <p class="manage-title">Ringing volume</p>
+      <p class="field-hint">Experimental: Google's own apps were never seen changing this, so it may be refused.</p>
+      <label>Volume
+        <select name="volume">
+          {% for value, label in [(1, "Low"), (2, "Medium"), (3, "High"), (0, "Factory default")] %}
+            <option value="{{ value }}" {% if device.ringing_volume and device.ringing_volume | lower == label | lower %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button type="submit" class="btn-secondary">Set volume</button>
+    </form>
   {% endif %}
 
   {% set has_apple = "apple" in (device.networks or []) %}

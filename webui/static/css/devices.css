@@ -517,3 +517,33 @@
 .device-cell-chips .phone-chip {
   max-width: 9rem;
 }
+
+/* Parts of a multi-part device (earbuds) in Details, each ringable. */
+.device-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.device-part {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.4rem 0.3rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+  font-size: var(--font-size-sm);
+}
+
+.device-part img {
+  width: 1.8rem;
+  height: 1.8rem;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+}
+
+.device-part .btn-icon {
+  margin: 0;
+}

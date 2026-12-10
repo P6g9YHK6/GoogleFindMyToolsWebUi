@@ -90,7 +90,7 @@ async def rename(request: Request, canonic_id: str, name: str = Form("")):
             raise ValueError("the name can't be empty")
         await run_blocking(
             update_ble_device.set_description, canonic_id, new_name,
-            detail.get("type_id") or 0, detail.get("image_url") or "",
+            detail.get("type_id") or 0, detail.get("image_url") or "", detail.get("components") or None,
         )
         return f"renamed to {new_name}"
 
@@ -127,6 +127,17 @@ async def owner_location(canonic_id: str, latitude: float = Form(...), longitude
         return {"ok": False, "message": str(e)}
     logger.info("Reported %s at %.5f, %.5f as an owner report", detail["name"], latitude, longitude)
     return {"ok": True, "message": f"Reported {detail['name']} here. Google shows it on the next locate."}
+
+
+@router.post("/devices/{canonic_id}/ringing-volume")
+async def ringing_volume(request: Request, canonic_id: str, volume: int = Form(0)):
+    async def action(detail):
+        if volume not in (0, 1, 2, 3):
+            raise ValueError("unknown volume")
+        await run_blocking(update_ble_device.set_ringing_volume, canonic_id, volume)
+        return "ringing volume changed"
+
+    return await _run(request, canonic_id, action, "Ringing volume")
 
 
 @router.post("/devices/{canonic_id}/delete")
