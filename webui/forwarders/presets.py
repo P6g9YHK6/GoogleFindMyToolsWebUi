@@ -286,3 +286,43 @@ def blank_endpoint(cron: str) -> dict:
         "body": preset["body"],
         "cron": cron,
     }
+
+
+# Short labels for the Forwarding Settings variable list (settings/_variables.html),
+# next to each variable's full description above.
+_SHORT_LABELS: dict[str, str] = {
+    "latitude": "Latitude", "longitude": "Longitude", "altitude_m": "Altitude (m)", "accuracy_m": "Radius (m)",
+    "status": "Report kind", "status_id": "Kind, numeric", "own_report": "Own phone?",
+    "is_semantic": "Named place?", "semantic_name": "Place name", "google_timestamp": "Fix time",
+    "battery_pct": "Battery %", "wifi_ssid": "Wi-Fi network", "sim_name": "SIM name",
+    "device_name": "Google name", "device_alias": "Nickname", "type": "Category",
+    "manufacturer": "Manufacturer", "model": "Model", "image_url": "Photo URL",
+    "current_timestamp": "Send time", "endpoint_alias": "Endpoint alias", "tracker_id": "App's id",
+}
+
+_GROUPS: list[tuple[str, str, list[str]]] = [
+    ("position", "Position", ["latitude", "longitude", "accuracy_m", "altitude_m"]),
+    ("report", "Report", ["status", "status_id", "own_report", "is_semantic", "semantic_name", "google_timestamp"]),
+    ("phone", "Phone", ["battery_pct", "wifi_ssid", "sim_name"]),
+    ("device", "Device", ["device_name", "device_alias", "type", "manufacturer", "model", "image_url"]),
+    ("app", "App", ["current_timestamp", "endpoint_alias", "tracker_id"]),
+]
+
+
+def variable_groups(device_meta: dict | None) -> list[tuple[str, str, list[tuple[str, str, str]]]]:
+    """Every {{variable}} grouped by topic for the variable list: (key, title,
+    [(name, short label, description)]). The Phone group is left out for a
+    device known not to be a phone; the device's label_* variables join the
+    Device group."""
+    descriptions = dict(BUILTIN_VARIABLES)
+    labels = device_label_variables(device_meta)
+    is_phone = device_meta is None or not device_meta.get("type") or device_meta.get("type") == "Phone"
+    groups = []
+    for key, title, names in _GROUPS:
+        if key == "phone" and not is_phone:
+            continue
+        rows = [(name, _SHORT_LABELS.get(name, name), descriptions.get(name, "")) for name in names]
+        if key == "device":
+            rows += [(name, name.removeprefix("label_").replace("_", " ").capitalize(), desc) for name, desc in labels]
+        groups.append((key, title, rows))
+    return groups

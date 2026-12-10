@@ -1,0 +1,22 @@
+{# Every {{variable}} an endpoint can use, grouped by topic (presets.py's
+   variable_groups). Clicking a row inserts it into the field last edited -
+   endpoint_fields.js handles .var-row clicks, fills each .var-value with
+   this device's value (or a sample, marked is-sample) and runs the filter.
+   show_values is off in the YAML view, which has no per-endpoint preview. #}
+<div class="var-list">
+  <input type="search" class="var-filter" placeholder="Filter variables" aria-label="Filter variables" autocomplete="off">
+  {% for key, title, rows in groups %}
+    <details class="var-group" data-group="{{ key }}" {% if key in ("position", "report") %}open{% endif %}>
+      <summary>{{ title }} <span class="var-count">{{ rows | length }}</span></summary>
+      {% for name, label, description in rows %}
+        <button type="button" class="var-row" data-var="{{ name }}" title="{{ description }}">
+          <span class="var-name">{{ name }}</span>
+          <span class="var-label">{{ label }}</span>
+          {% if show_values | default(true) %}<span class="var-value" data-var="{{ name }}"></span>{% endif %}
+        </button>
+      {% endfor %}
+    </details>
+  {% endfor %}
+  <p class="field-hint var-empty" hidden>No variable matches.</p>
+  <p class="field-hint">Click a row to insert it as <code>{{ '{{name}}' }}</code> into the field you were last editing.</p>
+</div>

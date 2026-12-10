@@ -54,3 +54,163 @@
 .preview-block .preview-muted {
   color: var(--text-muted);
 }
+
+/* Variable list (settings/_variables.html): grouped, filterable rows of
+   name / short label / this device's value. Click a row to insert. */
+.var-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.var-list .var-filter {
+  width: 100%;
+  max-width: none;
+  margin-bottom: 0.25rem;
+  font-size: var(--font-size-sm);
+}
+
+.var-group {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+
+.var-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.2rem;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.var-count {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: 0;
+  opacity: 0.7;
+}
+
+.var-group[open] .var-count {
+  display: none;
+}
+
+.var-row {
+  display: grid;
+  grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr) minmax(0, 7.5rem);
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.32rem 0.5rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+
+.var-row:hover:not(:disabled),
+.var-row:focus-visible {
+  background: color-mix(in srgb, var(--primary) var(--tint-weak), transparent);
+  box-shadow: none;
+}
+
+.var-row:active:not(:disabled) {
+  transform: none;
+  background: color-mix(in srgb, var(--primary) var(--tint-medium), transparent);
+}
+
+.var-row[hidden],
+.var-group[hidden] {
+  display: none;
+}
+
+.var-name {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.var-label {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.var-value {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.var-value.is-sample {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* The YAML view has no value column, only name + label. */
+.var-yaml .var-row {
+  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
+}
+
+.var-yaml {
+  margin: 0.5rem 0;
+}
+
+.var-list .var-filter {
+  font-family: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.65rem;
+}
+
+.var-list .var-filter:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) var(--tint-focus), transparent);
+}
+
+/* A flex summary drops the native disclosure marker - draw one. */
+.var-group > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.var-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.var-group > summary::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+  margin-right: 0.2rem;
+}
+
+.var-group[open] > summary::before {
+  transform: rotate(45deg);
+}

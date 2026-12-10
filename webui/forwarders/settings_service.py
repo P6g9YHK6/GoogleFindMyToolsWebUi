@@ -17,7 +17,14 @@ from ProtoDecoders.decoder import get_device_details, parse_device_list_protobuf
 from webui import apple_findmy, demo_data, demo_mode, device_location_store, scheduler
 from webui.deps import run_blocking
 from webui.device_list_cache import device_list_cache
-from webui.forwarders import build_context, config_store, device_label_variables, latest_values_store, policy
+from webui.forwarders import (
+    build_context,
+    config_store,
+    device_label_variables,
+    latest_values_store,
+    policy,
+    variable_groups,
+)
 from webui.routers.devices import device_type_plain_label
 
 
@@ -130,6 +137,7 @@ async def rows(overrides: dict[str, dict] | None = None, saved_id: str | None = 
             "save_error": save_error,
             "saved": canonic_id == saved_id,
             "label_variables": device_label_variables(device_cfg.get("device_meta")),
+            "variable_groups": variable_groups(device_cfg.get("device_meta")),
             "preview_values_json": preview_values_json_for(canonic_id, google_name, device_cfg.get("device_meta")),
         })
     return result
@@ -152,6 +160,7 @@ async def row(canonic_id: str, overrides: dict[str, dict] | None = None, saved: 
             "save_error": fallback.get("error"),
             "saved": saved,
             "label_variables": device_label_variables(fallback_config.get("device_meta")),
+            "variable_groups": variable_groups(fallback_config.get("device_meta")),
             "preview_values_json": preview_values_json_for(canonic_id, "", fallback_config.get("device_meta")),
         },
     )
