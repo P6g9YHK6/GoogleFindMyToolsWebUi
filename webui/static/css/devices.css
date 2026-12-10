@@ -505,3 +505,15 @@
   color: var(--danger);
   background: color-mix(in srgb, var(--danger) var(--tint-medium), transparent);
 }
+
+/* Phone battery / Wi-Fi / SIM under the device name in the table view. */
+.device-cell-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.3rem;
+}
+
+.device-cell-chips .phone-chip {
+  max-width: 9rem;
+}

@@ -52,6 +52,7 @@
           <div class="device-cell-text">
             <b title="{{ device.name }} is Google's own name for this device">{{ device.alias or device.name }}</b>
             <span class="device-cell-sub">{% if device.alias %}{{ device.name }}{% if device.type_label %} · {% endif %}{% endif %}{{ device.type_label or "" }}</span>
+            {% if device.phone_status %}<span class="device-cell-chips">{% include "devices/_phone_status.html" %}</span>{% endif %}
           </div>
         </div>
       </td>
@@ -67,7 +68,6 @@
           {% if not device.alerts_status.enabled %}
             <span class="status-chip status-chip--off" title="No alert will be sent, no matter how old this device's newest ping gets"><i></i>Tracking off</span>
           {% endif %}
-          {% include "devices/_phone_status.html" %}
         </div>
       </td>
       <td class="location-cell" id="locate-result-{{ loop.index }}">
