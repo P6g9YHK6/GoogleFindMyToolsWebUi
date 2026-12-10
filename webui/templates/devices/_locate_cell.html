@@ -33,6 +33,8 @@
           <summary title="Open this exact reading in a map provider"><svg class="icon icon-sm"><use href="#i-pin"/></svg>Map<svg class="icon icon-sm"><use href="#i-chevron"/></svg></summary>
           <div class="map-menu">
             {% for label, url in loc.map_links.items() %}<a href="{{ url }}" target="_blank" rel="noopener">{{ label }}</a>{% endfor %}
+            {% set pc = plus_code(loc.latitude, loc.longitude) %}
+            <button type="button" class="map-menu-copy" data-copy="{{ pc }}" title="Copy the plus code - paste it into any map app">Plus code <span class="mono">{{ pc }}</span></button>
           </div>
         </details>
         {% endif %}

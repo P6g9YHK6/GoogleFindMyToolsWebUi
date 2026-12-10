@@ -379,3 +379,39 @@
   color: var(--danger);
   background: color-mix(in srgb, var(--danger) var(--tint-medium), transparent);
 }
+
+/* The Map menu's copy-the-plus-code entry (devices/_locate_cell.html),
+   styled like its sibling links. */
+.map-menu-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.35rem 0.6rem;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+
+.map-menu-copy:hover:not(:disabled),
+.map-menu-copy:active:not(:disabled) {
+  background: var(--surface-alt);
+  box-shadow: none;
+  transform: none;
+}
+
+.map-menu-copy .mono {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.map-menu-copy.copied .mono {
+  color: var(--success);
+}

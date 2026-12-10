@@ -381,7 +381,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Copy-to-clipboard for the popup's coordinates (popups aren't htmx
   // content, so this is one delegated listener for all of them).
   document.addEventListener("click", (e) => {
-    const btn = e.target.closest(".map-popup-coords[data-copy]");
+    const btn = e.target.closest(".map-popup-coords[data-copy], .map-menu-copy[data-copy]");
     if (!btn) return;
     navigator.clipboard?.writeText(btn.dataset.copy).then(() => {
       btn.classList.add("copied");
