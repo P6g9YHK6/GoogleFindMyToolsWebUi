@@ -59,6 +59,7 @@ async def firmware_build_start(
     board: str = Form(...), eid_hex: str = Form(...),
     device_name: str = Form("GFMT Tracker"), adv_interval_ms: int = Form(20),
     tx_power_dbm: int = Form(9), tracking_protection: str = Form("1"),
+    battery_level: int = Form(1),
 ):
     eid_hex = eid_hex.strip()
     device_name = device_name.strip()
@@ -69,7 +70,7 @@ async def firmware_build_start(
         # mode rather than simulated.
         return {"started": False, "error": "Firmware builds are disabled on this demo instance."}
     result = await firmware_build.start(board, eid_hex, device_name, adv_interval_ms,
-                                         tx_power_dbm, protection)
+                                         tx_power_dbm, protection, battery_level if battery_level in (0, 1) else 1)
     if result.get("started"):
         # Remember this EID's settings so picking it again pre-fills the same
         # values instead of resetting to defaults - see firmware_store.py.

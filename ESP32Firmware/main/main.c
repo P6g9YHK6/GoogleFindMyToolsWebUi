@@ -53,6 +53,35 @@ uint8_t adv_raw_data[31] = {
 };
 
 
+// FMDN hashed flags (byte 28 above): battery level in spec bits 5-6,
+// unwanted tracking mode in spec bit 7 (the spec numbers bits from the most
+// significant one), XORed with GFMT_FLAGS_XOR_MASK - a byte derived from the
+// tracker's key at registration, so only its owner can read them. Builds
+// without a mask leave the byte at 0, as before.
+#ifdef GFMT_FLAGS_XOR_MASK
+#define BATTERY_LEVEL_UNSUPPORTED 0
+#define BATTERY_LEVEL_NORMAL 1
+#define BATTERY_LEVEL_LOW 2
+#define BATTERY_LEVEL_CRITICAL 3
+
+// Returns one of the BATTERY_LEVEL_* values above. Fixed to the build
+// setting for now - replace with an ADC reading of the battery voltage on
+// boards wired for it.
+static uint8_t read_battery_level(void)
+{
+    return GFMT_BATTERY_LEVEL;
+}
+
+static uint8_t hashed_flags(void)
+{
+    uint8_t flags = (uint8_t)((read_battery_level() & 0x03) << 1);
+    if (GFMT_ADV_FRAME_TYPE == 0x41) {
+        flags |= 0x01;  // unwanted tracking mode
+    }
+    return flags ^ GFMT_FLAGS_XOR_MASK;
+}
+#endif
+
 // Function to convert a hex string into a byte array
 void hex_string_to_bytes(const char *hex, uint8_t *bytes, size_t len) {
     for (size_t i = 0; i < len; i++) {
@@ -128,6 +157,9 @@ void app_main() {
     uint8_t eid_bytes[20];
     hex_string_to_bytes(GFMT_EID_STRING, eid_bytes, 20);
     memcpy(&adv_raw_data[8], eid_bytes, 20);
+#ifdef GFMT_FLAGS_XOR_MASK
+    adv_raw_data[28] = hashed_flags();
+#endif
 
     #if defined(CONFIG_IDF_TARGET_ESP32C3)
         ESP_LOGI(TAG, "Initializing BLE");

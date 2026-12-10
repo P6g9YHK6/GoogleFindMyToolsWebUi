@@ -160,6 +160,16 @@
       </select>
       <p class="field-hint">Experimental: only changes the advertised flag. The firmware doesn't implement
          the buzzer/motion alerts either way.</p>
+
+      <label for="battery_level">Battery level advertised</label>
+      <select id="battery_level" name="battery_level">
+        <option value="1" selected>Normal (default)</option>
+        <option value="0">Not reported</option>
+      </select>
+      <p class="field-hint">Sent in the advertisement's hashed flags byte, readable by Android and other
+         Find Hub receivers. Only for keys registered on this page after this option existed - an older key
+         keeps an empty flags byte. The firmware has one function (<code>read_battery_level</code> in
+         main.c) to wire a real battery measurement into.</p>
     </details>
 
     <div class="fw-actions">

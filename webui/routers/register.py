@@ -71,6 +71,7 @@ async def register_submit(
         display_name=display_name, device_type=device_type,
         manufacturer_name=manufacturer_name, model_name=model_name, image_url=image_url,
         experimental_official_app_compat=experimental_official_app_compat, keep_track=keep_track,
+        flags_mask=result.get("flags_mask"),
     )
     firmware_store.record_identity(display_name, device_type, manufacturer_name, model_name, image_url,
                                     experimental_official_app_compat)
