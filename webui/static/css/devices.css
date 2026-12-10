@@ -137,3 +137,226 @@
   color: var(--text-muted);
   background: var(--surface-alt);
 }
+
+/* Cards/Table switch in the Devices page header (devices/list.html) -
+   the same pill-segmented look as the sidebar's theme switch, pushed to
+   the right end of the header row. */
+.view-switch {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 3px;
+}
+
+.view-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.view-switch button:hover:not([aria-pressed="true"]) {
+  background: var(--surface-alt);
+  color: var(--text);
+}
+
+.view-switch button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-contrast);
+}
+
+/* Table view (devices/_rows.html). The min-width keeps the columns
+   readable on a phone - .table-scroll scrolls sideways instead of
+   squeezing every cell. */
+.devices-table {
+  min-width: 960px;
+}
+
+.devices-table td {
+  vertical-align: middle;
+}
+
+.devices-table th {
+  white-space: nowrap;
+}
+
+.devices-table .status-chip {
+  white-space: nowrap;
+}
+
+.devices-table .ping-row {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.devices-table .device-row {
+  transition: background-color 0.12s ease;
+}
+
+.devices-table .device-row:hover,
+.devices-table .device-row.is-expanded {
+  background: color-mix(in srgb, var(--primary) var(--tint-weak), transparent);
+}
+
+.devices-table .device-row.is-expanded > td {
+  border-bottom-color: transparent;
+}
+
+/* The Polled span is swapped in out-of-band after a Locate click
+   (devices/_locate_cell.html) with both time formats - each view keeps
+   the one that fits it. */
+.devices-table .meta-label,
+.devices-table .time-full,
+.device-card .time-short {
+  display: none;
+}
+
+.device-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.device-cell-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.device-cell-text b,
+.device-cell-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.device-cell-sub {
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+.row-expand {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-muted);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.row-expand:hover:not(:disabled) {
+  background: var(--surface-alt);
+  color: var(--text);
+}
+
+.row-expand .icon {
+  transform: rotate(-90deg);
+  transition: transform 0.15s ease;
+}
+
+.row-expand[aria-expanded="true"] .icon {
+  transform: rotate(0deg);
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.chip-row .status-chip,
+.devices-table td > .status-chip {
+  margin-bottom: 0;
+}
+
+.devices-table a.status-chip:hover {
+  text-decoration: none;
+  color: var(--primary);
+}
+
+.location-cell ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.muted-cell {
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.row-detail > td {
+  padding: 0 0.9rem 1rem;
+  background: color-mix(in srgb, var(--primary) var(--tint-weak), transparent);
+}
+
+/* The detail row's blocks sit side by side on a wide screen instead of
+   stacking down one long column like they do inside a card. */
+.row-detail-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.row-detail-body > details {
+  margin-top: 0;
+  align-self: stretch;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  box-shadow: var(--shadow);
+}
+
+.devices-table td button {
+  margin: 0;
+}
+
+/* The last device row's detail row is always the table's real last row,
+   so the generic "no border on the last row" rule never reaches the last
+   device row itself - it would double up with the table's own border. */
+.devices-table tbody tr.device-row:nth-last-child(2):not(.is-expanded) > td {
+  border-bottom: none;
+}
+
+/* .table-scroll clips anything overflowing a cell, so the per-fix Map
+   menu opens in place (pushing the row taller) instead of as a popover. */
+.devices-table .map-menu {
+  position: static;
+  flex-direction: row;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin-top: 0.3rem;
+  box-shadow: none;
+}

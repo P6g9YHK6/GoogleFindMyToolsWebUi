@@ -12,6 +12,17 @@
     <svg class="icon icon-sm"><use href="#i-refresh"/></svg> Refresh device list
   </button>
   <span id="devices-refresh-spinner" class="action-spinner htmx-indicator" aria-hidden="true"></span>
+  {# Cards/Table switch - the choice lives in the devices_view cookie
+     (webui/routers/devices.py's _devices_view), so the server renders the
+     fragment below in the picked view on every load, refresh and save. #}
+  <div class="view-switch" role="group" aria-label="Device list layout">
+    <button type="button" data-view="cards" aria-pressed="{{ 'true' if devices_view != 'table' else 'false' }}" title="Cards">
+      <svg class="icon icon-sm"><use href="#i-grid"/></svg><span>Cards</span>
+    </button>
+    <button type="button" data-view="table" aria-pressed="{{ 'true' if devices_view == 'table' else 'false' }}" title="Table">
+      <svg class="icon icon-sm"><use href="#i-table"/></svg><span>Table</span>
+    </button>
+  </div>
   {# Only the newest ping stays on the map for a device with more than one -
      see static/app.js's renderDeviceMarkers - so this is also the one
      button that puts every device's full ping history on the map at once. #}
@@ -41,6 +52,27 @@
   // firing its own native "toggle" event as it does is what actually syncs
   // the map (see static/app.js's document-level "toggle" listener), so this
   // button only needs to flip the <details> elements themselves.
+  document.querySelector(".view-switch").addEventListener("click", (event) => {
+    const btn = event.target.closest("button[data-view]");
+    if (!btn || btn.getAttribute("aria-pressed") === "true") return;
+    document.cookie = `devices_view=${btn.dataset.view}; path=/; max-age=31536000; SameSite=Lax`;
+    event.currentTarget.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+    htmx.ajax("GET", "/devices/table", { target: "#device-table", swap: "innerHTML" });
+  });
+
+  // Table view: the chevron in each device row shows/hides that device's
+  // detail row (Details/Alerts/Forwarding, see devices/_rows.html).
+  document.getElementById("device-table").addEventListener("click", (event) => {
+    const btn = event.target.closest(".row-expand");
+    if (!btn) return;
+    const detail = document.getElementById(btn.getAttribute("aria-controls"));
+    if (!detail) return;
+    const open = detail.hidden;
+    detail.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    btn.closest("tr").classList.toggle("is-expanded", open);
+  });
+
   document.getElementById("toggle-all-pings").addEventListener("click", (event) => {
     const overflows = Array.from(document.querySelectorAll("#device-table .ping-overflow"));
     const expand = overflows.some((d) => !d.open);

@@ -241,6 +241,13 @@ body.col-reordering, body.col-reordering * {
 .columns-menu {
   position: relative;
   display: inline-block;
+  /* Reset the generic `details {}` card chrome - only the summary below
+     is the visible button. */
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  box-shadow: none;
 }
 
 .columns-menu summary {

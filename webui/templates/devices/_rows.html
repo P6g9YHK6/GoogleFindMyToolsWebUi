@@ -1,0 +1,124 @@
+{# Table view of the Devices page (the Cards/Table switch in devices/
+   list.html). One <tr class="device-row"> per device with the at-a-glance
+   columns, followed by its own <tr class="row-detail"> holding the same
+   Details/Alerts/Forwarding blocks a card has (devices/_sections.html),
+   opened by the chevron in the Device column. static/tables.js keeps each
+   detail row glued under its device row when sorting.
+
+   The ids the card view uses for htmx targets (locate-result-N,
+   polled-at-<id>, sound-status-<id>, action-spinner-<id>) are reused here
+   unchanged - only one view is ever rendered at a time, so every Locate/
+   Sound response and OOB swap lands the same way in both. #}
+{% from "_macros.html" import columns_menu %}
+{# The detail row has the room to show every section open at once. #}
+{% set sections_open = true %}
+{% if devices %}
+{{ columns_menu([
+  ("device", "Device"), ("status", "Status"), ("location", "Location"), ("seen", "Last seen"),
+  ("polled", "Polled"), ("next", "Next poll"), ("fwd", "Forwarding endpoints"), ("actions", "Actions"),
+]) }}
+<div class="table-scroll">
+<table class="sortable-table devices-table" data-table-id="devices">
+  <thead>
+    <tr>
+      <th data-col="device">Device</th>
+      <th data-col="status">Status</th>
+      <th data-col="location">Location</th>
+      <th data-col="seen" title="The last time Google's Find Hub itself saw this device">Last seen</th>
+      <th data-col="polled">Polled</th>
+      <th data-col="next">Next poll</th>
+      <th data-col="fwd" title="Forwarding endpoints configured for this device">Fwd</th>
+      <th data-col="actions">Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for device in devices %}
+    {% set row_attrs %}data-canonic-id="{{ device.canonic_id }}"
+        data-enabled="{{ '1' if device.alerts_status.enabled else '0' }}"
+        data-muted="{{ '1' if device.alerts_status.muted else '0' }}"
+        data-threshold-s="{{ device.alerts_status.threshold_s or '' }}"{% endset %}
+    <tr class="device-row" {{ row_attrs }}>
+      <td data-sort-value="{{ (device.alias or device.name) | lower }}">
+        <div class="device-cell">
+          <button type="button" class="row-expand" aria-expanded="false"
+                  aria-controls="row-detail-{{ loop.index }}" title="Show alerts, forwarding and hardware details">
+            <svg class="icon icon-sm"><use href="#i-chevron"/></svg>
+          </button>
+          {% if device.image_url %}
+            <button type="button" class="device-thumb-btn" data-image-url="{{ device.image_url }}" data-image-label="{{ device.name }}" aria-label="View full-size photo of {{ device.name }}" title="View full-size photo">
+              <img class="device-thumb device-thumb--sm" src="{{ device.image_url }}" alt="" loading="lazy">
+            </button>
+          {% endif %}
+          <div class="device-cell-text">
+            <b title="{{ device.name }} is Google's own name for this device">{{ device.alias or device.name }}</b>
+            <span class="device-cell-sub">{% if device.alias %}{{ device.name }}{% if device.type_label %} · {% endif %}{% endif %}{{ device.type_label or "" }}</span>
+          </div>
+        </div>
+      </td>
+      {% set status = device.staleness_display %}
+      <td data-sort-value="{{ status.state if status else 'zz' }}">
+        <div class="chip-row">
+          {% if status and status.state == "fresh" %}
+            <span class="status-chip status-chip--fresh" title="Newest ping is {{ format_duration(status.age_s) }} old - counted fresh under {{ format_duration(status.threshold_s) }}"><i></i>Fresh</span>
+          {% elif status and status.state == "stale" %}
+            <span class="status-chip status-chip--stale" title="Newest ping is {{ format_duration(status.age_s) }} old - stale past {{ format_duration(status.threshold_s) }}"><i></i>Stale</span>
+          {% endif %}
+          {% if not device.alerts_status.enabled %}
+            <span class="status-chip status-chip--off" title="No alert will be sent, no matter how old this device's newest ping gets"><i></i>Tracking off</span>
+          {% endif %}
+        </div>
+      </td>
+      <td class="location-cell" id="locate-result-{{ loop.index }}">
+        {% set canonic_id = device.canonic_id %}
+        {% set name = device.name %}
+        {% set locations = device.last_locations %}
+        {% set fetched_at_str = device.last_fetched_at_str %}
+        {% include "devices/_locate_cell.html" %}
+      </td>
+      <td class="nowrap muted-cell" data-sort-value="{{ device.last_seen_ts or 0 }}" title="{{ ping_time(device.last_seen_ts) }}">{{ short_time(device.last_seen_ts) or "-" }}</td>
+      <td class="nowrap muted-cell" data-sort-value="{{ device.last_fetched_at_ts or 0 }}">
+        <span id="polled-at-{{ device.canonic_id }}" title="The last time GFMT itself fetched this device's location, manually or on its poll schedule"><span class="meta-label">Polled: </span><span class="time-short">{{ short_time(device.last_fetched_at_ts) or "-" }}</span></span>
+      </td>
+      <td class="nowrap muted-cell" data-sort-value="{{ device.next_poll_ts or 9999999999 }}">
+        {% if device.next_poll_ts %}
+          <span class="next-poll-countdown" data-next-poll-ts="{{ device.next_poll_ts }}" title="{{ device.next_poll_str }}"></span>
+        {% else %}
+          Not scheduled
+        {% endif %}
+      </td>
+      <td data-sort-value="{{ device.endpoint_count }}">
+        <a class="status-chip status-chip--neutral" href="/settings#device-{{ device.canonic_id }}" title="Edit this device's forwarding endpoints and poll schedule"><svg class="icon icon-sm"><use href="#i-send"/></svg>{{ device.endpoint_count }}</a>
+      </td>
+      <td>
+        <div class="row-actions">
+          <button type="button" class="btn-icon" title="Locate this device now"
+                  hx-post="/devices/{{ device.canonic_id }}/locate?name={{ device.name | urlencode }}"
+                  hx-target="#locate-result-{{ loop.index }}" hx-swap="innerHTML"
+                  hx-indicator="#action-spinner-{{ device.canonic_id }}"><svg class="icon"><use href="#i-crosshair"/></svg></button>
+          <button type="button" class="btn-icon" title="Play a sound on this device"
+                  hx-post="/devices/{{ device.canonic_id }}/sound/start"
+                  hx-target="#sound-status-{{ device.canonic_id }}" hx-swap="innerHTML"
+                  hx-indicator="#action-spinner-{{ device.canonic_id }}"><svg class="icon"><use href="#i-volume"/></svg></button>
+          <button type="button" class="btn-icon" title="Stop the sound"
+                  hx-post="/devices/{{ device.canonic_id }}/sound/stop"
+                  hx-target="#sound-status-{{ device.canonic_id }}" hx-swap="innerHTML"
+                  hx-indicator="#action-spinner-{{ device.canonic_id }}"><svg class="icon"><use href="#i-mute"/></svg></button>
+          <span id="action-spinner-{{ device.canonic_id }}" class="action-spinner htmx-indicator" aria-hidden="true"></span>
+          <span id="sound-status-{{ device.canonic_id }}" class="action-status"></span>
+        </div>
+      </td>
+    </tr>
+    <tr class="row-detail" id="row-detail-{{ loop.index }}" {{ row_attrs }} hidden>
+      <td colspan="8">
+        <div class="row-detail-body">
+          {% include "devices/_sections.html" %}
+        </div>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+  <p>No devices found.</p>
+{% endif %}

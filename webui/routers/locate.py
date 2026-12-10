@@ -76,5 +76,6 @@ async def locate(request: Request, canonic_id: str, name: str = ""):
         "name": display_name,
         "locations": display_locations,
         "fetched_at_str": fetched_at_str,
+        "fetched_at_ts": fetched_at if oob_swaps else None,
         "oob_swaps": oob_swaps,
     })

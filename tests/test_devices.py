@@ -21,6 +21,31 @@ def test_devices_table_is_a_card_grid(client):
     assert 'class="device-card"' in resp.text
 
 
+def test_devices_table_renders_the_table_view_from_the_cookie(client):
+    client.cookies.set("devices_view", "table")
+    resp = client.get("/devices/table")
+    assert resp.status_code == 200
+    assert 'class="sortable-table devices-table"' in resp.text
+    assert 'class="device-grid"' not in resp.text
+    # Every device row carries its own detail row with the card's sections.
+    assert resp.text.count('class="device-row"') == resp.text.count('class="row-detail"')
+    assert FAKE_DEVICE_NAME in resp.text
+
+
+def test_devices_table_falls_back_to_cards_for_an_unknown_view_cookie(client):
+    client.cookies.set("devices_view", "bogus")
+    resp = client.get("/devices/table")
+    assert 'class="device-grid"' in resp.text
+    assert "devices-table" not in resp.text
+
+
+def test_index_marks_the_active_view_in_the_switch(client):
+    client.cookies.set("devices_view", "table")
+    resp = client.get("/")
+    assert 'data-view="table" aria-pressed="true"' in resp.text
+    assert 'data-view="cards" aria-pressed="false"' in resp.text
+
+
 def test_devices_table_shows_alias_and_endpoint_count(client, tmp_path, monkeypatch):
     from webui import config
     from webui.forwarders import config_store

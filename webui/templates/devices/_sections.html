@@ -1,0 +1,91 @@
+{# The long per-device blocks (hardware Details, the Alerts form, the
+   Forwarding summary) - shared by the card view (devices/_cards.html) and
+   the table view's expandable detail row (devices/_rows.html), so both
+   views always offer exactly the same controls. #}
+{% from "devices/_macros.html" import duration_field with context %}
+{% if device.manufacturer or device.model or device.carrier or device.codename or device.registered_at_str or device.imei or device.shared_with %}
+  <details class="device-details"{% if sections_open %} open{% endif %}>
+    <summary title="Hardware info reported by Google for this device">Details</summary>
+    <ul>
+      {% if device.manufacturer %}<li>Manufacturer: {{ device.manufacturer }}</li>{% endif %}
+      {% if device.model %}<li>Model: {{ device.model }}</li>{% endif %}
+      {% if device.carrier %}<li>Carrier: {{ device.carrier }}</li>{% endif %}
+      {% if device.codename %}<li>Codename: {{ device.codename }}</li>{% endif %}
+      {% if device.registered_at_str %}<li>Registered: {{ device.registered_at_str }}</li>{% endif %}
+      {% if device.imei %}<li>IMEI: {{ device.imei }}</li>{% endif %}
+      {% if device.shared_with %}<li>Shared with: {{ device.shared_with | join(", ") }}</li>{% endif %}
+    </ul>
+  </details>
+{% endif %}
+
+<details class="device-alerts"{% if sections_open %} open{% endif %} title="Per-device alerting - separate from the Fresh/Stale chip above, and off by default until configured below">
+  <summary>Alerts
+    <span class="staleness-status">
+      {% set astat = device.alerts_status %}
+      {% if astat.enabled %}
+        {% if astat.muted %}
+          <span class="log-skipped" title="Tracking is on, but the stale alert and the recovery notice are both silenced">Muted</span>
+        {% elif not astat.has_data %}
+          <span class="log-skipped" title="This device has never reported a location, so there's nothing to compare against its threshold yet">No data yet</span>
+        {% elif astat.is_stale %}
+          <span class="log-error" title="Newest ping is {{ format_duration(astat.age_s) }} old - past the {{ format_duration(astat.threshold_s) }} alert threshold">Stale</span>
+        {% endif %}
+      {% endif %}
+      {# "Tracking off" now lives on the card header chip instead (see
+         above) - and nothing renders here for "enabled, unmuted, has
+         data, not stale" either, since that's just the header's
+         Fresh/Stale chip restated. The wrapper span stays regardless,
+         so static/app.js's live update always has somewhere to write a
+         later "Stale". #}
+    </span>
+  </summary>
+
+  <div class="device-card-meta">
+    <span title="The same fix timestamp the alert threshold is measured against">{{ device.alerts_last_fix_str or "-" }}</span>
+    {% if astat.last_fix_time %}<span class="staleness-ago" data-last-fix-ts="{{ astat.last_fix_time }}" title="{{ ping_time(astat.last_fix_time) }}"></span>{% endif %}
+  </div>
+
+  <form hx-post="/devices/{{ device.canonic_id }}/staleness" hx-target="#device-table" hx-swap="innerHTML">
+    <label class="checkbox-label">
+      <input type="checkbox" name="enabled" value="1" {% if device.alerts_cfg.enabled %}checked{% endif %}>
+      Alert when this device stops updating
+    </label>
+
+    <label>Alert threshold
+      {{ duration_field("threshold", device.alerts_cfg.threshold_s, false) }}
+    </label>
+    <p class="field-hint">Nothing fires until this is set - compares against the same fix timestamp shown in this device's "Last locate result" above.</p>
+
+    <label>Repeat while still stale
+      {{ duration_field("repeat", device.alerts_cfg.repeat_s, true) }}
+    </label>
+
+    <label>Alert message
+      <textarea name="message_template" rows="2" class="url-input">{{ device.alerts_cfg.message_template }}</textarea>
+    </label>
+
+    <label class="checkbox-label">
+      <input type="checkbox" name="muted" value="1" {% if device.alerts_cfg.muted %}checked{% endif %}>
+      Mute (tracking stays on, but nothing is sent - not the stale alert, not the recovery notice)
+    </label>
+
+    <button type="submit">Save</button>
+  </form>
+</details>
+
+<details class="device-details"{% if sections_open %} open{% endif %}>
+  <summary title="This device's forwarding endpoints and poll schedule - see Edit to change them">Forwarding</summary>
+  <div class="device-card-meta">
+    <span title="How many forwarding endpoints are configured for this device - see Edit below">Endpoints: {{ device.endpoint_count }}</span>
+  </div>
+  <div class="device-card-meta">
+    <span>
+      <span title="When the poll scheduler will next check this device, based on its endpoints' cron schedules">{{ device.next_poll_str or "Not scheduled" }}</span>
+      · <a href="/settings#device-{{ device.canonic_id }}" title="Edit this device's forwarding endpoints and poll schedule"><svg class="icon icon-sm"><use href="#i-edit"/></svg>Edit</a>
+      {% if device.next_poll_ts %}
+        <span class="next-poll-countdown" data-next-poll-ts="{{ device.next_poll_ts }}"></span>
+      {% endif %}
+    </span>
+  </div>
+</details>
+

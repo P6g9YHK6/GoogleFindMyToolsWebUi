@@ -145,7 +145,10 @@
 
   function sortByColumn(table, colIndex, th) {
     const tbody = table.querySelector(":scope > tbody");
-    const rows = Array.from(tbody.querySelectorAll(":scope > tr"));
+    // A .row-detail row (the Devices table view's expandable panel, see
+    // devices/_rows.html) isn't sorted on its own - it travels with the
+    // row right above it.
+    const rows = Array.from(tbody.querySelectorAll(":scope > tr:not(.row-detail)"));
     if (rows.length < 2) return; // nothing to reorder (incl. the single "no results" row)
 
     const nextDir = th.dataset.sortDir === "asc" ? "desc" : "asc";
@@ -156,7 +159,12 @@
     th.dataset.sortDir = nextDir;
     th.querySelector(".sort-indicator").textContent = nextDir === "asc" ? " ▲" : " ▼";
 
-    const valueOf = (row) => (row.children[colIndex]?.textContent || "").trim();
+    // data-sort-value, when a cell has one, beats its visible text - e.g.
+    // raw epoch seconds behind a formatted date or a live countdown.
+    const valueOf = (row) => {
+      const cell = row.children[colIndex];
+      return (cell?.dataset.sortValue ?? cell?.textContent ?? "").trim();
+    };
     // {numeric: true} makes this do the right thing for plain numbers,
     // zero-padded "YYYY-MM-DD HH:MM:SS" timestamps (already sort correctly
     // as plain text, since they're fixed-width and most-significant-first),
@@ -167,7 +175,11 @@
     rows.sort((a, b) => collator.compare(valueOf(a), valueOf(b)));
     if (nextDir === "desc") rows.reverse();
 
-    rows.forEach((row) => tbody.appendChild(row));
+    rows.forEach((row) => {
+      const detail = row.nextElementSibling?.classList.contains("row-detail") ? row.nextElementSibling : null;
+      tbody.appendChild(row);
+      if (detail) tbody.appendChild(detail);
+    });
   }
 
   function addResizeHandle(table, th) {
@@ -306,7 +318,7 @@
       .map(
         (n) =>
           `table[data-table-id="${tableId}"] > thead > tr > th:nth-child(${n}), ` +
-          `table[data-table-id="${tableId}"] > tbody > tr > td:nth-child(${n}) { display: none; }`
+          `table[data-table-id="${tableId}"] > tbody > tr:not(.row-detail) > td:nth-child(${n}) { display: none; }`
       );
     styleEl.textContent = rules.join("\n");
   }

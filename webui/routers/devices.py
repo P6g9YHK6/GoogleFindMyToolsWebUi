@@ -190,6 +190,10 @@ async def get_devices() -> list[dict]:
                 datetime.fromtimestamp(last["fetched_at"]).strftime("%Y-%m-%d %H:%M:%S") if last else None
             ),
             "last_seen_str": datetime.fromtimestamp(last_seen).strftime("%Y-%m-%d %H:%M:%S") if last_seen else None,
+            # Raw epoch seconds for the table view's sort keys (see
+            # devices/_rows.html's data-sort-value).
+            "last_seen_ts": last_seen,
+            "last_fetched_at_ts": last["fetched_at"] if last else None,
             "next_poll_str": next_poll.strftime("%Y-%m-%d %H:%M:%S") if next_poll else None,
             # Raw epoch seconds alongside the formatted string above, for the
             # live countdown static/app.js ticks down client-side (see
@@ -218,9 +222,21 @@ async def get_devices() -> list[dict]:
     return devices
 
 
+DEVICES_VIEW_COOKIE = "devices_view"
+
+
+def _devices_view(request: Request) -> str:
+    """Cards or table, as last picked with the switch in devices/list.html -
+    a cookie (set client-side there) rather than localStorage, so every
+    server render of the fragment, including the ones a Refresh or an Alerts
+    save triggers, comes back in the same view. Anything unexpected falls
+    back to cards."""
+    return "table" if request.cookies.get(DEVICES_VIEW_COOKIE) == "table" else "cards"
+
+
 @router.get("/")
 async def index(request: Request):
-    return templates.TemplateResponse(request, "devices/list.html", {})
+    return templates.TemplateResponse(request, "devices/list.html", {"devices_view": _devices_view(request)})
 
 
 def _map_devices_json(devices: list[dict]) -> str:
@@ -254,6 +270,7 @@ async def devices_table(request: Request):
         request, "devices/_table.html", {
             "devices": devices,
             "map_devices_json": _map_devices_json(devices),
+            "devices_view": _devices_view(request),
             "duration_presets": staleness.DURATION_PRESETS,
             "duration_preset_values": staleness.DURATION_PRESET_VALUES,
             "repeat_off": staleness.REPEAT_OFF,

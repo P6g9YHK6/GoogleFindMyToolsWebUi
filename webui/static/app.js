@@ -421,25 +421,28 @@ window.startStalenessAgoTicker = function () {
 };
 
 function _updateStalenessRow(canonicId, newestFixTs) {
-  const row = document.querySelector(`#device-table [data-canonic-id="${CSS.escape(canonicId)}"]`);
-  if (!row || !newestFixTs) return;
+  if (!newestFixTs) return;
+  // A card is one element; the table view splits a device over its row
+  // and its detail row (devices/_rows.html), both carrying the same
+  // data-* attributes - so update whichever pieces each one holds.
+  document.querySelectorAll(`#device-table [data-canonic-id="${CSS.escape(canonicId)}"]`).forEach((row) => {
+    const agoEl = row.querySelector("[data-last-fix-ts]");
+    if (agoEl) agoEl.dataset.lastFixTs = String(newestFixTs);
 
-  const agoEl = row.querySelector("[data-last-fix-ts]");
-  if (agoEl) agoEl.dataset.lastFixTs = String(newestFixTs);
+    const enabled = row.dataset.enabled === "1";
+    const muted = row.dataset.muted === "1";
+    const thresholdS = Number(row.dataset.thresholdS || 0);
+    if (!enabled || muted || !thresholdS) return; // status label for these cases doesn't depend on fix age
 
-  const enabled = row.dataset.enabled === "1";
-  const muted = row.dataset.muted === "1";
-  const thresholdS = Number(row.dataset.thresholdS || 0);
-  if (!enabled || muted || !thresholdS) return; // status label for these cases doesn't depend on fix age
-
-  const ageS = Date.now() / 1000 - newestFixTs;
-  const statusCell = row.querySelector(".staleness-status");
-  if (!statusCell) return;
-  // Fresh isn't spelled out here at all - see devices/_table.html's own
-  // comment on this same span - that's just the header's Fresh/Stale chip
-  // restated, so a live update that lands "fresh" clears this back to empty
-  // instead of writing a second "Fresh" next to it.
-  statusCell.innerHTML = ageS > thresholdS ? '<span class="log-error">Stale</span>' : "";
+    const ageS = Date.now() / 1000 - newestFixTs;
+    const statusCell = row.querySelector(".staleness-status");
+    if (!statusCell) return;
+    // Fresh isn't spelled out here at all - see devices/_sections.html's own
+    // comment on this same span - that's just the header's Fresh/Stale chip
+    // restated, so a live update that lands "fresh" clears this back to empty
+    // instead of writing a second "Fresh" next to it.
+    statusCell.innerHTML = ageS > thresholdS ? '<span class="log-error">Stale</span>' : "";
+  });
 }
 
 // Devices table photo -> full-size popup (see devices/_table.html's

@@ -1,0 +1,17 @@
+{% macro duration_field(base_name, value_s, allow_off) %}
+  <span class="duration-field">
+    <select name="{{ base_name }}_preset" class="duration-preset">
+      {% if allow_off %}
+        <option value="{{ repeat_off }}" {% if value_s is none %}selected{% endif %}>Off (alert once)</option>
+      {% endif %}
+      {% for label, seconds in duration_presets %}
+        <option value="{{ seconds }}" {% if value_s == seconds %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+      <option value="" {% if value_s is not none and value_s not in duration_preset_values %}selected{% endif %}>Custom…</option>
+    </select>
+    <input type="number" name="{{ base_name }}_custom_hours" class="duration-custom" min="0.5" step="0.5"
+           placeholder="hours"
+           value="{% if value_s is not none and value_s not in duration_preset_values %}{{ (value_s / 3600) | round(2) }}{% endif %}"
+           {% if value_s is none or value_s in duration_preset_values %}hidden{% endif %}>
+  </span>
+{% endmacro %}

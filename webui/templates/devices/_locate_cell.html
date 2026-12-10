@@ -46,5 +46,5 @@
 {% endif %}
 
 {% if oob_swaps %}
-<span id="polled-at-{{ canonic_id }}" hx-swap-oob="true">Polled: {{ fetched_at_str or "-" }}</span>
+<span id="polled-at-{{ canonic_id }}" hx-swap-oob="true"><span class="meta-label">Polled: </span><span class="time-full">{{ fetched_at_str or "-" }}</span><span class="time-short">{{ short_time(fetched_at_ts) or "-" }}</span></span>
 {% endif %}
