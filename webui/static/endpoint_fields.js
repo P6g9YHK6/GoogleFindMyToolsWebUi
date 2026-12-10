@@ -711,7 +711,10 @@
 
   document.addEventListener("htmx:afterSwap", (event) => {
     const target = event.detail.target;
-    const triggerElt = event.detail.elt;
+    // The element that made the request (a Revert/Discard, Send now or
+    // Add endpoint button). htmx 2 puts the swapped element in detail.elt
+    // on swap events, so the button is only found in requestConfig.
+    const triggerElt = event.detail.requestConfig?.elt || event.detail.elt;
     const row = target.closest(".device-row") || (target.matches(".device-row") ? target : null);
     if (!row) return;
 
