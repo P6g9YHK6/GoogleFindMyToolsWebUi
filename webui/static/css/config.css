@@ -128,10 +128,6 @@ details ul {
   min-width: 0;
 }
 
-.config-card--narrow {
-  max-width: 48rem;
-}
-
 .config-card-head {
   display: flex;
   align-items: baseline;
