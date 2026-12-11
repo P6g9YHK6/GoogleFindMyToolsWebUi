@@ -11,7 +11,7 @@
 - releasing through the release PR
 - release by tag, with or without the script
 
-### Changes
+### Dependencies
 
 - bump the webui-assets group with 4 updates
 
