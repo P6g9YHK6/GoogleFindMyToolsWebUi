@@ -196,6 +196,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, [ARCHITECT
 ## TODO
 - Add a new Bluetooth tracker via browser api
 - Esp32 proximity trackers feature
+- Share a tracker with another Google account
+- Real battery measurement in the ESP32 firmware
+- Zephyr firmware: battery level and Apple Find My
 
 ## License
 
