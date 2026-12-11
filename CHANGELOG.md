@@ -1,8 +1,35 @@
 # Changelog
+
 ## v2.1.0 (2026-12-11)
 
 ### Features
 
+- one settings framework, env always over config.yaml
+- every setting on the config page, env-set ones locked
+- release script and changelog config
+
+### Fixes
+
+- an empty env var doesn't lock a setting
+- release script checks ci on origin, not upstream
+
+### Docs
+
+- settings table from the registry
+- every setting listed in the compose files and .env.example
+- todo
+- release process and image tags
+
+### Dependencies
+
+- bump the python group with 3 updates (#40)
+
+## v2.0.0 (2026-12-10)
+
+### Features
+
+- general outage alert in app settings
+- cards/table switch on devices page
 - redo devices map
 - phone battery, wifi and sim
 - lost mode and key rotation chips
@@ -26,20 +53,16 @@
 - per-device and endpoint prometheus metrics
 - earbud parts with per-part sound, ringing volume
 - discard button on the unsaved changes banner
-- one settings framework, env always over config.yaml
-- every setting on the config page, env-set ones locked
-- release script and changelog config
 
 ### Fixes
 
+- status and own report labels match what google sends
 - log what a phone status answer contained
 - lock file header matches the ci command
 - metrics sample type for mypy
 - debug export card full width
 - phone chips under the device name in table view
 - revert now clears the unsaved changes flag
-- an empty env var doesn't lock a setting
-- release script checks ci on origin, not upstream
 
 ### Docs
 
@@ -50,29 +73,10 @@
 - readme env vars and metrics, drop demo mode
 - new screenshots
 - firmware builder screenshot
-- settings table from the registry
-- every setting listed in the compose files and .env.example
-- todo
-- release process and image tags
-
-### Dependencies
-
-- bump the python group with 3 updates (#40)
 
 ### Changes
 
 - add actionlint, quote the syntax sweep, contributing and license sections
-
-## v2.0.0 (2026-12-10)
-
-### Features
-
-- general outage alert in app settings
-- cards/table switch on devices page
-
-### Fixes
-
-- status and own report labels match what google sends
 
 ## v1.5.4 (2026-12-08)
 
