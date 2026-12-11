@@ -217,3 +217,52 @@ def test_set_device_config():
 def test_all_devices():
     """all_devices returns all normalized configs."""
     pass  # Integration test
+
+# --- MQTT endpoints and migrations --------------------------------------------
+
+MQTT_ENDPOINT = {
+    "transport": "mqtt", "url": "mqtt://me:pw@broker.local/gfmt/{{tracker_id}}", "body_type": "json",
+    "body": "{}", "mqtt_qos": 2, "mqtt_retain": False, "ha_discovery": True, "cron": "*/5 * * * *",
+}
+
+
+def test_an_mqtt_endpoint_needs_no_migration():
+    cfg = {"endpoints": [dict(MQTT_ENDPOINT), {"transport": "http", "url": "http://x"}]}
+    assert config_store.normalize_device_config(cfg) is cfg
+
+
+def test_set_transport_never_turns_mqtt_into_http():
+    """A stray legacy "type" next to it (hand-edited YAML) is dropped, the
+    transport is kept."""
+    result = config_store.normalize_device_config({"endpoints": [{"type": "custom", **MQTT_ENDPOINT}]})
+    assert result["endpoints"] == [MQTT_ENDPOINT]
+
+
+def test_load_does_not_rewrite_mqtt_endpoints(tmp_path, monkeypatch):
+    from webui import config, device_store
+
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "DEVICES_PATH", tmp_path / "devices.yaml")
+    device_store.mutate_device("id1", lambda e: e.update(config={"endpoints": [dict(MQTT_ENDPOINT)]}))
+    writes = []
+    monkeypatch.setattr(config_store, "_set_config", lambda *a: writes.append(a))
+
+    assert config_store.load()["devices"]["id1"]["endpoints"] == [MQTT_ENDPOINT]
+    assert writes == []
+
+
+def test_legacy_shapes_and_mqtt_side_by_side(tmp_path, monkeypatch):
+    """Upgrading an install that has old endpoints: they become http with
+    the same URL as before, an mqtt endpoint next to them is untouched."""
+    from webui import config, device_store
+
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "DEVICES_PATH", tmp_path / "devices.yaml")
+    legacy = {"type": "traccar", "traccar": {"url": "http://t/", "device_id": "d"}, "cron": "*/5 * * * *"}
+    device_store.mutate_device("id1", lambda e: e.update(config={"endpoints": [legacy, dict(MQTT_ENDPOINT)]}))
+
+    config_store.load()
+
+    http, mqtt = device_store.load()["devices"]["id1"]["config"]["endpoints"]
+    assert http["transport"] == "http" and http["url"].startswith("http://t/?id={{device_id}}")
+    assert mqtt == MQTT_ENDPOINT

@@ -28,7 +28,9 @@ def _render(template: str, ctx: dict) -> str:
     "{{altitude_m}}" in a sent URL/body isn't a visible typo, it's a string
     some destinations (e.g. Traccar's OsmAnd decoder) then fail to parse as a
     number. Either way a token that resolves to "" logs a warning, since
-    otherwise nothing looks broken."""
+    otherwise nothing looks broken - unless it's quoted ("{{battery_pct}}"),
+    where an empty string is a valid, deliberate value (e.g. the Home
+    Assistant MQTT preset's fields that only phones fill in)."""
     if not template:
         return ""
 
@@ -38,7 +40,8 @@ def _render(template: str, ctx: dict) -> str:
             return m.group(0)
         value = ctx[key]
         rendered = "" if value is None else str(value)
-        if rendered == "":
+        quoted = template[m.start() - 1:m.start()] == '"' and template[m.end():m.end() + 1] == '"'
+        if rendered == "" and not quoted:
             logger.warning("Template variable {{%s}} resolved to an empty value", key)
         return rendered
 
@@ -49,6 +52,21 @@ def _render(template: str, ctx: dict) -> str:
 # {{label_<key>}} instead (see build_context below). Also used by
 # presets.py's device_label_variables() to know which keys to skip.
 NAMED_DEVICE_META_KEYS = ("manufacturer", "model", "type", "type_id", "image_url")
+
+
+def _freshness(fix_time, tracker_id: str) -> str:
+    """fresh/stale/unknown for this fix's age, by the same rule and threshold
+    as the Devices page's freshness chip (staleness.display_status)."""
+    if fix_time is None:
+        return "unknown"
+    # Imported here: staleness imports config_store, which imports this module.
+    from webui import staleness
+    from webui.forwarders import latest_values_store
+
+    threshold_s = staleness.DEFAULT_DISPLAY_THRESHOLD_S
+    if tracker_id:
+        threshold_s = latest_values_store.get_device_staleness(tracker_id).get("threshold_s") or threshold_s
+    return "stale" if time.time() - fix_time > threshold_s else "fresh"
 
 
 def build_context(
@@ -90,6 +108,7 @@ def build_context(
         "device_alias": (device_alias if device_alias is not None else device_name) or "",
         "endpoint_alias": endpoint_cfg.get("alias") or "",
         "tracker_id": tracker_id or "",
+        "freshness": _freshness(location.get("time"), tracker_id),
     }
     meta = device_meta or {}
     for key in NAMED_DEVICE_META_KEYS:

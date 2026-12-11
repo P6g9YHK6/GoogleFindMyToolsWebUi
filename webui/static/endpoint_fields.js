@@ -19,7 +19,7 @@
     // current_timestamp isn't a fixed sample like the rest of these - it's
     // "right now" by definition, so the preview computes it fresh below
     // instead of hardcoding a value that would just go stale.
-    google_timestamp: "1723137600", tracker_id: "a1b2c3d4e5",
+    google_timestamp: "1723137600", tracker_id: "a1b2c3d4e5", freshness: "fresh",
     // manufacturer/model/type/image_url and the label_* variables (see
     // BUILTIN_VARIABLES_FROM_FIX/device_label_variables in presets.py) all
     // come from Google's own device-list response, synced into
@@ -126,11 +126,62 @@
     ]).filter(([k]) => k.length > 0);
   }
 
+  // ---- HTTP vs MQTT -------------------------------------------------------
+
+  // The preset a new endpoint of each type starts from (presets.py's
+  // DEFAULT_PRESET_BY_TRANSPORT).
+  const DEFAULT_PRESET = { http: "http", mqtt: "mqtt" };
+
+  // Shows only the presets of this block's type in its Preset select.
+  function syncPresetOptions(block) {
+    const select = block.querySelector(".preset-select");
+    if (!select) return;
+    const transport = block.dataset.transport || "http";
+    select.querySelectorAll("option").forEach((option) => {
+      option.hidden = (option.dataset.transport || "http") !== transport;
+    });
+  }
+
+  // Switches which fields show (endpoints.css keys off data-transport). On a
+  // new block that also starts over from that type's default preset; on a
+  // saved one the URL is left alone and saving says what's wrong with it.
+  function applyTransport(block, transport, fromUser) {
+    block.dataset.transport = transport;
+    const select = block.querySelector(".transport-select");
+    if (select) select.value = transport;
+    const chip = block.querySelector(".transport-chip");
+    if (chip) chip.textContent = transport.toUpperCase();
+    syncPresetOptions(block);
+    const bodyType = block.querySelector(".body-type-select");
+    if (transport === "mqtt" && bodyType && (bodyType.value === "none" || bodyType.value === "form")) {
+      convertBody(block, bodyType.value === "form" ? "form" : bodyType.dataset.prevType, "json");
+      bodyType.value = "json";
+      updateBodyVisibility(block);
+    }
+    const presetSelect = block.querySelector(".preset-select");
+    if (fromUser && presetSelect) {
+      presetSelect.value = DEFAULT_PRESET[transport];
+      applyPreset(block, presetSelect.value);
+    }
+  }
+
+  function setToggle(block, name, on) {
+    const hidden = block.querySelector(`input[type="hidden"][name$="-${name}"]`);
+    if (!hidden) return;
+    hidden.value = on ? "1" : "0";
+    const checkbox = hidden.closest("label")?.querySelector("input[type='checkbox']");
+    if (checkbox) checkbox.checked = on;
+  }
+
   // ---- presets ------------------------------------------------------------
 
   function applyPreset(block, key) {
     const preset = PRESETS[key];
     if (!preset) return;
+
+    const transport = preset.transport || "http";
+    if (block.dataset.transport !== transport) applyTransport(block, transport, false);
+    setToggle(block, "ha_discovery", !!preset.ha_discovery);
 
     const hint = block.querySelector(".preset-hint");
     if (hint) hint.textContent = preset.hint || "";
@@ -448,9 +499,12 @@
     const preview = block.querySelector(".preview-block");
     if (!preview) return;
 
-    const method = (block.querySelector(".method-select") || {}).value || "GET";
-    const url = (urlField && urlField.textContent) || "";
-    const headers = readKvTable(block, "header");
+    const mqtt = block.dataset.transport === "mqtt";
+    const method = mqtt ? "PUBLISH" : (block.querySelector(".method-select") || {}).value || "GET";
+    let url = (urlField && urlField.textContent) || "";
+    // The broker password is part of an MQTT URL, keep it off the preview.
+    if (mqtt) url = url.replace(/^(mqtts?:\/\/[^:@/]*:)[^@/]*@/i, "$1****@");
+    const headers = mqtt ? [] : readKvTable(block, "header");
     const bodyType = (block.querySelector(".body-type-select") || {}).value || "none";
     const bodyText = (block.querySelector(".body-textarea") || {}).value || "";
 
@@ -465,8 +519,14 @@
       out += headers.map(([k, v]) => "  " + escapeHtml(k) + ": " + renderTemplate(v, vars)).join("\n");
     }
 
+    if (mqtt) {
+      const qos = (block.querySelector("select[name$='-mqtt_qos']") || {}).value || "1";
+      const retain = (block.querySelector("input[name$='-mqtt_retain']") || {}).value !== "0";
+      out += "\n" + '<span class="preview-muted">QoS ' + escapeHtml(qos) + (retain ? ", retained" : "") + "</span>";
+    }
+
     if (bodyType !== "none" && bodyText.trim()) {
-      out += "\n\n" + '<span class="preview-muted">Body (' + escapeHtml(bodyType.toUpperCase()) + ")</span>\n";
+      out += "\n\n" + '<span class="preview-muted">' + (mqtt ? "Payload" : "Body") + " (" + escapeHtml(bodyType.toUpperCase()) + ")</span>\n";
       // Form is sent url-encoded from its key=value lines, so show it that
       // way rather than as the raw textarea text.
       out += bodyType === "form"
@@ -522,6 +582,7 @@
           if (value.includes("__NEW__")) el.setAttribute(attr, value.replace("__NEW__", idx));
         });
       });
+      syncPresetOptions(block);
       updatePreview(block);
       autosizeAll(block);
     });
@@ -535,6 +596,9 @@
     if (block) {
       if (event.target.matches(".preset-select")) {
         applyPreset(block, event.target.value);
+      } else if (event.target.matches(".transport-select")) {
+        applyTransport(block, event.target.value, true);
+        updatePreview(block);
       } else if (event.target.classList.contains("cron-preset")) {
         const value = event.target.value;
         if (value) {

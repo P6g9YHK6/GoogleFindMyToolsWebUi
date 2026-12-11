@@ -7,3 +7,4 @@ croniter>=7.0.0
 apprise>=2.4.0
 py7zr>=1.1.4
 findmy>=0.10.2
+paho-mqtt>=2.1.0

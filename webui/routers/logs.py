@@ -29,10 +29,8 @@ def _forwarding_entries() -> list[dict]:
             "level": e["level"],
             "level_label": e["level"].upper(),
             "source": e["device_name"],
-            # endpoint_type is the endpoint's transport, and with HTTP as the
-            # only one it says nothing a human doesn't already know - no
-            # "http → " prefix until there's another transport to tell apart.
-            "detail": f"{e['target']}: {e['status']}",
+            # endpoint_type is the endpoint's transport (http or mqtt).
+            "detail": f"{e['endpoint_type']} → {e['target']}: {e['status']}",
             "payload": e.get("payload", ""),
             # What the destination actually answered (see webui/forwarders/
             # policy.py's _format_response_for_log) - a destination can

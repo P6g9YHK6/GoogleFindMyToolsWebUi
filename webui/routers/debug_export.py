@@ -52,7 +52,7 @@ router = APIRouter()
 # ballooning the download into the store's full multi-thousand-entry cap.
 _LOG_LINES_LIMIT = 500
 
-_URL_RE = re.compile(r"https?://[^\s)]+")
+_URL_RE = re.compile(r"(?:https?|mqtts?)://[^\s)]+")
 
 
 def _redact_urls(text: str) -> str:

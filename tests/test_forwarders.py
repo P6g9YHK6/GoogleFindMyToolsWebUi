@@ -11,12 +11,18 @@ def test_presets_cover_traccar_and_phonetrack_and_custom():
         "phonetrack_osmand", "phonetrack_gpslogger", "phonetrack_locusmap",
         "phonetrack_ulogger", "phonetrack_owntracks", "phonetrack_overland",
         "owntracks_recorder", "owntracks_home_assistant",
+        "mqtt", "mqtt_home_assistant",
     }
     for preset in PRESETS.values():
-        assert preset["method"] in ("GET", "POST", "PUT", "PATCH", "DELETE")
-        assert isinstance(preset["headers"], dict)
         assert "params" not in preset  # query params live in the URL itself now
         assert "variables" not in preset  # no more "Custom variables" table to pre-fill
+        if preset["transport"] == "mqtt":
+            assert preset["url"].startswith("mqtt://")
+            assert "method" not in preset and "headers" not in preset
+            continue
+        assert preset["transport"] == "http"
+        assert preset["method"] in ("GET", "POST", "PUT", "PATCH", "DELETE")
+        assert isinstance(preset["headers"], dict)
 
 
 def test_traccar_preset_templates_the_fix_as_query_params_baked_into_the_url():
@@ -626,6 +632,17 @@ def test_render_warns_on_a_variable_that_resolves_empty(caplog):
     assert result == "id=&name=Pixel"
     assert len(caplog.records) == 1
     assert "device_alias" in caplog.records[0].message
+
+
+def test_render_does_not_warn_on_an_empty_quoted_value(caplog):
+    """"{{battery_pct}}" blank on a tracker is still valid JSON - the Home
+    Assistant MQTT preset relies on it, and every send would warn otherwise."""
+    from webui.forwarders.custom import _render
+
+    with caplog.at_level("WARNING", logger="webui.forwarders.custom"):
+        result = _render('{"b": "{{battery_pct}}", "a": {{altitude_m}}}', {"battery_pct": "", "altitude_m": ""})
+    assert result == '{"b": "", "a": }'
+    assert [r.message for r in caplog.records] == ["Template variable {{altitude_m}} resolved to an empty value"]
 
 
 def test_render_does_not_warn_on_unresolved_or_nonempty_tokens(caplog):

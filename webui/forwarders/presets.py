@@ -2,12 +2,13 @@
 
 Picking one of these in the settings UI just pre-fills method/url/headers/
 body with a sensible default for that destination - nothing about actually
-sending an endpoint (see webui/forwarders/custom.py) branches on which
-preset, if any, it came from, and nothing about which preset was used is
-ever saved (see webui/forwarders/settings_service.py's
-parse_endpoints_form, which only ever writes "transport": "http") - a
-preset is a one-time template for
-starting a *new* endpoint, not an ongoing property of one. Query params
+sending an endpoint (see webui/forwarders/custom.py and mqtt.py) branches on
+which preset, if any, it came from, and nothing about which preset was used
+is ever saved (see webui/forwarders/settings_service.py's
+parse_endpoints_form). A preset's "transport" (http unless it says mqtt)
+only sets the endpoint's Type select, which is what gets saved - a preset is
+a one-time template for starting a *new* endpoint, not an ongoing property
+of one. Query params
 aren't a separate concept either: they're baked directly into each preset's
 "url" as a literal querystring, same as a user would type one by hand.
 Adding a new destination here needs no new Python function, just a new
@@ -188,9 +189,50 @@ PRESETS: dict[str, dict] = {
             '"timestamp": "@{{google_timestamp}}", "horizontal_accuracy": {{accuracy_m}}, "altitude": {{altitude_m}}}}]}'
         ),
     },
+    "mqtt": {
+        "label": "Custom MQTT",
+        "hint": (
+            "Publishes the fix to an MQTT broker: mqtt://user:password@host:1883/<topic> (mqtts:// and port 8883 "
+            "for TLS). The topic can use {{variables}}; percent-encode an @ or : in the password."
+        ),
+        "transport": "mqtt",
+        "url": "mqtt://homeassistant.local:1883/gfmt/{{tracker_id}}/location",
+        "body_type": "json",
+        "body": (
+            '{"latitude": {{latitude}}, "longitude": {{longitude}}, "accuracy": {{accuracy_m}}, '
+            '"time": {{google_timestamp}}, "status": "{{status}}"}'
+        ),
+    },
+    "mqtt_home_assistant": {
+        "label": "Home Assistant (MQTT discovery)",
+        "hint": (
+            "Home Assistant's MQTT integration (2024.11 or newer): the tracker shows up on its own as a device with a "
+            "device tracker, sensors and Locate now / Play sound / Stop sound buttons, under a \"Google Find My "
+            "Tools\" device that goes unavailable when this app is down. Use your broker's user/password. Anyone "
+            "allowed to publish to gfmt/# on the broker can press those buttons. Home Assistant ignores a fix with "
+            "an accuracy of 0, the default for a named-location reading, so give its semantic mapping an accuracy."
+        ),
+        "transport": "mqtt",
+        "url": "mqtt://user:password@homeassistant.local:1883/gfmt/{{tracker_id}}/location",
+        "body_type": "json",
+        # battery_level is quoted: it's blank for anything but a phone, which
+        # unquoted would make this invalid JSON. The sensor casts it back.
+        "body": (
+            '{"latitude": {{latitude}}, "longitude": {{longitude}}, "gps_accuracy": {{accuracy_m}}, '
+            '"battery_level": "{{battery_pct}}", "status": "{{status}}", "own_report": "{{own_report}}", '
+            '"semantic_name": "{{semantic_name}}", "fix_time": {{google_timestamp}}, "freshness": "{{freshness}}"}'
+        ),
+        "ha_discovery": True,
+    },
 }
 
+# Every HTTP preset above leaves this out; only the MQTT ones say otherwise.
+for _preset in PRESETS.values():
+    _preset.setdefault("transport", "http")
+
 DEFAULT_PRESET_KEY = "http"
+# The preset a new endpoint of each transport starts from.
+DEFAULT_PRESET_BY_TRANSPORT = {"http": "http", "mqtt": "mqtt"}
 
 # (variable name, human description) - shown as clickable chips in the
 # Variables panel, split into two groups there (see webui/routers/
@@ -229,6 +271,7 @@ BUILTIN_VARIABLES_FROM_APP: list[tuple[str, str]] = [
     ("device_alias", "This tracker's local nickname, set on the Settings page (blank if none is set)"),
     ("endpoint_alias", "This endpoint's own alias, as set above"),
     ("tracker_id", "This app's own internal id for the tracker (not a target service's device id)"),
+    ("freshness", "fresh or stale: this fix's age against the device's staleness threshold (24h if none is set), as on the Devices page"),
 ]
 
 # Flat combined list - still exported for anything that just needs every
@@ -298,6 +341,7 @@ _SHORT_LABELS: dict[str, str] = {
     "device_name": "Google name", "device_alias": "Nickname", "type": "Category",
     "manufacturer": "Manufacturer", "model": "Model", "image_url": "Photo URL",
     "current_timestamp": "Send time", "endpoint_alias": "Endpoint alias", "tracker_id": "App's id",
+    "freshness": "Fresh/stale",
 }
 
 _GROUPS: list[tuple[str, str, list[str]]] = [
@@ -305,7 +349,7 @@ _GROUPS: list[tuple[str, str, list[str]]] = [
     ("report", "Report", ["status", "status_id", "own_report", "is_semantic", "semantic_name", "google_timestamp"]),
     ("phone", "Phone", ["battery_pct", "wifi_ssid", "sim_name"]),
     ("device", "Device", ["device_name", "device_alias", "type", "manufacturer", "model", "image_url"]),
-    ("app", "App", ["current_timestamp", "endpoint_alias", "tracker_id"]),
+    ("app", "App", ["current_timestamp", "endpoint_alias", "tracker_id", "freshness"]),
 ]
 
 

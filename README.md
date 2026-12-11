@@ -54,8 +54,9 @@ Image tags: `:latest` is the newest [release](https://github.com/P6g9YHK6/Google
 
 **Forwarding**
 - Unlimited endpoints per device, own cron each
-- Generic HTTP builder with `{{variables}}`
-- Presets: Traccar, OwnTracks, PhoneTrack, Home Assistant
+- HTTP or MQTT endpoints, both templated with `{{variables}}`
+- Presets: Traccar, OwnTracks, PhoneTrack, Home Assistant (OwnTracks or MQTT discovery)
+- Home Assistant over MQTT: tracker, sensors, Locate / Play / Stop buttons, availability, Google account status
 - Skip if not moved, already sent, inaccurate or wrong report type
 - Normal or Advanced (phone status) request
 - Semantic place → fixed coordinates
@@ -169,6 +170,22 @@ Every setting is an **environment variable** or a **config.yaml key** (in the da
 | `gfmt_device_battery_percent`, `gfmt_device_encryption_ok` | `device`, `id` |
 | `gfmt_device_locates_total` / `gfmt_device_reports_total` | `device`, `id`, `result` / `kind` |
 | `gfmt_endpoint_last_forward_timestamp_seconds`, `gfmt_endpoint_last_forward_ok` | `device`, `id`, `endpoint` |
+
+</details>
+
+<details>
+<summary><strong>MQTT and Home Assistant</strong></summary>
+
+Set an endpoint's **Type** to MQTT. Its URL is the broker and the topic: `mqtt://user:password@host:1883/gfmt/{{tracker_id}}/location`, or `mqtts://` (port 8883) for TLS. Percent-encode an `@` or `:` in the password. The payload is the endpoint's body (JSON or raw). Options: QoS (default 1), retain (default on), client ID, skip TLS certificate check. The password never shows in the preview, the logs or a debug export.
+
+The **Home Assistant (MQTT discovery)** preset turns **Home Assistant discovery** on (needs Home Assistant 2024.11+ with its MQTT integration on the same broker). Each tracker then appears as a device with:
+
+- a device tracker (home / zones from the fix), and Last seen, Location status (fresh / stale), Accuracy, Report kind, Own report sensors, plus Battery for phones
+- Locate now, Play sound and Stop sound buttons, on `gfmt/<id>/locate_now`, `gfmt/<id>/play_sound`, `gfmt/<id>/stop_sound`
+
+They hang under a **Google Find My Tools** device with a Status sensor (`gfmt/status`, flipped to `offline` by the broker if the app goes away, which also makes every tracker unavailable) and a Google account sensor (`gfmt/account`: `ok`, `needs_sign_in` or `needs_e2ee_confirmation`). Discovery is retained; removing the endpoint removes the device from Home Assistant.
+
+Anyone allowed to publish to `gfmt/#` on the broker can press those buttons, so give the broker users an ACL. Going back to an older image keeps MQTT endpoints in the config but sends them as HTTP, which fails and is logged.
 
 </details>
 

@@ -150,3 +150,15 @@ def test_logs_system_redirects_to_unified_page(client):
     assert resp.status_code == 200  # TestClient follows the redirect by default
     assert "push client crashed" in resp.text
     assert str(resp.url).endswith("/logs?type=system")
+
+
+def test_forwarding_rows_name_the_transport(client):
+    from webui.forwarders import log_store
+
+    # Written before "transport" existed: shown as http.
+    log_store.append("canonic-1", "My Tracker", "phonetrack", "GET http://y/", "ok")
+    log_store.append("canonic-1", "My Tracker", "mqtt", "PUBLISH mqtt://broker.local:1883/gfmt/x", "ok")
+
+    resp = client.get("/logs")
+    assert "http → GET http://y/: ok" in resp.text
+    assert "mqtt → PUBLISH mqtt://broker.local:1883/gfmt/x: ok" in resp.text

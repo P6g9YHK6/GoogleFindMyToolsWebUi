@@ -4,7 +4,7 @@ import yaml
 from croniter import croniter
 from fastapi import APIRouter, Form, HTTPException, Request
 
-from webui import demo_mode, scheduler
+from webui import demo_mode, mqtt_bridge, scheduler
 from webui.auth_state import login_required
 from webui.forwarders import (
     BUILTIN_VARIABLES_FROM_APP,
@@ -145,6 +145,13 @@ async def save_device_yaml_route(request: Request, canonic_id: str, yaml_text: s
     ]
     if cron_errors:
         return _error("; ".join(cron_errors))
+    url_errors = [
+        f"endpoints[{i}].url: {problem}"
+        for i, ep in enumerate(endpoints)
+        if (problem := settings_service.url_error(ep["transport"], str(ep.get("url") or "")))
+    ]
+    if url_errors:
+        return _error("; ".join(url_errors))
 
     # google_name/device_meta aren't part of what this editor shows (see
     # to_yaml_doc) - carry both forward from what's already on disk instead
@@ -159,6 +166,7 @@ async def save_device_yaml_route(request: Request, canonic_id: str, yaml_text: s
     try:
         config_store.set_device_config(canonic_id, device_cfg)
         scheduler.restart_device(canonic_id)
+        mqtt_bridge.sync()
     except Exception as e:
         return _error(f"Failed to save: {e}")
     latest_values_store.prune_to_urls(canonic_id, {ep["url"] for ep in endpoints})
@@ -254,6 +262,7 @@ async def update_device_settings(
     try:
         config_store.set_device_config(canonic_id, device_cfg)
         scheduler.restart_device(canonic_id)
+        mqtt_bridge.sync()
     except Exception as e:
         row = await settings_service.row(canonic_id, overrides={canonic_id: {"config": device_cfg, "error": f"Failed to save: {e}"}})
         return _form_response(request, row)

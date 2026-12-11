@@ -25,6 +25,7 @@ from webui.forwarders import (
     policy,
     variable_groups,
 )
+from webui.forwarders.mqtt import is_mqtt_url, parse_broker
 from webui.routers.devices import device_type_plain_label
 
 
@@ -166,7 +167,22 @@ async def row(canonic_id: str, overrides: dict[str, dict] | None = None, saved: 
     )
 
 
-TRANSPORTS = ("http",)
+TRANSPORTS = ("http", "mqtt")
+
+
+def url_error(transport: str, url: str) -> str | None:
+    """Why this URL can't be used by an endpoint of this type, or None. A
+    {{variable}} in an HTTP URL is fine (only checked once rendered, at send
+    time); an MQTT one has to name a broker up front."""
+    if transport == "mqtt":
+        try:
+            parse_broker(url)
+        except ValueError as e:
+            return str(e)
+        return None
+    if is_mqtt_url(url):
+        return "that's an MQTT URL: set the endpoint's Type to MQTT"
+    return None
 
 
 def _with_transport(endpoint: dict) -> dict:
@@ -200,7 +216,8 @@ def from_yaml_doc(yaml_text: str) -> tuple[list[dict], str, str | None]:
         for i, endpoint in enumerate(parsed["endpoints"]):
             if not isinstance(endpoint, dict):
                 raise ValueError(f"endpoints[{i}] must be a mapping")
-            if endpoint.get("transport", "http") not in TRANSPORTS:
+            transport = endpoint.get("transport") or "http"
+            if transport not in TRANSPORTS:
                 raise ValueError(
                     f"endpoints[{i}].transport must be one of {', '.join(TRANSPORTS)}, not {endpoint['transport']!r}"
                 )
@@ -246,20 +263,44 @@ def parse_endpoints_form(form: FormData, existing_endpoints: list[dict]) -> tupl
             continue  # unfilled "+ Add endpoint" block, drop it silently
 
         # The Preset dropdown (presets.py) is a one-time template, never a
-        # saved property - ignored here even if posted.
-        entry: dict[str, Any] = {
-            "transport": "http",
-            "method": (field("method", "GET").strip().upper() or "GET"),
-            "url": url,
-        }
+        # saved property - ignored here even if posted. The Type select is
+        # saved; a page loaded before it existed posts none, which is http.
+        transport = field("transport", "http").strip() or "http"
+        if transport not in TRANSPORTS:
+            transport = "http"
+        problem = url_error(transport, url)
+        if problem:
+            errors.append(f"Endpoint {len(endpoints) + 1}: {problem}")
+
+        entry: dict[str, Any] = {"transport": transport}
+        if transport == "http":
+            entry["method"] = field("method", "GET").strip().upper() or "GET"
+        entry["url"] = url
 
         # Only write these keys when non-empty - every reader already
         # treats missing the same as present-but-empty.
         headers = parse_kv_rows(field_list("header_key"), field_list("header_value"))
-        if headers:
+        if headers and transport == "http":
             entry["headers"] = headers
 
+        # MQTT options, only the non-defaults (see mqtt.py's qos_of/retain_of).
+        if transport == "mqtt":
+            qos = field("mqtt_qos", "1")
+            if qos in ("0", "2"):
+                entry["mqtt_qos"] = int(qos)
+            if field("mqtt_retain", "1") != "1":
+                entry["mqtt_retain"] = False
+            client_id = field("mqtt_client_id").strip()
+            if client_id:
+                entry["mqtt_client_id"] = client_id
+            if field("mqtt_insecure", "0") == "1":
+                entry["mqtt_insecure"] = True
+            if field("ha_discovery", "0") == "1":
+                entry["ha_discovery"] = True
+
         body_type = field("body_type", "none").strip() or "none"
+        if transport == "mqtt" and body_type == "form":
+            body_type = "raw"  # no form encoding over MQTT
         if body_type != "none":
             entry["body_type"] = body_type
 

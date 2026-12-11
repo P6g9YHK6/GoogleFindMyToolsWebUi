@@ -351,6 +351,7 @@
 .method-badge.get { color: var(--primary); background: color-mix(in srgb, var(--primary) var(--tint-medium), transparent); }
 .method-badge.post { color: var(--success); background: color-mix(in srgb, var(--success) var(--tint-medium), transparent); }
 .method-badge.put, .method-badge.patch { color: var(--warning); background: color-mix(in srgb, var(--warning) var(--tint-medium), transparent); }
+.method-badge.publish { color: var(--success); background: color-mix(in srgb, var(--success) var(--tint-medium), transparent); }
 .method-badge.delete { color: var(--danger); background: color-mix(in srgb, var(--danger) var(--tint-medium), transparent); }
 
 .tok-resolved { color: var(--success); }

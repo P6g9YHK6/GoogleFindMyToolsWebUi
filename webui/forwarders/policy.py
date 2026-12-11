@@ -10,6 +10,7 @@ import logging
 import time
 
 from webui.forwarders.custom import forward_to_custom
+from webui.forwarders.mqtt import forward_to_mqtt, parse_broker
 from webui.geo import haversine_distance_m
 from webui.url_redact import url_origin
 
@@ -146,8 +147,9 @@ def _dispatch_forward(
     """Sends this endpoint's request with no distance/staleness gate - used
     both by the scheduled path (after it passes those) and "send now", which
     bypasses them entirely."""
+    forward = forward_to_mqtt if endpoint_cfg.get("transport") == "mqtt" else forward_to_custom
     try:
-        ok = forward_to_custom(endpoint_cfg, location, device_name, device_alias, tracker_id, device_meta, response_out)
+        ok = forward(endpoint_cfg, location, device_name, device_alias, tracker_id, device_meta, response_out)
         return "ok" if ok else "skipped"
     except Exception as e:
         logger.warning("Forwarding failed: %s", e)
@@ -201,11 +203,25 @@ def _format_response_for_log(response_out: dict) -> str:
     return f"{response_out.get('status_code', '')}: {response_out.get('body', '')}"
 
 
+def _mqtt_label(endpoint_cfg: dict, redacted: bool) -> str:
+    """PUBLISH mqtt://host:port/topic, never with the credentials (they're
+    part of an MQTT endpoint's URL, unlike an HTTP one's usual token-in-path)."""
+    try:
+        broker = parse_broker(endpoint_cfg.get("url") or "")
+    except ValueError:
+        return "PUBLISH (invalid mqtt url)"
+    topic = "..." if redacted else broker.topic_template
+    return f"PUBLISH {broker.scheme}://{broker.host}:{broker.port}/{topic}"
+
+
 def _endpoint_target(endpoint_cfg: dict) -> str:
     """Short human-readable destination summary, for the forwarding log."""
-    url = endpoint_cfg.get("url") or ""
-    method = endpoint_cfg.get("method") or "GET"
-    label = f"{method} {url}".strip()
+    if endpoint_cfg.get("transport") == "mqtt":
+        label = _mqtt_label(endpoint_cfg, redacted=False)
+    else:
+        url = endpoint_cfg.get("url") or ""
+        method = endpoint_cfg.get("method") or "GET"
+        label = f"{method} {url}".strip()
     alias = endpoint_cfg.get("alias")
     return f"{alias} ({label})" if alias else label
 
@@ -214,9 +230,12 @@ def _redacted_endpoint_target(endpoint_cfg: dict) -> str:
     """Same as _endpoint_target, but with the URL's path/query dropped, since
     this one feeds the shared application log rather than this endpoint's own
     Forwarding Log entry."""
-    host = url_origin(endpoint_cfg.get("url") or "") or "(unparseable url)"
-    method = endpoint_cfg.get("method") or "GET"
-    label = f"{method} {host}/...".strip()
+    if endpoint_cfg.get("transport") == "mqtt":
+        label = _mqtt_label(endpoint_cfg, redacted=True)
+    else:
+        host = url_origin(endpoint_cfg.get("url") or "") or "(unparseable url)"
+        method = endpoint_cfg.get("method") or "GET"
+        label = f"{method} {host}/...".strip()
     alias = endpoint_cfg.get("alias")
     return f"{alias} ({label})" if alias else label
 

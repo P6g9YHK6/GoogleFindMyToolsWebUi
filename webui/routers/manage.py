@@ -10,7 +10,7 @@ from fastapi import APIRouter, Form, Request
 from SpotApi.RotateBleDeviceKeys import rotate_ble_device_keys
 from SpotApi.UpdateBleDevice import update_ble_device
 from SpotApi.UploadOwnerScans import upload_owner_scans
-from webui import auth_state, demo_mode, device_store, lost_mode, scheduler
+from webui import auth_state, demo_mode, device_store, lost_mode, mqtt_bridge, scheduler
 from webui.deps import fetch_device_details, run_blocking
 from webui.device_list_cache import device_list_cache
 from webui.routers.devices import render_devices_table
@@ -149,6 +149,7 @@ async def delete(request: Request, canonic_id: str, confirm_name: str = Form("")
         # Its local config, last location, counters... and its poll loop.
         device_store.mutate_device(canonic_id, lambda entry: entry.clear())
         scheduler.restart_device(canonic_id)
+        mqtt_bridge.sync()
         return "removed from the account"
 
     return await _run(request, canonic_id, action, "Delete")

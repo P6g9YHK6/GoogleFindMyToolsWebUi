@@ -77,6 +77,37 @@
   color: var(--text-muted);
 }
 
+/* HTTP vs MQTT: fields only one transport uses (_endpoint_fields.html). */
+.endpoint-block[data-transport="mqtt"] .http-only,
+.endpoint-block:not([data-transport="mqtt"]) .mqtt-only {
+  display: none;
+}
+
+.transport-chip {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--text-muted) 14%, transparent);
+  border-radius: var(--radius-pill);
+  padding: 0.15rem 0.55rem;
+}
+
+.endpoint-block[data-transport="mqtt"] .transport-chip {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+}
+
+.mqtt-options-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.mqtt-options-row > label {
+  flex: 1 1 10rem;
+}
+
 .endpoint-block--new {
   border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 12%, transparent), var(--shadow);

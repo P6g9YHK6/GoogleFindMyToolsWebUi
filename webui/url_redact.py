@@ -8,9 +8,12 @@ from urllib.parse import urlsplit
 
 
 def url_origin(url: str) -> str | None:
-    """scheme://host from url, dropping path/query/fragment - or None if url
-    doesn't parse as an absolute URL at all."""
+    """scheme://host[:port] from url, dropping user:password@ and
+    path/query/fragment - or None if url doesn't parse as an absolute URL at
+    all. Credentials are in the URL itself for an MQTT endpoint (and for an
+    HTTP one using basic auth), so they must never survive this."""
     parsed = urlsplit(url)
-    if parsed.scheme and parsed.netloc:
-        return f"{parsed.scheme}://{parsed.netloc}"
-    return None
+    if not (parsed.scheme and parsed.netloc):
+        return None
+    host = parsed.netloc.rpartition("@")[2]
+    return f"{parsed.scheme}://{host}" if host else None

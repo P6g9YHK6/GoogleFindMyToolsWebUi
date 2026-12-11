@@ -1,5 +1,8 @@
 from urllib.parse import urlencode
 
+import pytest
+import yaml
+
 from tests.conftest import FAKE_CANONIC_ID, FAKE_DEVICE_NAME
 
 
@@ -1527,3 +1530,101 @@ def test_form_save_writes_the_transport(client):
     endpoint = config_store.get_device_config(FAKE_CANONIC_ID)["endpoints"][0]
     assert endpoint["transport"] == "http"
     assert "type" not in endpoint
+
+
+# --- MQTT endpoints in the form and YAML views ----------------------------------
+
+def _mqtt_form(**extra):
+    fields = {
+        "ep-0-transport": "mqtt", "ep-0-url": "mqtt://me:pw@broker.local/gfmt/{{tracker_id}}",
+        "ep-0-cron": "*/5 * * * *", "ep-0-method": "POST", "ep-0-header_key": "X-A", "ep-0-header_value": "b",
+        "ep-0-body_type": "json", "ep-0-body": '{"lat": {{latitude}}}',
+    }
+    fields.update(extra)
+    return fields
+
+
+def test_form_save_mqtt_endpoint_keeps_only_mqtt_fields(client):
+    from webui.forwarders import config_store
+
+    _post_form(client, f"/settings/devices/{FAKE_CANONIC_ID}", display_name="My Tracker", ep_order=["0"], **_mqtt_form())
+
+    endpoint = config_store.get_device_config(FAKE_CANONIC_ID)["endpoints"][0]
+    assert endpoint == {
+        "transport": "mqtt", "url": "mqtt://me:pw@broker.local/gfmt/{{tracker_id}}",
+        "body_type": "json", "body": '{"lat": {{latitude}}}', "cron": "*/5 * * * *",
+    }
+
+
+def test_form_save_mqtt_options_only_non_defaults(client):
+    from webui.forwarders import config_store
+
+    _post_form(client, f"/settings/devices/{FAKE_CANONIC_ID}", display_name="My Tracker", ep_order=["0"], **_mqtt_form(**{
+        "ep-0-mqtt_qos": "2", "ep-0-mqtt_retain": "0", "ep-0-mqtt_client_id": " mine ",
+        "ep-0-mqtt_insecure": "1", "ep-0-ha_discovery": "0", "ep-0-body_type": "form",
+    }))
+
+    endpoint = config_store.get_device_config(FAKE_CANONIC_ID)["endpoints"][0]
+    assert endpoint["mqtt_qos"] == 2
+    assert endpoint["mqtt_retain"] is False
+    assert endpoint["mqtt_client_id"] == "mine"
+    assert endpoint["mqtt_insecure"] is True
+    assert "ha_discovery" not in endpoint
+    assert endpoint["body_type"] == "raw"  # no form encoding over MQTT
+
+
+@pytest.mark.parametrize("transport, url, message", [
+    ("mqtt", "http://x/", "mqtt://"),
+    ("http", "mqtt://broker.local/t", "Type to MQTT"),
+    ("mqtt", "mqtt://broker.local/a/+/b", "wildcard"),
+])
+def test_form_save_refuses_a_url_of_the_wrong_type(client, transport, url, message):
+    from webui.forwarders import config_store
+
+    before = config_store.get_device_config(FAKE_CANONIC_ID)
+    resp = _post_form(client, f"/settings/devices/{FAKE_CANONIC_ID}", display_name="My Tracker", ep_order=["0"],
+                      **_mqtt_form(**{"ep-0-transport": transport, "ep-0-url": url}))
+
+    assert message in resp.text
+    assert config_store.get_device_config(FAKE_CANONIC_ID) == before
+
+
+def test_form_shows_the_type_select(client):
+    from webui.forwarders import config_store
+
+    config_store.set_device_config(FAKE_CANONIC_ID, {"display_name": "My Tracker", "endpoints": [
+        {"transport": "mqtt", "url": "mqtt://broker.local/t", "cron": "*/5 * * * *"},
+    ]})
+    resp = client.get(f"/settings/devices/{FAKE_CANONIC_ID}")
+
+    assert 'data-transport="mqtt"' in resp.text
+    assert '<option value="mqtt" selected>MQTT</option>' in resp.text
+    assert 'name="ep-0-mqtt_qos"' in resp.text
+
+
+def test_yaml_round_trip_with_http_and_mqtt():
+    from webui.forwarders.settings_service import from_yaml_doc, to_yaml_doc
+
+    endpoints = [
+        {"transport": "http", "method": "GET", "url": "http://x/", "cron": "*/5 * * * *"},
+        {"transport": "mqtt", "url": "mqtt://me:pw@broker.local/t", "mqtt_qos": 0, "ha_discovery": True,
+         "cron": "*/5 * * * *"},
+    ]
+    text = yaml.safe_dump(to_yaml_doc("Keys", endpoints), sort_keys=False)
+
+    parsed, name, error = from_yaml_doc(text)
+    assert error is None
+    assert (parsed, name) == (endpoints, "Keys")
+
+
+def test_yaml_preview_shows_a_bad_mqtt_url_but_saving_refuses_it(client):
+    from webui.forwarders import config_store
+    from webui.forwarders.settings_service import from_yaml_doc
+
+    text = "endpoints:\n  - transport: mqtt\n    url: http://x/\n    cron: '*/5 * * * *'\n"
+    assert from_yaml_doc(text)[2] is None
+
+    before = config_store.get_device_config(FAKE_CANONIC_ID)
+    resp = client.post(f"/settings/devices/{FAKE_CANONIC_ID}/yaml", data={"yaml_text": text})
+    assert "endpoints[0].url" in resp.text
+    assert config_store.get_device_config(FAKE_CANONIC_ID) == before
