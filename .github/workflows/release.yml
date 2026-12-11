@@ -1,0 +1,31 @@
+name: Release
+
+# Turns a pushed vX.Y.Z tag (from scripts/release.sh) into a GitHub Release,
+# with that version's section of the changelog as the notes. The image for
+# the tag is built separately by docker-publish.yml.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # git-cliff needs the full history and tags to find the previous release.
+          fetch-depth: 0
+
+      - name: Release notes
+        run: |
+          pip install git-cliff==2.14.2
+          git-cliff --latest --strip header -o "$RUNNER_TEMP/notes.md"
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
