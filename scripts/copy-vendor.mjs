@@ -36,11 +36,12 @@ for (const file of readdirSync(leafletImagesDir)) {
 }
 
 // --- Leaflet.markercluster ---
-// Only the structural MarkerCluster.css (cluster animation), not
-// MarkerCluster.Default.css - the cluster bubbles themselves are styled in
-// webui/static/css/map.css to follow the app's own theme tokens.
-copy(join(NODE_MODULES, "leaflet.markercluster", "dist", "leaflet.markercluster.js"), join(VENDOR, "leaflet.markercluster.min.js"));
-copy(join(NODE_MODULES, "leaflet.markercluster", "dist", "MarkerCluster.css"), join(VENDOR, "MarkerCluster.css"));
+// Since 2.0 dist/leaflet.markercluster.js is an ES module; the -global build
+// is the one that works from a plain <script> tag and hangs itself off the
+// global L. No CSS: 2.0 animates clusters in JS and dropped MarkerCluster.css,
+// and MarkerCluster.Default.css isn't wanted because the cluster bubbles are
+// styled in webui/static/css/map.css to follow the app's own theme tokens.
+copy(join(NODE_MODULES, "leaflet.markercluster", "dist", "leaflet.markercluster-global.js"), join(VENDOR, "leaflet.markercluster.min.js"));
 
 // --- Fonts (self-hosted via @fontsource, latin subset only) ---
 // Each entry is one @fontsource package + the specific latin weight/style
