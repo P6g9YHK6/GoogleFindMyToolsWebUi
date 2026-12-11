@@ -14,6 +14,9 @@ die() { echo "release: $*" >&2; exit 1; }
 cliff() { uvx -q git-cliff@2.14.2 "$@"; }
 
 cd "$(git rev-parse --show-toplevel)"
+# gh picks the upstream fork remote on its own when there is one, so point it
+# at origin explicitly.
+repo=$(git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
 
 [ "$(git branch --show-current)" = main ] || die "releases are cut from main"
 [ -z "$(git status --porcelain)" ] || die "working tree isn't clean"
@@ -31,7 +34,7 @@ git rev-parse -q --verify "refs/tags/$version" >/dev/null && die "$version alrea
 # The tag ships whatever HEAD is, so the tests have to have passed on it, not
 # just on some earlier commit.
 sha=$(git rev-parse HEAD)
-ci=$(gh run list --workflow test.yml --commit "$sha" --json status,conclusion -q '.[0] | "\(.status) \(.conclusion)"')
+ci=$(gh run list -R "$repo" --workflow test.yml --commit "$sha" --json status,conclusion -q '.[0] | "\(.status) \(.conclusion)"')
 [ "$ci" = "completed success" ] || die "Lint and test on ${sha:0:7} is '${ci:-not run}', wait for it to pass"
 
 echo "Releasing $version (last release: $(git describe --tags --abbrev=0 2>/dev/null || echo none))"
@@ -47,4 +50,4 @@ git tag -a "$version" -m "$version"
 # Atomic so a rejected main push doesn't leave a tag on origin pointing at a
 # commit that never landed.
 git push -q --atomic origin main "$version"
-echo "Pushed $version: https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/actions"
+echo "Pushed $version: https://github.com/$repo/actions"
