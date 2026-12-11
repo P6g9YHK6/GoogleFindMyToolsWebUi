@@ -46,7 +46,7 @@ commit_parsers = [
   { message = "^feat", group = "<!-- 0 -->Features" },
   { message = "^fix", group = "<!-- 1 -->Fixes" },
   { message = "^docs", group = "<!-- 2 -->Docs" },
-  { message = "^build\\(deps\\)", group = "<!-- 3 -->Dependencies" },
+  { message = "^build\\(deps(-dev)?\\)", group = "<!-- 3 -->Dependencies" },
   { message = "^(chore|test|ci|style|refactor|demo)", skip = true },
   # Commits from before the type prefixes (up to early October 2026).
   { message = "^[Mm]erge ", skip = true },
