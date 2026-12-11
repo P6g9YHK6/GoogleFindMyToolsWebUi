@@ -1,0 +1,132 @@
+name: Release PR
+
+# Keeps one open "release: vX.Y.Z" PR on main with the next version and the
+# CHANGELOG.md for it, rebuilt each time "Lint and test" passes on main.
+# Merging that PR is the release: the second job tags the merged commit and
+# starts release.yml and docker-publish.yml on the tag by hand, because a tag
+# pushed with GITHUB_TOKEN doesn't trigger workflows on its own.
+#
+# The version comes from the commit prefixes (cliff.toml). To force one, put a
+# bump:major, bump:minor or bump:patch label on the PR. scripts/release.sh
+# still works for releasing from a terminal.
+on:
+  workflow_run:
+    workflows: ["Lint and test"]
+    types: [completed]
+    branches: [main]
+  pull_request:
+    types: [labeled, unlabeled, closed]
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
+
+env:
+  BRANCH: release/next
+
+jobs:
+  update:
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'pull_request' &&
+       github.event.action != 'closed' &&
+       github.event.pull_request.head.ref == 'release/next')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          # git-cliff needs the full history and tags to find the last release.
+          fetch-depth: 0
+
+      - name: Install git-cliff
+        run: pip install git-cliff==2.14.2
+
+      - name: Open or update the release PR
+        run: |
+          # Only release what has passed the tests. If main moved on since the
+          # run that started this, the run for the newer commit takes over.
+          ci=$(gh run list --workflow test.yml --commit "$(git rev-parse HEAD)" --event push \
+            --json status,conclusion -q '.[0] | "\(.status) \(.conclusion)"')
+          if [ "$ci" != "completed success" ]; then
+            echo "Lint and test on main HEAD is '${ci:-not run}', leaving the PR as it is"
+            exit 0
+          fi
+
+          pr=$(gh pr list --head "$BRANCH" --base main --state open --json number -q '.[0].number')
+          count=$(git-cliff --unreleased --context | jq '[.[].commits[]] | length')
+          if [ "$count" = 0 ]; then
+            echo "Nothing to release"
+            if [ -n "$pr" ]; then
+              gh pr close "$pr" --delete-branch --comment "Nothing left to release."
+            fi
+            exit 0
+          fi
+
+          bump=()
+          if [ -n "$pr" ]; then
+            labels=$(gh pr view "$pr" --json labels -q '.labels[].name')
+            for level in major minor patch; do
+              if grep -qx "bump:$level" <<< "$labels"; then
+                bump=(--bump "$level")
+                break
+              fi
+            done
+          fi
+          version=$(git-cliff --bumped-version "${bump[@]}")
+
+          git-cliff --tag "$version" -o CHANGELOG.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git commit -qam "release: $version"
+          git push -qf origin "$BRANCH"
+
+          body="$RUNNER_TEMP/body.md"
+          {
+            echo "Merging this releases **$version**: tag, GitHub Release, and the :${version#v}, :latest images."
+            echo "Updated after every green push to main. Add a bump:major, bump:minor or bump:patch label to change the version."
+            echo
+            git-cliff --unreleased --tag "$version" --strip header
+          } > "$body"
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "release: $version" --body-file "$body"
+          else
+            gh pr create --head "$BRANCH" --base main --title "release: $version" --body-file "$body"
+          fi
+
+  release:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.ref == 'release/next'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: ${{ github.event.pull_request.title }}
+      SHA: ${{ github.event.pull_request.merge_commit_sha }}
+    steps:
+      - name: Tag and publish
+        run: |
+          version=${TITLE#release: }
+          if ! [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::PR title '$TITLE' isn't 'release: vX.Y.Z'"
+            exit 1
+          fi
+          gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$version" -f sha="$SHA" >/dev/null
+          gh workflow run release.yml --ref "$version"
+          gh workflow run docker-publish.yml --ref "$version"
