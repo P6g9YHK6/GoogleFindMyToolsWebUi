@@ -4,7 +4,7 @@
 # after the type or a BREAKING CHANGE footer -> major.
 
 [changelog]
-header = "# Changelog\n"
+header = "# Changelog\n\n"
 # The <!-- n --> in group names only sets the section order, striptags drops it.
 # The first release (v0.0.0) would otherwise list every upstream commit back
 # to 2024, so it gets one line instead.
@@ -36,6 +36,9 @@ tag_pattern = "v[0-9]+\\.[0-9]+\\.[0-9]+"
 sort_commits = "oldest"
 commit_parsers = [
   { message = "^release:", skip = true },
+  # Main-only copy of a dev commit, already listed under v1.5.4. Without this it
+  # shows up again in v2.1.0, since v2.0.0 was tagged on the dev side.
+  { sha = "f015f58e14b9fa1e135969b8ec1992bc01be5211", skip = true },
   { message = "^Merge ", skip = true },
   { message = "^feat", group = "<!-- 0 -->Features" },
   { message = "^fix", group = "<!-- 1 -->Fixes" },
