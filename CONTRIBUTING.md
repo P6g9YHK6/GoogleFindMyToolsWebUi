@@ -66,6 +66,28 @@ pre-commit install
 - Keep commits focused - one logical change per commit, with a message that
   explains why, not just what changed line-by-line.
 
+## Commits and releases
+
+Everything lands on `main`, and every push there builds the `:dev` image.
+Start commit messages with a type, since the changelog and the next version
+come from it (see `cliff.toml`): `feat:` bumps the minor version, `fix:`,
+`docs:` and the rest bump the patch, and `feat!:` (or a `BREAKING CHANGE:`
+line) bumps the major. Breaking means someone upgrading has to change
+something: a renamed or removed env var, a config.yaml format change, a new
+volume path.
+
+To release, from an up to date `main` whose tests have passed:
+
+```
+scripts/release.sh          # version from the commits
+scripts/release.sh minor    # or force major/minor/patch
+scripts/release.sh 2.0.0    # or an exact version
+```
+
+It shows the changelog, then on `y` commits `CHANGELOG.md`, tags `vX.Y.Z`
+and pushes. The tag builds `:X.Y.Z`, `:X.Y`, `:X` and `:latest` and creates
+the GitHub Release.
+
 ## Reporting bugs
 
 Open an issue with what you did, what you expected, what happened instead,

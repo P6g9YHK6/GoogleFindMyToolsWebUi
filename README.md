@@ -10,7 +10,7 @@
 [![License](https://img.shields.io/github/license/P6g9YHK6/GoogleFindMyToolsWebUi)](LICENSE)
 [![GHCR](https://img.shields.io/badge/ghcr.io-googlefindmytools-blue?logo=docker)](https://github.com/users/P6g9YHK6/packages/container/package/googlefindmytools)
 [![Pulls](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2Fipitio%2Fbackage%2Fraw%2Findex%2FP6g9YHK6%2FGoogleFindMyToolsWebUi%2Fgooglefindmytools.json&query=%24.downloads&logo=docker&label=pulls)](https://github.com/users/P6g9YHK6/packages/container/package/googlefindmytools)
-[![Last commit](https://img.shields.io/github/last-commit/P6g9YHK6/GoogleFindMyToolsWebUi/dev)](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/commits/dev)
+[![Last commit](https://img.shields.io/github/last-commit/P6g9YHK6/GoogleFindMyToolsWebUi/main)](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/commits/main)
 [![Dependabot](https://img.shields.io/badge/dependabot-enabled-025e8c?logo=dependabot)](.github/dependabot.yml)
 
 Self-hosted web app that polls your Google Find Hub trackers and Android phones and forwards every location to your own server. One Docker container. Built on [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools).
@@ -25,6 +25,8 @@ docker compose up -d
 ```
 
 Open `http://localhost:4321` → **Config** → **Sign in with Google**. Source build: `docker compose -f docker-compose.dev.yml up --build`.
+
+Image tags: `:latest` is the newest [release](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/releases), `:1` or `:1.2` stay on that major or minor version, `:1.2.3` is pinned, `:dev` is the latest commit on `main`. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 
