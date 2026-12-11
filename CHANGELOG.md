@@ -1,4 +1,67 @@
 # Changelog
+## v2.1.0 (2026-12-11)
+
+### Features
+
+- redo devices map
+- phone battery, wifi and sim
+- lost mode and key rotation chips
+- normal or advanced request per endpoint
+- encryption status chip and alert
+- ring confirmation and unsolicited push log
+- copy plus code from the map menu
+- per-device locate counters
+- manage trackers: lost mode, finder contact, rename, delete
+- tools page with tracker eid lookup
+- rotate keys button
+- list phones that have no canonical id
+- cache decrypted tracker keys in memory
+- keep the eid upload interval across restarts, daily by default
+- battery level in the esp32 firmware hashed flags
+- report a tracker's location from the map
+- apple find my account and tag keys
+- dual google and apple advertising for diy tags
+- cleaner config page layout
+- grouped variable list on endpoint settings
+- per-device and endpoint prometheus metrics
+- earbud parts with per-part sound, ringing volume
+- discard button on the unsaved changes banner
+- one settings framework, env always over config.yaml
+- every setting on the config page, env-set ones locked
+- release script and changelog config
+
+### Fixes
+
+- log what a phone status answer contained
+- lock file header matches the ci command
+- metrics sample type for mypy
+- debug export card full width
+- phone chips under the device name in table view
+- revert now clears the unsaved changes flag
+- an empty env var doesn't lock a setting
+- release script checks ci on origin, not upstream
+
+### Docs
+
+- table view and map
+- Update TODO list in README.md
+- apple find my support
+- shorter readme with the full feature list
+- readme env vars and metrics, drop demo mode
+- new screenshots
+- firmware builder screenshot
+- settings table from the registry
+- every setting listed in the compose files and .env.example
+- todo
+- release process and image tags
+
+### Dependencies
+
+- bump the python group with 3 updates (#40)
+
+### Changes
+
+- add actionlint, quote the syntax sweep, contributing and license sections
 
 ## v2.0.0 (2026-12-10)
 
