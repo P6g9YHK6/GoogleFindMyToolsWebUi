@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="webui/static/logo.png" alt="GoogleFindMyToolsWebUi logo" width="160">
+  <img src="webui/static/logo.svg" alt="GoogleFindMyToolsWebUi logo" width="160">
 </p>
 
 # GoogleFindMyToolsWebUi
