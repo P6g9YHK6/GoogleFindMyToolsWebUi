@@ -1,5 +1,20 @@
 # Changelog
 
+## v2.3.1 (2026-12-11)
+
+### Fixes
+
+- vendor the markercluster 2.0 global build
+
+### Docs
+
+- releasing through the release PR
+- release by tag, with or without the script
+
+### Changes
+
+- bump the webui-assets group with 4 updates
+
 ## v2.3.0 (2026-12-11)
 
 ### Features
