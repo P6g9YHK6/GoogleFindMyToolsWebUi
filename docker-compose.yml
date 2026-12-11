@@ -91,6 +91,10 @@ services:
       # Days of IDs per upload. Keep longer than the interval.
       # - EID_UPLOAD_MAX_DAYS=2
 
+      # --- Updates (applies after a restart) ---
+      # Check for updates. Asks GitHub every 6 h whether a newer image exists for this one's channel (dev or release).
+      # - UPDATE_CHECK=1
+
       # --- Web access (applies after a restart) ---
       # Basic Auth user.
       # - HTTP_USER=admin

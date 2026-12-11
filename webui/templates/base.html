@@ -49,6 +49,7 @@
       <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7"/></symbol>
       <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 9.5v5"/><circle cx="12" cy="17.2" r="0.9"/></symbol>
       <symbol id="i-edit" viewBox="0 0 24 24"><path d="M14.5 5.5 18.5 9.5 8 20H4v-4L14.5 5.5Z"/><path d="M12.7 7.3l3.5 3.5"/></symbol>
+      <symbol id="i-update" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16.5v-9M8 11l4-4 4 4"/></symbol>
       <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.66-5.66M20 12a8 8 0 0 1-13.66 5.66"/><path d="M17 3v4h-4M7 21v-4h4"/></symbol>
       <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5"/><path d="M15 4h5v5"/><path d="M20 15v5h-5"/><path d="M9 20H4v-5"/></symbol>
       <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M9 4v5H4"/><path d="M15 4v5h5"/><path d="M15 20v-5h5"/><path d="M9 20v-5H4"/></symbol>
@@ -105,6 +106,9 @@
               {{ build_sha_short }}
             {%- endif -%}
             {% if build_branch %} &middot; {{ build_branch }}{% endif -%}
+            {%- if update.available %}
+              <a class="update-chip" href="{{ update.url }}" target="_blank" rel="noopener" title="{{ update.latest }}"><svg class="icon"><use href="#i-update"/></svg>Update available</a>
+            {%- endif -%}
           </dd>
           {% if build_date %}<dt>Built</dt><dd>{{ build_date }}</dd>{% endif %}
           <dt>Uptime</dt><dd>{{ uptime_str }}</dd>

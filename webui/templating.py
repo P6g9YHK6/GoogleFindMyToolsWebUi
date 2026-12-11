@@ -5,7 +5,7 @@ from datetime import datetime
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
 
-from webui import config, demo_mode, plus_code, scheduler, staleness
+from webui import config, demo_mode, plus_code, scheduler, staleness, update_check
 from webui.colors import location_color
 
 BASE_DIR = pathlib.Path(__file__).parent
@@ -69,6 +69,8 @@ def _build_info(request: Request) -> dict:
         "build_sha_short": config.GFMT_BUILD_SHA if config.GFMT_BUILD_SHA == "dev" else config.GFMT_BUILD_SHA[:7],
         "build_date": _format_build_date(config.GFMT_BUILD_DATE),
         "build_branch": config.GFMT_BUILD_BRANCH,
+        # Cached by webui/update_check.py's own loop, no request on render.
+        "update": update_check.status(),
         "uptime_str": _format_uptime(time.monotonic() - config.APP_START_TIME),
         # The footer clock is meant to catch a misconfigured TZ env var at a
         # glance - showing the viewer's own browser time instead would mask

@@ -132,6 +132,53 @@
   border-top: 1px solid var(--border);
 }
 
+/* Chrome's toolbar "Update" pill / a Material 3 tonal chip. */
+.update-chip {
+  /* Own line under the sha, the sidebar is too narrow for both. */
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  margin-top: 4px;
+  padding: 0 10px 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--update-bg);
+  color: var(--update-fg);
+  font-family: 'Google Sans', Roboto, var(--font-body);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  transition: background-color 0.15s, box-shadow 0.15s;
+  animation: update-chip-in 0.25s ease-out;
+}
+
+.update-chip .icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+}
+
+.update-chip:hover {
+  text-decoration: none;
+  background: color-mix(in srgb, var(--update-fg) 8%, var(--update-bg));
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px 1px rgba(0, 0, 0, 0.15);
+}
+
+.update-chip:focus-visible {
+  outline: 2px solid var(--update-fg);
+  outline-offset: 2px;
+}
+
+@keyframes update-chip-in {
+  from { opacity: 0; transform: scale(0.9); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-chip { animation: none; transition: none; }
+}
+
 /* Theme switch (Light/Dark/System - see the inline script in base.html's
    <head> that applies the saved choice before first paint). */
 .theme-switch {

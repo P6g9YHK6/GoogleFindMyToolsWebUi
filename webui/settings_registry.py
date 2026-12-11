@@ -87,6 +87,8 @@ SETTINGS: list[Setting] = [
     S("eid_upload_drift_slots", "EID_UPLOAD_DRIFT_SLOTS", "int", 2, "EID upload", "Drift slots"),
     S("eid_upload_max_days", "EID_UPLOAD_MAX_DAYS", "int", 2, "EID upload", "Days of IDs per upload",
       "Keep longer than the interval."),
+    S("update_check", "UPDATE_CHECK", "bool", True, "Updates", "Check for updates",
+      "Asks GitHub every 6 h whether a newer image exists for this one's channel (dev or release)."),
     S("http_user", "HTTP_USER", "str", "", "Web access", "Basic Auth user"),
     S("http_password", "HTTP_PASSWORD", "str", "", "Web access", "Basic Auth password",
       "Both set: the whole UI asks for them.", secret=True),

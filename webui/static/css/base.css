@@ -19,6 +19,9 @@
   --purple: #7c4fd6;
   --pink: #c22989;
   --info: #0f7f93;
+  /* Google blue, only for the footer's Update available chip (layout.css). */
+  --update-fg: #0b57d0;
+  --update-bg: #d3e3fd;
   --radius: 10px;
   --radius-sm: 6px;
   --radius-lg: 14px;
@@ -99,6 +102,8 @@
     --purple: #bd93f9;
     --pink: #ff79c6;
     --info: #8be9fd;
+    --update-fg: #d3e3fd;
+    --update-bg: #0842a0;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3);
     --shadow-md: 0 4px 10px rgba(0, 0, 0, 0.4), 0 2px 4px rgba(0, 0, 0, 0.3);
     --shadow-lg: 0 16px 32px rgba(0, 0, 0, 0.45), 0 4px 10px rgba(0, 0, 0, 0.35);
@@ -121,6 +126,8 @@
   --purple: #bd93f9;
   --pink: #ff79c6;
   --info: #8be9fd;
+  --update-fg: #d3e3fd;
+  --update-bg: #0842a0;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 4px 10px rgba(0, 0, 0, 0.4), 0 2px 4px rgba(0, 0, 0, 0.3);
   --shadow-lg: 0 16px 32px rgba(0, 0, 0, 0.45), 0 4px 10px rgba(0, 0, 0, 0.35);

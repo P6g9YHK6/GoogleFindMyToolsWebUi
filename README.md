@@ -133,6 +133,7 @@ Every setting is an **environment variable** or a **config.yaml key** (in the da
 | `EID_UPLOAD_INTERVAL_S` | `eid_upload_interval_s` | 86400 | restart |
 | `EID_UPLOAD_DRIFT_SLOTS` | `eid_upload_drift_slots` | 2 | restart |
 | `EID_UPLOAD_MAX_DAYS` | `eid_upload_max_days` | 2 | restart |
+| `UPDATE_CHECK` | `update_check` | on | restart |
 | `HTTP_USER` | `http_user` | unset | restart |
 | `HTTP_PASSWORD` | `http_password` | unset | restart |
 | `HTTPS_ENABLED` | `https_enabled` | off | restart |

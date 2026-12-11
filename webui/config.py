@@ -45,6 +45,8 @@ EID_UPLOAD = _s("eid_upload")
 EID_UPLOAD_INTERVAL_S = _s("eid_upload_interval_s")
 EID_UPLOAD_DRIFT_SLOTS = _s("eid_upload_drift_slots")
 EID_UPLOAD_MAX_DAYS = _s("eid_upload_max_days")
+# Footer "Update available" chip, see webui/update_check.py.
+UPDATE_CHECK = _s("update_check")
 
 # Account-wide throttle for every blocking call to Google's backend - see
 # webui/deps.py's run_blocking. At most QUERY_THROTTLE_MAX requests per

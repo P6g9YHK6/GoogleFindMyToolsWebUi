@@ -23,6 +23,7 @@ from webui import (
     scheduler,
     settings_store,
     staleness,
+    update_check,
     ws,
 )
 from webui.auth_middleware import BasicAuthMiddleware
@@ -67,6 +68,7 @@ async def lifespan(app: FastAPI):
     log_capture.configure_log_capture()
     staleness_task = None
     eid_upload_task = None
+    update_task = None
     if not demo_mode.is_demo_mode():
         # Nothing legitimate to poll in demo mode - every device is fake and
         # nothing is ever actually persisted (see webui/device_store.py) -
@@ -82,6 +84,8 @@ async def lifespan(app: FastAPI):
         staleness_task = asyncio.create_task(staleness.sweep_loop())
         # On by default, returns straight away with EID_UPLOAD=off, see webui/eid_upload.py.
         eid_upload_task = asyncio.create_task(eid_upload.upload_loop())
+        # Footer "Update available" chip, returns straight away for a local build or UPDATE_CHECK=off.
+        update_task = asyncio.create_task(update_check.check_loop())
         # Home Assistant over MQTT, only connects if an endpoint asks for it.
         mqtt_bridge.start(asyncio.get_running_loop())
         # Reclaim anything that grew while the app was down: a /firmware volume
@@ -102,6 +106,8 @@ async def lifespan(app: FastAPI):
         staleness_task.cancel()
     if eid_upload_task is not None:
         eid_upload_task.cancel()
+    if update_task is not None:
+        update_task.cancel()
     await browser_provisioning.on_shutdown()
 
 

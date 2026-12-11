@@ -320,6 +320,9 @@ async def test_lifespan_cancels_tasks_on_shutdown(monkeypatch):
     async def mock_upload_loop():
         pass
     
+    async def mock_check_loop():
+        pass
+    
     original_create_task = asyncio.create_task
     
     def tracking_create_task(coro):
@@ -331,6 +334,7 @@ async def test_lifespan_cancels_tasks_on_shutdown(monkeypatch):
     monkeypatch.setattr(main.scheduler, "start_all", lambda: None)
     monkeypatch.setattr(main.staleness, "sweep_loop", mock_sweep_loop)
     monkeypatch.setattr(main.eid_upload, "upload_loop", mock_upload_loop)
+    monkeypatch.setattr(main.update_check, "check_loop", mock_check_loop)
     monkeypatch.setattr(main.scheduler, "stop_all", lambda: None)
     monkeypatch.setattr(asyncio, "create_task", tracking_create_task)
     
@@ -339,7 +343,7 @@ async def test_lifespan_cancels_tasks_on_shutdown(monkeypatch):
         pass
     
     # Tasks should be cancelled
-    assert len(created_tasks) == 2
+    assert len(created_tasks) == 3
     for task in created_tasks:
         assert task.cancelled() or task.done()
 
