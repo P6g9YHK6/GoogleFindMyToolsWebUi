@@ -1,6 +1,6 @@
 # Changelog
 
-## v2.1.0 (2026-12-11)
+## v2.3.0 (2026-12-11)
 
 ### Features
 
@@ -24,7 +24,9 @@
 
 - bump the python group with 3 updates (#40)
 
-## v2.0.0 (2026-12-10)
+## v2.2.0 (2026-12-10)
+
+There is no v2.0.0 or v2.1.0: those tags were deleted from an immutable release and GitHub won't let them be reused.
 
 ### Features
 
