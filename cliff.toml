@@ -14,6 +14,9 @@ body = """
 {% else %}\
 ## Unreleased
 {% endif %}\
+{% if version == "v2.2.0" %}
+There is no v2.0.0 or v2.1.0: those tags were deleted from an immutable release and GitHub won't let them be reused.
+{% endif %}\
 {% if version and not previous.version %}
 Fork of [leonboe1/GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools) with a local web UI that forwards tracker locations to Traccar or PhoneTrack, in one Docker container.
 {% else %}\
