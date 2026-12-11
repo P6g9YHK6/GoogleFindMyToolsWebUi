@@ -1,0 +1,45 @@
+# git-cliff config: builds CHANGELOG.md (scripts/release.sh) and the GitHub
+# Release notes (.github/workflows/release.yml) from the commit prefixes, and
+# picks the next version: feat -> minor, fix and the rest -> patch, a "!"
+# after the type or a BREAKING CHANGE footer -> major.
+
+[changelog]
+header = "# Changelog\n"
+# The <!-- n --> in group names only sets the section order, striptags drops it.
+body = """
+{% if version %}\
+## {{ version }} ({{ timestamp | date(format="%Y-%m-%d") }})
+{% else %}\
+## Unreleased
+{% endif %}\
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}
+- {% if commit.breaking %}**breaking:** {% endif %}{{ commit.message | split(pat="\n") | first | trim }}\
+{% endfor %}
+{% endfor %}\n
+"""
+trim = true
+
+[git]
+conventional_commits = true
+# Older commits without a type prefix still show up, under Other.
+filter_unconventional = false
+protect_breaking_commits = true
+tag_pattern = "v[0-9]+\\.[0-9]+\\.[0-9]+"
+sort_commits = "oldest"
+commit_parsers = [
+  { message = "^release:", skip = true },
+  { message = "^Merge ", skip = true },
+  { message = "^feat", group = "<!-- 0 -->Features" },
+  { message = "^fix", group = "<!-- 1 -->Fixes" },
+  { message = "^docs", group = "<!-- 2 -->Docs" },
+  { message = "^build\\(deps\\)", group = "<!-- 3 -->Dependencies" },
+  { message = "^(chore|test|ci|style|refactor|demo)", skip = true },
+  { message = ".*", group = "<!-- 4 -->Other" },
+]
+
+[bump]
+features_always_bump_minor = true
+breaking_always_bump_major = true
+initial_tag = "v0.1.0"
