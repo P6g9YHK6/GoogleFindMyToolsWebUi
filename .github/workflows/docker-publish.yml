@@ -2,7 +2,7 @@ name: Publish Docker image
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
     tags: ["v*.*.*"]
   workflow_dispatch:
 
@@ -53,11 +53,17 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ steps.owner.outputs.lower }}/googlefindmytools
+          # Every push to main is :dev, a vX.Y.Z tag from scripts/release.sh
+          # is :X.Y.Z, :X.Y, :X and :latest. latest=false stops the action
+          # adding :latest on its own, so it only ever means a release.
+          flavor: latest=false
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' }}
+            type=raw,value=dev,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
             type=sha,format=short
             type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
