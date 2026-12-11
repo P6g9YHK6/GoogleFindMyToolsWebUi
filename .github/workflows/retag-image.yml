@@ -1,0 +1,44 @@
+name: Retag image
+
+# Adds tags to images already in GHCR without rebuilding them, e.g. version
+# tags for old builds that only ever got a sha- tag. The manifests are copied
+# as they are, so the result is byte for byte what ran back then.
+on:
+  workflow_dispatch:
+    inputs:
+      pairs:
+        description: 'One "source-tag new-tag[,new-tag...]" per line, e.g. "sha-b64011e 1.5.4,1.5"'
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  retag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Retag
+        env:
+          PAIRS: ${{ inputs.pairs }}
+        run: |
+          image="ghcr.io/$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')/googlefindmytools"
+          while read -r source tags; do
+            [ -n "$source" ] || continue
+            args=()
+            for tag in ${tags//,/ }; do
+              args+=(-t "$image:$tag")
+            done
+            echo "$source -> $tags"
+            docker buildx imagetools create "${args[@]}" "$image:$source"
+          done <<< "$PAIRS"
