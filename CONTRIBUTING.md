@@ -76,7 +76,14 @@ line) bumps the major. Breaking means someone upgrading has to change
 something: a renamed or removed env var, a config.yaml format change, a new
 volume path.
 
-To release, from an up to date `main` whose tests have passed:
+Releasing is merging the open `release: vX.Y.Z` PR. A workflow keeps it up
+to date with the next version and its `CHANGELOG.md` after every push to
+`main` whose tests pass. To force a version, add a `bump:major`,
+`bump:minor` or `bump:patch` label to it. Merging it tags the release,
+creates the GitHub Release and builds `:X.Y.Z`, `:X.Y`, `:X` and `:latest`.
+
+To release from a terminal instead, from an up to date `main` whose tests
+have passed:
 
 ```
 scripts/release.sh          # version from the commits
@@ -85,8 +92,7 @@ scripts/release.sh 2.0.0    # or an exact version
 ```
 
 It shows the changelog, then on `y` commits `CHANGELOG.md`, tags `vX.Y.Z`
-and pushes. The tag builds `:X.Y.Z`, `:X.Y`, `:X` and `:latest` and creates
-the GitHub Release.
+and pushes, which sets off the same release and images.
 
 ## Reporting bugs
 
