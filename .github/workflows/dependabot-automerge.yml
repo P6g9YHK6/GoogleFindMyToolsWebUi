@@ -1,6 +1,6 @@
 name: Dependabot auto-merge
 
-# Merges Dependabot PRs into dev once "Lint and test" passes on them. Runs off
+# Merges Dependabot PRs into main once "Lint and test" passes on them. Runs off
 # workflow_run instead of pull_request because a pull_request run triggered by
 # Dependabot only gets a read-only token and can't merge anything.
 on:
@@ -74,18 +74,18 @@ jobs:
           fi
           gh run watch "$run" --exit-status
 
-          pr=$(gh pr list --head "$BRANCH" --base dev --state open --json number -q '.[0].number')
+          pr=$(gh pr list --head "$BRANCH" --base main --state open --json number -q '.[0].number')
           if [ -z "$pr" ]; then
-            echo "No open Dependabot PR into dev for this branch, nothing to do"
+            echo "No open Dependabot PR into main for this branch, nothing to do"
             exit 0
           fi
           # Run outside the checkout: inside a git repo, --delete-branch also
-          # tries to switch the local clone to dev, which this shallow
+          # tries to switch the local clone to main, which this shallow
           # single-branch checkout doesn't have, and the step dies after the
           # merge but before the image rebuild.
           cd "$RUNNER_TEMP"
           gh pr merge "$pr" --squash --delete-branch
-          gh workflow run docker-publish.yml --ref dev
+          gh workflow run docker-publish.yml --ref main
 
   merge:
     runs-on: ubuntu-latest
@@ -100,14 +100,14 @@ jobs:
     steps:
       - name: Merge PR
         run: |
-          pr=$(gh pr list --head '${{ github.event.workflow_run.head_branch }}' --base dev --state open --json number -q '.[0].number')
+          pr=$(gh pr list --head '${{ github.event.workflow_run.head_branch }}' --base main --state open --json number -q '.[0].number')
           if [ -z "$pr" ]; then
-            echo "No open Dependabot PR into dev for this branch, nothing to do"
+            echo "No open Dependabot PR into main for this branch, nothing to do"
             exit 0
           fi
           gh pr merge "$pr" --squash --delete-branch
 
-      # A merge done with GITHUB_TOKEN doesn't fire push workflows, so the dev
+      # A merge done with GITHUB_TOKEN doesn't fire push workflows, so the :dev
       # image wouldn't get rebuilt on its own.
-      - name: Rebuild dev image
-        run: gh workflow run docker-publish.yml --ref dev
+      - name: Rebuild :dev image
+        run: gh workflow run docker-publish.yml --ref main
