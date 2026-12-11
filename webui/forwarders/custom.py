@@ -76,6 +76,11 @@ def build_context(
         "is_semantic": bool(location.get("is_semantic")),
         "semantic_name": location.get("semantic_name") or "",
         "own_report": bool(location.get("is_own_report")),
+        # Phones only, from the phone's own answer (webui/deps.py's
+        # with_phone_status) - blank for trackers or when it didn't answer.
+        "battery_pct": location.get("battery_pct") if location.get("battery_pct") is not None else "",
+        "wifi_ssid": location.get("wifi_ssid") or "",
+        "sim_name": location.get("sim_name") or "",
         "google_timestamp": location.get("time"),
         "current_timestamp": int(time.time()),
         # google_timestamp's old name - not offered as a chip anymore, but

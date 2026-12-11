@@ -47,7 +47,7 @@ async def test_locate_with_retries_succeeds_after_a_transient_failure(monkeypatc
     monkeypatch.setattr(asyncio, "sleep", lambda _secs: orig_sleep(0))
     calls = {"n": 0}
 
-    async def flaky(canonic_id, name):
+    async def flaky(canonic_id, name, phone_status=False):
         calls["n"] += 1
         if calls["n"] < 2:
             raise RuntimeError("boom")
@@ -63,7 +63,7 @@ async def test_locate_with_retries_raises_last_error_once_attempts_are_exhausted
     orig_sleep = asyncio.sleep
     monkeypatch.setattr(asyncio, "sleep", lambda _secs: orig_sleep(0))
 
-    async def always_fails(canonic_id, name):
+    async def always_fails(canonic_id, name, phone_status=False):
         raise RuntimeError("still boom")
 
     monkeypatch.setattr(scheduler, "locate_device", always_fails)
@@ -134,7 +134,7 @@ async def test_poll_device_shares_one_locate_call_across_due_endpoints(monkeypat
 
     call_count = {"n": 0}
 
-    async def fake_locate_device(canonic_id, name):
+    async def fake_locate_device(canonic_id, name, phone_status=False):
         call_count["n"] += 1
         return [{"is_semantic": False, "latitude": 1.0, "longitude": 2.0, "time": 1}]
 
@@ -152,7 +152,7 @@ async def test_poll_device_shares_one_locate_call_across_due_endpoints(monkeypat
     first_tick_done = asyncio.Event()
     orig_locate = fake_locate_device
 
-    async def locate_then_signal(canonic_id, name):
+    async def locate_then_signal(canonic_id, name, phone_status=False):
         result = await orig_locate(canonic_id, name)
         first_tick_done.set()
         return result
@@ -207,7 +207,7 @@ async def test_poll_device_records_last_sent_position_on_success(monkeypatch, tm
 
     tick_done = asyncio.Event()
 
-    async def locate_then_signal(canonic_id, name):
+    async def locate_then_signal(canonic_id, name, phone_status=False):
         tick_done.set()
         return [{"is_semantic": False, "latitude": 12.5, "longitude": 34.5, "time": 1}]
 
@@ -292,7 +292,7 @@ async def test_poll_device_checks_staleness_inline_on_every_tick(monkeypatch, tm
 
     tick_done = asyncio.Event()
 
-    async def locate_returns_nothing(canonic_id, name):
+    async def locate_returns_nothing(canonic_id, name, phone_status=False):
         tick_done.set()
         return []
 
@@ -350,7 +350,7 @@ async def test_poll_device_forwards_a_semantic_reading_with_mapped_coordinates(m
 
     tick_done = asyncio.Event()
 
-    async def locate_then_signal(canonic_id, name):
+    async def locate_then_signal(canonic_id, name, phone_status=False):
         tick_done.set()
         return [{
             "is_semantic": True, "semantic_name": "Nest Mini - Living Room",
@@ -427,7 +427,7 @@ async def test_poll_device_passes_its_own_canonic_id_and_device_meta(monkeypatch
 
     tick_done = asyncio.Event()
 
-    async def locate_then_signal(canonic_id, name):
+    async def locate_then_signal(canonic_id, name, phone_status=False):
         tick_done.set()
         return [{"is_semantic": False, "latitude": 12.5, "longitude": 34.5, "time": 1}]
 
@@ -479,7 +479,7 @@ async def test_poll_device_persists_last_location_for_the_devices_page(monkeypat
     tick_done = asyncio.Event()
     fix = {"is_semantic": False, "latitude": 12.5, "longitude": 34.5, "time": 1}
 
-    async def locate_then_signal(canonic_id, name):
+    async def locate_then_signal(canonic_id, name, phone_status=False):
         tick_done.set()
         return [fix]
 
@@ -538,7 +538,7 @@ async def test_poll_device_skips_forwarding_a_reading_google_already_reported(mo
     same_fix = {"is_semantic": False, "latitude": 12.5, "longitude": 34.5, "time": 1}
     ticks_done = [asyncio.Event(), asyncio.Event()]
 
-    async def locate_returning_the_same_fix_twice(canonic_id, name):
+    async def locate_returning_the_same_fix_twice(canonic_id, name, phone_status=False):
         for event in ticks_done:
             if not event.is_set():
                 event.set()
@@ -608,7 +608,7 @@ async def test_poll_device_only_forwards_the_most_recent_reading_in_a_batch(monk
     newer_fix = {"is_semantic": False, "latitude": 3.0, "longitude": 4.0, "time": 200}
     tick_done = asyncio.Event()
 
-    async def locate_then_signal(canonic_id, name):
+    async def locate_then_signal(canonic_id, name, phone_status=False):
         tick_done.set()
         return [older_fix, newer_fix]
 
@@ -680,7 +680,7 @@ async def test_forward_now_logs_the_destinations_actual_response_body(monkeypatc
 
     monkeypatch.setattr(custom.httpx, "request", lambda method, url, **kwargs: FakeResponse())
 
-    async def fake_locate_device(canonic_id, name, timeout=None):
+    async def fake_locate_device(canonic_id, name, timeout=None, phone_status=False):
         return [{"is_semantic": False, "latitude": 1.0, "longitude": 2.0, "time": 1}]
 
     monkeypatch.setattr(scheduler, "locate_device", fake_locate_device)

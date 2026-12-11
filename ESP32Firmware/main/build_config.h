@@ -26,6 +26,18 @@
 // save power at the cost of slower discovery.
 #define GFMT_ADV_INTERVAL_UNITS 0x0020
 
+// Hashed flags (battery level + unwanted tracking mode, see main.c). Only
+// valid with the mask that belongs to this key - the Firmware page fills it
+// in for keys registered there. Leave commented out to advertise a 0 byte.
+// #define GFMT_FLAGS_XOR_MASK 0x00
+// #define GFMT_BATTERY_LEVEL 1
+
+// Apple Find My: a tag registered for both networks also advertises its
+// Apple key (28 bytes, hex), taking turns with the FMDN frame every
+// GFMT_NETWORK_SWITCH_MS. Leave commented out for Google only.
+// #define GFMT_APPLE_ADV_KEY "00000000000000000000000000000000000000000000000000000000"
+// #define GFMT_NETWORK_SWITCH_MS 2000
+
 // TX power, ESP32 (Bluedroid) only - see esp_gap_ble_api.h's esp_power_level_t
 // for the full set of ESP_PWR_LVL_* levels. Not applied on ESP32-C3 (NimBLE)
 // yet.

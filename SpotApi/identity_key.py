@@ -11,6 +11,7 @@ dependency. Moved here so NovaApi depends on SpotApi (as it already does
 elsewhere) and SpotApi never depends back on NovaApi.
 """
 
+import hashlib
 import logging
 
 from Auth.token_cache import get_cached_values_with_prefix
@@ -63,9 +64,37 @@ def _decrypt_identity_key(owner_key: bytes, encrypted_user_secrets, is_mcu: bool
     raise last_error
 
 
+# Decrypted identity keys, by what they were decrypted from - in memory only,
+# never written to disk. Saves re-running the owner key fallback chain below
+# (network calls included) on every locate of a tracker that needs it.
+_identity_key_cache: dict[bytes, bytes] = {}
+
+
+def _cache_key(encrypted_user_secrets, is_mcu: bool) -> bytes:
+    return hashlib.sha256(
+        encrypted_user_secrets.encryptedIdentityKey
+        + encrypted_user_secrets.ownerKeyVersion.to_bytes(4, "big", signed=True)
+        + bytes([is_mcu])
+    ).digest()
+
+
 def retrieve_identity_key(device_registration: DeviceRegistration) -> bytes:
     is_mcu = is_mcu_tracker(device_registration)
     encrypted_user_secrets = device_registration.encryptedUserSecrets
+    cache_key = _cache_key(encrypted_user_secrets, is_mcu)
+    cached = _identity_key_cache.get(cache_key)
+    if cached is not None:
+        return cached
+    identity_key = _retrieve_identity_key(encrypted_user_secrets, is_mcu)
+    _identity_key_cache[cache_key] = identity_key
+    return identity_key
+
+
+def clear_identity_key_cache() -> None:
+    _identity_key_cache.clear()
+
+
+def _retrieve_identity_key(encrypted_user_secrets, is_mcu: bool) -> bytes:
 
     try:
         return _decrypt_identity_key(get_owner_key(), encrypted_user_secrets, is_mcu)

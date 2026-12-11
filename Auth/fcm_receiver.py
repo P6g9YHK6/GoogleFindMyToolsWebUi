@@ -9,6 +9,17 @@ from Auth.token_cache import get_cached_value, set_cached_value
 
 logger = logging.getLogger(__name__)
 
+# Called with every push's hex payload, alongside the per-request callbacks
+# below - for watchers that need to see all of them (webui/push_watch.py).
+# Module level, not on the FcmReceiver singleton, so adding one never starts
+# an FCM connection by itself.
+_push_listeners: list = []
+
+
+def add_push_listener(callback) -> None:
+    if callback not in _push_listeners:
+        _push_listeners.append(callback)
+
 
 class FcmReceiver:
 
@@ -182,6 +193,12 @@ class FcmReceiver:
 
             for callback in callbacks:
                 callback(hex_string)
+
+            for listener in list(_push_listeners):
+                try:
+                    listener(hex_string)
+                except Exception:
+                    logger.exception("Push listener failed")
         else:
             logger.warning("Payload not found in the notification.")
 

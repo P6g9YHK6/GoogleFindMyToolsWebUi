@@ -3,7 +3,7 @@ import time
 
 from fastapi import APIRouter, Request
 
-from webui import device_location_store
+from webui import device_location_store, settings_store
 from webui.deps import locate_device
 from webui.forwarders import config_store
 from webui.templating import templates
@@ -21,7 +21,9 @@ async def locate(request: Request, canonic_id: str, name: str = ""):
     alias = device_cfg.get("display_name") if device_cfg else None
 
     try:
-        locations = await locate_device(canonic_id, display_name)
+        locations = await locate_device(
+            canonic_id, display_name, phone_status=settings_store.load().get("phone_status", True),
+        )
     except Exception as e:
         # Without this, any failure here (decrypt errors, expired tokens, a
         # network hiccup, ...) surfaced as a bare 500 with an empty "Last
@@ -76,5 +78,6 @@ async def locate(request: Request, canonic_id: str, name: str = ""):
         "name": display_name,
         "locations": display_locations,
         "fetched_at_str": fetched_at_str,
+        "fetched_at_ts": fetched_at if oob_swaps else None,
         "oob_swaps": oob_swaps,
     })

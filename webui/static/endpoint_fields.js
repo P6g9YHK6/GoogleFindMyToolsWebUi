@@ -15,6 +15,7 @@
   const SAMPLE_VALUES = {
     latitude: "48.8566", longitude: "2.3522", altitude_m: "35", accuracy_m: "12",
     status: "CROWDSOURCED", own_report: "false",
+    battery_pct: "76", wifi_ssid: "HomeNet", sim_name: "Work",
     // current_timestamp isn't a fixed sample like the rest of these - it's
     // "right now" by definition, so the preview computes it fresh below
     // instead of hardcoding a value that would just go stale.
@@ -422,8 +423,25 @@
     if (hidden) hidden.value = plain;
   }
 
+  // Each row of the variable list (settings/_variables.html) shows what
+  // that variable resolves to for this device right now - its real value
+  // where one is known, otherwise the sample one, marked as such.
+  function fillVariableValues(block, vars) {
+    const real = realValuesFor(block);
+    const live = new Set(["current_timestamp", "device_name", "device_alias", "endpoint_alias"]);
+    block.querySelectorAll(".var-value").forEach((el) => {
+      const name = el.dataset.var;
+      const value = vars[name];
+      const isReal = name in real || live.has(name);
+      el.textContent = value === undefined || value === "" ? "-" : (isReal ? "" : "e.g. ") + value;
+      el.classList.toggle("is-sample", !isReal);
+      el.title = value === undefined || value === "" ? "Nothing for this device yet" : String(value);
+    });
+  }
+
   function updatePreview(block) {
     const vars = blockVars(block);
+    fillVariableValues(block, vars);
     const urlField = block.querySelector(".url-input");
     updateUrlHighlight(urlField, vars);
 
@@ -472,8 +490,8 @@
     const dirty = row.dataset.dirty === "1";
     const banner = row.querySelector(":scope > .unsaved-banner");
     if (banner) banner.hidden = !dirty;
-    const revertBtn = row.querySelector(".btn-revert");
-    if (revertBtn) revertBtn.hidden = !dirty;
+    // The form's own Revert button; the banner's Discard hides with the banner.
+    row.querySelectorAll(".device-editor .btn-revert").forEach((btn) => { btn.hidden = !dirty; });
   }
 
   function setDirty(row, dirty) {
@@ -512,6 +530,7 @@
   // ---- event wiring -------------------------------------------------------
 
   document.addEventListener("change", (event) => {
+    if (event.target.matches(".var-filter")) return;
     const block = event.target.closest(".endpoint-block");
     if (block) {
       if (event.target.matches(".preset-select")) {
@@ -555,6 +574,8 @@
   });
 
   document.addEventListener("input", (event) => {
+    // The variable list's filter box isn't part of the endpoint config.
+    if (event.target.matches(".var-filter")) return;
     if (event.target.matches(".url-autosize, .body-textarea")) autosizeUrlField(event.target);
     const block = event.target.closest(".endpoint-block");
     if (block) {
@@ -630,7 +651,7 @@
       return;
     }
 
-    const chip = event.target.closest(".chip");
+    const chip = event.target.closest(".chip, .var-row");
     if (chip) {
       const block = chip.closest(".endpoint-block");
       const token = "{{" + chip.dataset.var + "}}";
@@ -665,9 +686,35 @@
     }
   });
 
+  // Variable list filter: matches a variable's name or short label, opens
+  // the groups that have a hit and hides the ones that don't.
+  document.addEventListener("input", (event) => {
+    const input = event.target.closest(".var-filter");
+    if (!input) return;
+    const list = input.closest(".var-list");
+    const query = input.value.trim().toLowerCase();
+    let any = false;
+    list.querySelectorAll(".var-group").forEach((group) => {
+      let hits = 0;
+      group.querySelectorAll(".var-row").forEach((row) => {
+        const text = `${row.dataset.var} ${row.querySelector(".var-label")?.textContent || ""}`.toLowerCase();
+        const show = !query || text.includes(query);
+        row.hidden = !show;
+        if (show) hits += 1;
+      });
+      group.hidden = hits === 0;
+      if (query) group.open = hits > 0;
+      any = any || hits > 0;
+    });
+    list.querySelector(".var-empty").hidden = any;
+  });
+
   document.addEventListener("htmx:afterSwap", (event) => {
     const target = event.detail.target;
-    const triggerElt = event.detail.elt;
+    // The element that made the request (a Revert/Discard, Send now or
+    // Add endpoint button). htmx 2 puts the swapped element in detail.elt
+    // on swap events, so the button is only found in requestConfig.
+    const triggerElt = event.detail.requestConfig?.elt || event.detail.elt;
     const row = target.closest(".device-row") || (target.matches(".device-row") ? target : null);
     if (!row) return;
 

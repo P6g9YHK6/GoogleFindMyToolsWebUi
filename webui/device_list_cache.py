@@ -54,6 +54,11 @@ class DeviceListCache:
             self._has_value = True
             return value
 
+    def peek(self):
+        """The cached value, even if expired, or None - never fetches."""
+        with self._lock:
+            return self._value if self._has_value else None
+
     def invalidate(self):
         """Forces the next get_or_fetch() to actually fetch, regardless of
         TTL - e.g. right after registering a new tracker, so it shows up on

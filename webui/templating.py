@@ -5,7 +5,7 @@ from datetime import datetime
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
 
-from webui import config, demo_mode, scheduler, staleness
+from webui import config, demo_mode, plus_code, scheduler, staleness
 from webui.colors import location_color
 
 BASE_DIR = pathlib.Path(__file__).parent
@@ -109,6 +109,7 @@ _NAV_PAGES = {
     "/firmware": "firmware",
     "/settings": "settings",
     "/logs": "logs",
+    "/tools": "tools",
     "/auth": "auth",
 }
 
@@ -127,6 +128,21 @@ def ping_time(ts: int | float | None) -> str:
     return datetime.fromtimestamp(ts).strftime("%H:%M · %d %b %Y")
 
 
+def short_time(ts: int | float | None) -> str:
+    """The compact form of ping_time for a table cell (devices/_rows.html):
+    "14:32" today, "04 Oct 14:32" earlier this year, "04 Oct 2025" before
+    that. The cell's title carries the full ping_time."""
+    if not ts:
+        return ""
+    when = datetime.fromtimestamp(ts)
+    now = datetime.now()
+    if when.date() == now.date():
+        return when.strftime("%H:%M")
+    if when.year == now.year:
+        return when.strftime("%d %b %H:%M")
+    return when.strftime("%d %b %Y")
+
+
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"), context_processors=[_build_info, _active_page])
 # Lets the schedule editor's cron preview render inline on the initial page
 # load (settings/_endpoint_fields.html calls cron_preview(cron_value)
@@ -139,6 +155,8 @@ templates.env.globals["cron_preview"] = scheduler.cron_preview
 # color through by hand.
 templates.env.globals["location_color"] = location_color
 templates.env.globals["ping_time"] = ping_time
+templates.env.globals["short_time"] = short_time
+templates.env.globals["plus_code"] = plus_code.encode
 # "2 days"/"18 hours"/... for tooltips built from a staleness/alert status's
 # age_s/threshold_s (see devices/_table.html) - same wording the alert
 # message itself uses, so a card's tooltip never disagrees with its own

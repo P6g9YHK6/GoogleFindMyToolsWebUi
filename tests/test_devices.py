@@ -21,6 +21,31 @@ def test_devices_table_is_a_card_grid(client):
     assert 'class="device-card"' in resp.text
 
 
+def test_devices_table_renders_the_table_view_from_the_cookie(client):
+    client.cookies.set("devices_view", "table")
+    resp = client.get("/devices/table")
+    assert resp.status_code == 200
+    assert 'class="sortable-table devices-table"' in resp.text
+    assert 'class="device-grid"' not in resp.text
+    # Every device row carries its own detail row with the card's sections.
+    assert resp.text.count('class="device-row"') == resp.text.count('class="row-detail"')
+    assert FAKE_DEVICE_NAME in resp.text
+
+
+def test_devices_table_falls_back_to_cards_for_an_unknown_view_cookie(client):
+    client.cookies.set("devices_view", "bogus")
+    resp = client.get("/devices/table")
+    assert 'class="device-grid"' in resp.text
+    assert "devices-table" not in resp.text
+
+
+def test_index_marks_the_active_view_in_the_switch(client):
+    client.cookies.set("devices_view", "table")
+    resp = client.get("/")
+    assert 'data-view="table" aria-pressed="true"' in resp.text
+    assert 'data-view="cards" aria-pressed="false"' in resp.text
+
+
 def test_devices_table_shows_alias_and_endpoint_count(client, tmp_path, monkeypatch):
     from webui import config
     from webui.forwarders import config_store
@@ -429,3 +454,46 @@ def test_save_device_alerts_accepts_a_custom_hours_value(client, tmp_path, monke
     assert latest_values_store.get_device_staleness(FAKE_CANONIC_ID)["threshold_s"] == 5 * 3600
 
 
+
+
+def test_devices_table_shows_lost_and_key_rotation_chips(client, monkeypatch):
+    import webui.routers.devices as devices_router
+    from webui import deps
+
+    real = devices_router.get_device_details
+
+    def flagged(device_list):
+        details = real(device_list)
+        for d in details:
+            d["lost_mode"] = True
+            d["key_rotation_needed"] = True
+        return details
+
+    monkeypatch.setattr(devices_router, "get_device_details", flagged)
+    deps.device_list_cache.invalidate()
+    resp = client.get("/devices/table")
+    assert "status-chip--lost" in resp.text
+    assert "Key rotation: needed" in resp.text
+
+
+def test_devices_table_shows_parts_and_ringing_volume(client, monkeypatch):
+    import webui.routers.devices as devices_router
+    from webui import deps
+
+    real = devices_router.get_device_details
+
+    def with_parts(device_list):
+        details = real(device_list)
+        for d in details:
+            d["components"] = [{"component": "left", "component_id": 2, "image_url": None},
+                               {"component": "case", "component_id": 3, "image_url": None}]
+            d["ringing_volume"] = "HIGH"
+            d["ringing_volume_supported"] = True
+        return details
+
+    monkeypatch.setattr(devices_router, "get_device_details", with_parts)
+    deps.device_list_cache.invalidate()
+    page = client.get("/devices/table").text
+    assert "sound/start?component=2" in page and "sound/stop?component=3" in page
+    assert "Ringing volume: high" in page
+    assert 'hx-post="/devices/' in page and "/ringing-volume" in page

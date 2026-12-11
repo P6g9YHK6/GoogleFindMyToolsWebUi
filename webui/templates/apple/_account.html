@@ -1,0 +1,71 @@
+{# Apple Find My account card body on the Config page (webui/routers/apple.py). #}
+{% if error %}<p class="form-error">{{ error }}</p>{% endif %}
+{% if notice %}<p class="config-notice">{{ notice }}</p>{% endif %}
+
+{% if apple.state == "demo" %}
+  <p class="config-status"><span class="status-chip status-chip--off"><i></i>Not available</span></p>
+  <p class="field-hint">Apple sign-in is disabled on this demo instance.</p>
+
+{% elif apple.state == "signed_in" %}
+  <p class="config-status">
+    <span class="status-chip status-chip--fresh"><i></i>Signed in</span>
+    {% if apple.account %}<span class="blur-sensitive" tabindex="0" title="Hover or focus to reveal">{{ apple.account }}</span>{% endif %}
+  </p>
+  <p class="field-hint">Tags with an Apple key get their Apple reports on every locate.</p>
+  <div class="config-card-actions">
+    <button type="button" class="btn-outline-danger" hx-post="/apple/sign-out" hx-target="#apple-account" hx-swap="innerHTML">Sign out</button>
+  </div>
+
+{% elif apple.state == "needs_2fa" %}
+  <p class="config-status"><span class="status-chip status-chip--stale"><i></i>Code needed</span></p>
+  <p class="field-hint">Choose where Apple sends the code, then enter it.</p>
+  <div class="config-inline">
+    {% for method in apple.methods %}
+      <form hx-post="/apple/2fa/request" hx-target="#apple-account" hx-swap="innerHTML">
+        <input type="hidden" name="method" value="{{ loop.index0 }}">
+        <button type="submit" class="btn-secondary">{{ method }}</button>
+      </form>
+    {% endfor %}
+  </div>
+  <form class="config-form" hx-post="/apple/2fa/submit" hx-target="#apple-account" hx-swap="innerHTML">
+    {% if apple.methods | length > 1 %}
+      <label>Code from
+        <select name="method">
+          {% for method in apple.methods %}<option value="{{ loop.index0 }}">{{ method }}</option>{% endfor %}
+        </select>
+      </label>
+    {% else %}
+      <input type="hidden" name="method" value="0">
+    {% endif %}
+    <label>Code
+      <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required>
+    </label>
+    <div class="config-card-actions">
+      <button type="submit">Verify</button>
+    </div>
+  </form>
+
+{% else %}
+  <p class="config-status"><span class="status-chip status-chip--off"><i></i>Not signed in</span></p>
+  <form class="config-form" hx-post="/apple/sign-in" hx-target="#apple-account" hx-swap="innerHTML"
+        hx-indicator="#apple-spinner">
+    <div class="field-row">
+      <label>Apple ID
+        <input type="email" name="apple_id" autocomplete="username" required>
+      </label>
+      <label>Password
+        <input type="password" name="password" autocomplete="current-password" required>
+      </label>
+    </div>
+    <div class="config-card-actions">
+      <button type="submit">Sign in to Apple</button>
+      <span id="apple-spinner" class="action-spinner htmx-indicator" aria-hidden="true"></span>
+    </div>
+  </form>
+  <details class="config-help">
+    <summary>Before you sign in</summary>
+    <p>Only needed for tags that also advertise on Apple's network. The first sign-in downloads Apple's
+       attestation libraries (a few MB) and can take a minute. Use a dedicated Apple ID if you can: its password
+       is kept in secrets.json so the session can renew itself.</p>
+  </details>
+{% endif %}

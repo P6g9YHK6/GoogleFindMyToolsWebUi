@@ -7,6 +7,7 @@ from webui.templating import (
     _format_utc_offset,
     _local_utc_offset_min,
     ping_time,
+    short_time,
 )
 
 
@@ -92,3 +93,19 @@ def test_ping_time_different_values():
     assert r1 != r2
     assert "Nov" in r1 or "11" in r1
     assert "Jan" in r2 or "01" in r2
+
+def test_short_time_empty():
+    assert short_time(None) == ""
+    assert short_time(0) == ""
+
+
+def test_short_time_today_is_just_the_clock():
+    from datetime import datetime
+    now = datetime.now().replace(hour=9, minute=5, second=0, microsecond=0)
+    assert short_time(now.timestamp()) == "09:05"
+
+
+def test_short_time_older_years_drop_the_clock():
+    from datetime import datetime
+    ts = datetime(2020, 3, 4, 12, 0).timestamp()
+    assert short_time(ts) == "04 Mar 2020"

@@ -68,6 +68,8 @@ def test_auth_queue_status_reflects_live_waiting_count(client, monkeypatch):
 
 
 def test_app_settings_round_trip(client, tmp_path, monkeypatch):
+    monkeypatch.delenv("QUERY_THROTTLE_MAX", raising=False)
+    monkeypatch.delenv("QUERY_MIN_SPREAD_S", raising=False)
     import logging
 
     from webui import config, notify, settings_store
@@ -90,6 +92,7 @@ def test_app_settings_round_trip(client, tmp_path, monkeypatch):
             "query_min_spread_s": "0.5",
             "apprise_urls": "json://example.com/hook",
             "apprise_notify_level": "ERROR",
+            "general_outage_hours": "24",
         })
         assert resp.status_code == 200
         assert "Saved." in resp.text
@@ -101,6 +104,7 @@ def test_app_settings_round_trip(client, tmp_path, monkeypatch):
         assert saved["query_min_spread_s"] == 0.5
         assert saved["apprise_urls"] == "json://example.com/hook"
         assert saved["apprise_notify_level"] == "ERROR"
+        assert saved["general_outage_hours"] == 24.0
 
         # A fresh GET of the Config page reflects the saved settings too.
         page = client.get("/auth")
@@ -306,6 +310,8 @@ def test_app_settings_form_route_switches_back_from_yaml_view(client):
 
 
 def test_save_app_settings_yaml_persists_and_switches_back_to_form(client, tmp_path, monkeypatch):
+    monkeypatch.delenv("QUERY_THROTTLE_MAX", raising=False)
+    monkeypatch.delenv("QUERY_MIN_SPREAD_S", raising=False)
     from webui import config, settings_store
 
     monkeypatch.setattr(config, "DATA_DIR", tmp_path)
@@ -330,6 +336,8 @@ def test_save_app_settings_yaml_persists_and_switches_back_to_form(client, tmp_p
         assert saved["query_throttle_max"] == 9
         assert saved["apprise_urls"] == "json://yaml.example/hook"
         assert saved["apprise_notify_level"] == "CRITICAL"
+        # Left out of the YAML above - kept at its default, not a "missing key" error.
+        assert saved["general_outage_hours"] == 0
     finally:
         _remove_apprise_handlers()
 
@@ -493,14 +501,75 @@ def test_save_app_settings_yaml_rejects_invalid_yaml_without_persisting(client, 
     assert settings_store.load() == before
 
 
-def test_save_app_settings_yaml_rejects_a_missing_key(client, tmp_path, monkeypatch):
+def test_save_app_settings_yaml_rejects_an_unknown_key(client, tmp_path, monkeypatch):
     from webui import config, settings_store
 
     monkeypatch.setattr(config, "DATA_DIR", tmp_path)
     monkeypatch.setattr(config, "APP_SETTINGS_PATH", tmp_path / "config.yaml")
 
     before = settings_store.load()
-    resp = client.post("/auth/settings/yaml", data={"yaml_text": "query_throttle_max: 5\n"})
+    resp = client.post("/auth/settings/yaml", data={"yaml_text": "no_such_setting: 5\n"})
     assert resp.status_code == 200
-    assert "Invalid YAML" in resp.text
+    assert "Invalid YAML" in resp.text and "no_such_setting" in resp.text
     assert settings_store.load() == before
+
+
+def _settings_file(monkeypatch, tmp_path):
+    from webui import config
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "APP_SETTINGS_PATH", tmp_path / "config.yaml")
+
+
+def test_env_set_setting_is_locked_on_the_config_page(client, tmp_path, monkeypatch):
+    _settings_file(monkeypatch, tmp_path)
+    monkeypatch.setenv("LOCATE_TIMEOUT_S", "77")
+    page = client.get("/auth/settings").text
+    assert 'name="locate_timeout_s"' in page
+    field = page[page.index('name="locate_timeout_s"'):][:200]
+    assert 'value="77"' in field and "disabled" in field
+    assert ">LOCATE_TIMEOUT_S<" in page
+
+
+def test_saving_a_restart_setting_says_so(client, tmp_path, monkeypatch):
+    _settings_file(monkeypatch, tmp_path)
+    _stub_apprise(monkeypatch)
+    try:
+        resp = client.post("/auth/settings", data={"locate_timeout_s": "90", "phone_status": "1"})
+        assert "Restart the container to apply: Locate timeout (s)" in resp.text
+        resp = client.post("/auth/settings", data={"locate_timeout_s": "90", "phone_status": "1"})
+        assert "Restart the container" not in resp.text and "Saved." in resp.text
+    finally:
+        _remove_apprise_handlers()
+
+
+def test_password_is_kept_when_left_empty_and_cleared_on_request(client, tmp_path, monkeypatch):
+    from webui import settings_store
+    _settings_file(monkeypatch, tmp_path)
+    _stub_apprise(monkeypatch)
+    try:
+        client.post("/auth/settings", data={"http_password": "s3cret"})
+        page = client.post("/auth/settings", data={"http_password": ""}).text
+        assert settings_store.load()["http_password"] == "s3cret"
+        assert "s3cret" not in page
+        client.post("/auth/settings", data={"http_password": "", "clear_http_password": "1"})
+        assert settings_store.load()["http_password"] == ""
+    finally:
+        _remove_apprise_handlers()
+
+
+def test_yaml_view_masks_secrets_and_lists_env_locked_settings(client, tmp_path, monkeypatch):
+    from webui import settings_store
+    _settings_file(monkeypatch, tmp_path)
+    _stub_apprise(monkeypatch)
+    monkeypatch.setenv("EID_UPLOAD", "off")
+    try:
+        settings_store.save({"http_password": "s3cret"})
+        text = client.get("/auth/settings/yaml").text
+        assert "s3cret" not in text and "********" in text
+        assert "eid_upload: set by EID_UPLOAD" in text
+        # Saving the masked value back keeps the real password.
+        client.post("/auth/settings/yaml", data={"yaml_text": "http_password: '********'\nlocate_timeout_s: 70\n"})
+        assert settings_store.load()["http_password"] == "s3cret"
+        assert settings_store.load()["locate_timeout_s"] == 70
+    finally:
+        _remove_apprise_handlers()

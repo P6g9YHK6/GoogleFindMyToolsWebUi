@@ -36,6 +36,7 @@ from webui import config
 from webui.auth_state import is_logged_in
 from webui.deps import locate_device_with_capture, run_blocking
 from webui.device_store import load, mutate_device
+from webui.yaml_io import read_yaml_dict, write_yaml_dict
 
 logger = logging.getLogger("webui.eid_upload")
 
@@ -153,11 +154,32 @@ async def upload_loop():
     if mode == "off":
         return
 
-    logger.info("EID upload enabled (%s), every %ss.", mode, config.EID_UPLOAD_INTERVAL_S)
+    interval = max(3600, config.EID_UPLOAD_INTERVAL_S)
+    logger.info("EID upload enabled (%s), every %ss.", mode, interval)
     while True:
+        # The last upload time survives restarts, so redeploying a few times
+        # in a row doesn't re-upload every tracker's keys each time.
+        wait = last_upload_at() + interval - time.time()
+        if wait > 0:
+            await asyncio.sleep(wait)
         try:
             count = await upload_once(mode == "dry-run")
             logger.info("EID upload %s: %d tracker(s).", "dry run done" if mode == "dry-run" else "done", count)
+            if mode == "on":
+                _save_last_upload_at(time.time())
         except Exception:
             logger.exception("EID upload failed")
-        await asyncio.sleep(max(3600, config.EID_UPLOAD_INTERVAL_S))
+            # Retry after an hour, not a whole interval, and not in a tight loop.
+            await asyncio.sleep(3600)
+
+
+def last_upload_at() -> float:
+    data, _ok = read_yaml_dict(config.EID_UPLOAD_STATE_PATH)
+    try:
+        return float(data.get("last_upload_at") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _save_last_upload_at(when: float) -> None:
+    write_yaml_dict(config.EID_UPLOAD_STATE_PATH, {"last_upload_at": int(when)})

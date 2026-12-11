@@ -31,13 +31,14 @@ __all__ = [
 DEFAULT_MIN_MOVEMENT_M = 50
 DEFAULT_MIN_UPDATE_GAP_M = 30
 DEFAULT_MAX_ACCURACY_M = 100
-# Common.proto's Status enum plus SEMANTIC (a named-location reading, not a
-# GPS/WiFi/cellular fix - see semantic_map.py). Roughly best-to-worst, for
-# the settings UI's checkbox list.
+# Common.proto's Status enum plus SEMANTIC (a named-location reading with no
+# coordinates - see semantic_map.py), for the settings UI's checkbox list.
+# Google's report kinds, not positioning methods: LAST_KNOWN shows up both
+# for the owner's own phones and for crowdsourced finders.
 STATUS_CHOICES: list[tuple[str, str]] = [
-    ("LAST_KNOWN", "GPS"),
-    ("CROWDSOURCED", "WiFi/Cellular"),
-    ("AGGREGATED", "Coarse/low-accuracy"),
+    ("LAST_KNOWN", "Last known"),
+    ("CROWDSOURCED", "Crowdsourced"),
+    ("AGGREGATED", "Aggregated (coarse)"),
     ("SEMANTIC", "Named location"),
 ]
 # A fix this recent is a live update, not Google re-serving a stale cached
@@ -114,8 +115,8 @@ def _skip_blocked_status(endpoint_cfg: dict, location: dict) -> bool:
 
 
 def _skip_not_own_report(endpoint_cfg: dict, location: dict) -> bool:
-    """Crowdsourced from a nearby device, not the tracker's own GPS (see
-    own_report in custom.py's build_context). Always bypassed for a semantic
+    """Reported by someone else's nearby device, not one of the owner
+    account's own Android devices (see own_report in custom.py's build_context). Always bypassed for a semantic
     reading - is_own_report is hardcoded True for those at decode time, so
     it's never a real signal there."""
     if not endpoint_cfg.get("skip_if_not_own_report"):
@@ -174,7 +175,7 @@ def _forward_one(
     if _skip_blocked_status(endpoint_cfg, location):
         return f"skipped: fix type {location.get('status')} is unchecked in this endpoint's filter"
     if _skip_not_own_report(endpoint_cfg, location):
-        return "skipped: not this tracker's own report (crowdsourced by another device)"
+        return "skipped: not reported by your own devices (crowdsourced)"
     if _skip_inaccurate(endpoint_cfg, location):
         threshold = endpoint_cfg.get("max_accuracy_m") or DEFAULT_MAX_ACCURACY_M
         return f"skipped: accuracy radius over {threshold:g}m"

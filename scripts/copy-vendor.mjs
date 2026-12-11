@@ -35,6 +35,13 @@ for (const file of readdirSync(leafletImagesDir)) {
   copy(join(leafletImagesDir, file), join(VENDOR, "images", file));
 }
 
+// --- Leaflet.markercluster ---
+// Only the structural MarkerCluster.css (cluster animation), not
+// MarkerCluster.Default.css - the cluster bubbles themselves are styled in
+// webui/static/css/map.css to follow the app's own theme tokens.
+copy(join(NODE_MODULES, "leaflet.markercluster", "dist", "leaflet.markercluster.js"), join(VENDOR, "leaflet.markercluster.min.js"));
+copy(join(NODE_MODULES, "leaflet.markercluster", "dist", "MarkerCluster.css"), join(VENDOR, "MarkerCluster.css"));
+
 // --- Fonts (self-hosted via @fontsource, latin subset only) ---
 // Each entry is one @fontsource package + the specific latin weight/style
 // files this design actually uses (see app.css's --font-display/--font-body/
@@ -66,4 +73,4 @@ for (const { pkg, files } of FONT_FACES) {
 ensureDir(VENDOR);
 writeFileSync(join(VENDOR, "fonts.css"), fontsCss);
 
-console.log("Vendored htmx, Leaflet, and fonts into webui/static/vendor/");
+console.log("Vendored htmx, Leaflet, markercluster, and fonts into webui/static/vendor/");

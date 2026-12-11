@@ -13,32 +13,10 @@
 [![Last commit](https://img.shields.io/github/last-commit/P6g9YHK6/GoogleFindMyToolsWebUi/dev)](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/commits/dev)
 [![Dependabot](https://img.shields.io/badge/dependabot-enabled-025e8c?logo=dependabot)](.github/dependabot.yml)
 
-A self-hosted app that logs into your Google account, keeps polling your Find My Device / Find Hub trackers and Android phones, and forwards each new location to your own Traccar, Nextcloud PhoneTrack, OwnTracks Recorder or Home Assistant server, so you keep your location history on your own infrastructure instead of nowhere. One Docker container, a web UI, nothing else to run.
-
-It's built on top of [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools), the original reverse-engineering work that figured out how to talk to Google's Find My Device / Find Hub network at the protocol level (querying trackers, decrypting end-to-end encrypted locations, registering custom ESP32/Zephyr trackers). That original tool is still in here and still works as a set of Python scripts - see [Advanced: running it as a CLI tool](#advanced-running-it-as-a-cli-tool) below. Everything described in the rest of this README is a self-hosted app built around it: a web UI, a scheduler, multi-destination forwarding, and the operational stuff (logging, throttling, auth, encryption at rest) a service you actually leave running needs.
+Self-hosted web app that polls your Google Find Hub trackers and Android phones and forwards every location to your own server. One Docker container. Built on [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools).
 
 > [!CAUTION]
-> This holds long-lived Google account tokens and live device location data. It's meant for local/LAN use - see [Security](#security) below before exposing it any further than that.
-
-## Features
-
-- **Devices page** - every tracker and phone on your account, in one list. Manual "Locate" and "Play sound" buttons, plus whatever the last scheduled poll found. Shows last-seen time for phones and tags alike.
-- **Stale-device alerts** - each device's card has its own Alerts section: turn on tracking, set how long is too long before it's worth a warning, and optionally repeat the alert while it stays stale. Fires through the same [Apprise](https://github.com/caronc/apprise) targets as the logging below, so a dead battery or a BLE tag that's drifted out of range shows up wherever you already watch for forwarding failures, not just as a quiet chip on the page.
-- **Scheduled forwarding, not a one-off export** - each device polls on its own cron schedule and forwards to as many destinations as you want, each with its own schedule and its own alias. Every destination is really the same generic HTTP request builder (method, URL - query string and all - headers, body, all with `{{latitude}}`-style placeholders) - Traccar, OwnTracks (Recorder or Home Assistant's OwnTracks integration), and Nextcloud PhoneTrack's OsmAnd, GpsLogger, Locus Map, uLogger, OwnTracks, and Overland-compatible log endpoints are just one-time presets that pre-fill it when you're setting up a new endpoint, so you can add a custom endpoint (a different self-hosted service, a webhook, whatever takes HTTP) without waiting on this project to add it by name.
-- **Skip pointless updates** - two independent, opt-in gates per destination: skip sending if the device hasn't moved far enough, and skip re-sending the same stale cached fix Google keeps returning. Both are local math (haversine distance), no external API calls, no extra cost.
-- **Logging** - every forwarding attempt and every warning/error anywhere in the app (a failed locate, an expired token, a forwarding failure) lands in a searchable in-app log, with errors also pushed out live through [Apprise](https://github.com/caronc/apprise) to whatever you already use (ntfy, Discord, Telegram, Pushover, email, 100+ others) - configured from the Config page, no restart needed.
-- **Register your own trackers** - pair a custom ESP32- or Zephyr-based BLE tracker straight from the web UI.
-- **Build and flash ESP32 firmware from the browser** - the Firmware page bakes a registered tracker's key into an ESP32/ESP32-C3 build (device name, advertising interval, TX power, and the unwanted-tracking-protection flag are all configurable), then flashes it over USB via Web Serial, or gives you a plain `.bin` to flash yourself. Still marked experimental in the UI - hasn't been exercised across every board/setup yet. Other Zephyr-supported boards link out to a manual build/flash guide instead.
-- **Account-wide rate limiting** - every call to Google's backend (device list, locate, sound, register) goes through one shared throttle, tunable live from the Config page, so a burst of manual clicks and every device's poll loop can never combine into something that gets your account flagged.
-- **`/metrics`** - a small set of Prometheus-format gauges (uptime, sign-in status, query-throttle queue depth, forwarding/system log entry counts by outcome) if you already scrape other self-hosted services and want this one in the same dashboard. Behind the same Basic Auth as everything else when configured.
-
-## Screenshots
-<img width="1867" height="942" alt="image" src="https://github.com/user-attachments/assets/2097fb72-b9d9-4cf1-8b3e-1d5c85042b9d" />
-<img width="1900" height="863" alt="image" src="https://github.com/user-attachments/assets/5ca7601c-cfd2-46ff-b4cd-dc261c04bcc3" />
-<img width="1644" height="1280" alt="image" src="https://github.com/user-attachments/assets/f26fd1b3-a7bf-4c5b-8343-631a69918299" />
-<img width="982" height="784" alt="image" src="https://github.com/user-attachments/assets/5c609a37-4d6c-4243-9736-56bb720f22d7" />
-
-
+> Holds Google tokens and live locations. LAN use only, see [Security](#security).
 
 ## Quick start
 
@@ -46,78 +24,182 @@ It's built on top of [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindM
 docker compose up -d
 ```
 
-This pulls the pre-built image from `ghcr.io/p6g9yhk6/googlefindmytools` - no local build, no Chrome install on the host. Then open `http://localhost:4321` and go to **Config** → **Sign in with Google**.
+Open `http://localhost:4321` → **Config** → **Sign in with Google**. Source build: `docker compose -f docker-compose.dev.yml up --build`.
 
-Chrome and the Xvfb/x11vnc/noVNC stack needed for that one-time Google login aren't baked into the image - they install on demand into an in-memory directory the first time you sign in. The Config page shows live progress while this happens, and you complete the actual Google login in an embedded browser view right there on the page - no separate machine, no VNC client needed.
+## Features
 
-Building from source instead: `docker compose -f docker-compose.dev.yml up --build`.
+**Devices**
+- Cards or sortable table view
+- Locate, play / stop sound with ring confirmation
+- Last seen, last polled, next poll countdown
+- Phone battery, Wi-Fi, SIM and own GPS fix
+- Encryption, lost mode and key rotation status
+- Per-device locate counters
+- Stale-device alerts with repeats
+
+**Map**
+- Device list: filter, fly to, hide
+- Pin clustering, accuracy circles
+- Light, dark, satellite styles
+- Plus codes and copyable coordinates
+- Right-click to report a tracker's location
+
+**Manage trackers**
+- Lost mode with finder contact info
+- Rename, rotate keys, delete
+- Phones without a canonical ID
+
+**Forwarding**
+- Unlimited endpoints per device, own cron each
+- Generic HTTP builder with `{{variables}}`
+- Presets: Traccar, OwnTracks, PhoneTrack, Home Assistant
+- Skip if not moved, already sent, inaccurate or wrong report type
+- Normal or Advanced (phone status) request
+- Semantic place → fixed coordinates
+- Send now, request preview
+
+**Apple Find My**
+- Apple ID sign-in with 2FA
+- OpenHaystack-style tags
+- DIY tags on both Google and Apple
+- Reports merged into every locate
+
+**DIY trackers**
+- Register ESP32 / Zephyr trackers
+- Build and flash ESP32 / C3 firmware in the browser
+- Battery level and unwanted-tracking flag
+- Background EID upload
+
+**Tools**
+- Identify an unknown tracker from its EID
+- Add Apple-only tags
+
+**Operations**
+- Logs page, Apprise notifications, outage alert
+- Account-wide Google rate limit
+- Basic Auth, HTTPS, credentials encrypted at rest
+- Prometheus `/metrics`, debug export
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Devices, table view](docs/screenshots/devices-table.png) | ![Devices, card view](docs/screenshots/devices-cards.png) |
+| Devices, table view | Devices, card view |
+| ![Map](docs/screenshots/map.jpg) | ![Map popup, satellite](docs/screenshots/map-popup.jpg) |
+| Map with device list | Satellite style, popup |
+| ![Endpoint settings](docs/screenshots/endpoint.png) | ![Config page](docs/screenshots/config.png) |
+| Forwarding endpoint and variables | Config |
+| ![Tools page](docs/screenshots/tools.png) | ![Firmware builder](docs/screenshots/firmware.png) |
+| Tools | Firmware builder |
 
 ## Configuration
 
-Copy `.env.example` to `.env` and fill in what you need, or pass these directly to `docker run`/`docker compose`. Everything is optional - the defaults are a reasonable, auth-free single-user setup.
+Every setting is an **environment variable** or a **config.yaml key** (in the data dir, edited on the Config page). **The environment variable always wins** (an empty one counts as unset); the Config page shows those fields locked. "Live" settings apply on save, "restart" ones after a container restart. `docker-compose.yml` and `.env.example` list every variable, commented out.
 
-| Variable | Default | What it does |
+| Env only (needed before config.yaml is read) | Default | |
 |---|---|---|
-| `HTTP_USER` / `HTTP_PASSWORD` | unset | Set both to require this username/password pair (HTTP Basic Auth) for the whole web UI, including the embedded login view. |
-| `SECRETS_ENCRYPTION_KEY` | unset | Any string. When set, every credential in `auth.yaml` (OAuth tokens, FCM credentials, vault keys, ...) is encrypted at rest (AES-256-GCM). Unset keeps the old plain-text behavior and logs a one-time startup warning saying so. Losing/changing this makes existing encrypted values unreadable; you'd need to sign in again to regenerate them. |
-| `TZ` | UTC | Timezone for timestamps shown in the UI and logs. |
+| `GFMT_DATA_DIR` | `/data` | All persisted state, config.yaml included |
+| `SECRETS_ENCRYPTION_KEY` | unset | Encrypt credentials at rest. Losing it means signing in again |
+| `TZ` | UTC | Timezone |
 
 <details>
-<summary><strong>Advanced / rarely changed</strong></summary>
+<summary><strong>All settings</strong></summary>
 
-| Variable | Default | What it does |
-|---|---|---|
-| `GFMT_DATA_DIR` | `/data` (in the container) | Where all persisted state lives: device/forwarding config, credentials, location history, logs - one flat directory, just mount a volume onto it. |
-| `GFMT_FIRMWARE_DIR` | `webui/firmware/` locally, `/firmware` in the Docker image | Where the on-demand ESP-IDF toolchain and firmware-build sandboxes live - deliberately separate from `GFMT_DATA_DIR` so they never bloat your backed-up volume. Not mounted by default in Docker, so they're ephemeral unless you opt in to a `-v .../firmware:/firmware` volume (see docker-compose.yml, the Unraid template). On first startup after upgrading, anything left from before the split (the old `esp-idf/`, `esp-idf-tools/`, `firmware_builds/` under `GFMT_DATA_DIR`) is auto-moved here, so your `/data` volume sheds the multi-GB install without a fresh download. |
-| `GFMT_FIRMWARE_KEEP_BUILDS` | 5 | Max recent firmware build sandboxes to keep on disk (the rest are pruned). Combined with `GFMT_FIRMWARE_BUILD_TTL_S` for a two-pronged sweep. |
-| `GFMT_FIRMWARE_BUILD_TTL_S` | 2592000 (30 days) | Delete a firmware build sandbox once it's sat around this long (seconds), even if under the keep-count. 0 disables the age sweep, leaving only the count cap above. |
-| `GFMT_ESP_IDF_IDLE_TTL_S` | 2592000 (30 days) | Delete the on-demand ESP-IDF toolchain after this much idle time (seconds). The next build just re-downloads it. 0 keeps the toolchain indefinitely once provisioned. |
-| `DEFAULT_POLL_INTERVAL_S` | 300 | Fallback poll interval for a newly added device before you set its own cron schedule. |
-| `LOCATE_CONCURRENCY` | 5 | Max number of devices being actively located at once. |
-| `LOCATE_TIMEOUT_S` | 60 | How long to wait for a single locate before giving up. |
-| `STALENESS_SWEEP_INTERVAL_S` | 3600 | How often a device with *no* forwarding endpoints configured gets re-checked against its own Alerts threshold (set from its card on the Devices page). A device with endpoints is checked inline on every one of its own polls instead, so this only matters for the rest. |
-| `EID_UPLOAD` | on | Experimental. Your Android phone normally uploads your trackers' upcoming rotating IDs to Google every few days; if it's off for longer than that, crowdsourced reports stop arriving. By default gfmt does that upload itself; `dry-run` only logs what it would send (payload size, entry counts, timestamps) without posting to Google, `off` disables it. The same run also refreshes µC (ESP32 etc.) trackers, so with `off` those stop reporting within a day too. Each tracker's clock is calibrated from the reports Google still holds for it (one locate per tracker per run), falling back to its pairing date. Clock zeros are saved per tracker in `data/devices.yaml` to survive restarts and only re-calibrated once they are over 24h old. |
-| `EID_UPLOAD_INTERVAL_S` / `EID_UPLOAD_DRIFT_SLOTS` | 43200 / 2 | How often that upload runs (min 3600), and how many neighbouring ID periods (17 min each) either side of the estimated tracker clock to include, to cover what the calibration can't pin down. |
-| `EID_UPLOAD_MAX_DAYS` | 1 | How many days of future EIDs to upload (each day ≈ 85 entries per tracker). Lower = smaller payload, faster upload. Was 4 days before v2.83; 1 day is enough for the 12h upload interval. |
-| `QUERY_THROTTLE_MAX` / `QUERY_THROTTLE_WINDOW_S` / `QUERY_MIN_SPREAD_S` | 20 / 60 / 1 | Account-wide rate limit against Google's backend. Also editable live from the Config page - no restart needed. |
-| `HTTPS_ENABLED` | unset | Set to `1` to serve HTTPS instead of HTTP on the same port, using a self-signed certificate generated automatically on first start and reused after that (not regenerated every restart). See [Security](#security). |
-| `GFMT_TLS_CERT_PATH` / `GFMT_TLS_KEY_PATH` | unset | Bring your own cert/key instead of the self-signed one - both must point at existing files, or startup fails rather than silently falling back to self-signed. |
-| `GFMT_TLS_SAN` | unset | Comma-separated extra hostnames/IPs to add to the generated self-signed cert (it always covers `localhost`/`127.0.0.1`/`::1`) - set this to your LAN hostname or static IP if you reach the box by either. |
-| `GFMT_TLS_VALIDITY_DAYS` | 825 | How long a generated self-signed cert is valid for. Defaults to Apple's ATS cap (Safari/iOS/macOS reject longer-lived certs even after you manually trust them) - raise it if you don't care about Safari. |
-| `DEMO_MODE` | unset | Set to `1` for a public-showcase demo instance: every page shows fake data instead of a real account, and real Google sign-in and every outbound network call are disabled. |
+| Env var | config.yaml key | Default | Applies |
+|---|---|---|---|
+| `QUERY_THROTTLE_MAX` | `query_throttle_max` | 20 | live |
+| `QUERY_THROTTLE_WINDOW_S` | `query_throttle_window_s` | 60 | live |
+| `QUERY_MIN_SPREAD_S` | `query_min_spread_s` | 1 | live |
+| `APPRISE_URLS` | `apprise_urls` | unset | live |
+| `APPRISE_NOTIFY_LEVEL` | `apprise_notify_level` | WARNING | live |
+| `GENERAL_OUTAGE_HOURS` | `general_outage_hours` | 0 | live |
+| `PHONE_STATUS` | `phone_status` | on | live |
+| `LOST_CONTACT_PHONE_NUMBER` | `lost_contact_phone_number` | unset | live |
+| `LOST_CONTACT_EMAIL` | `lost_contact_email` | unset | live |
+| `LOST_CONTACT_MESSAGE` | `lost_contact_message` | unset | live |
+| `APPLE_ANISETTE_URL` | `apple_anisette_url` | unset | live |
+| `SEMANTIC_LOCATION_MAP` | `semantic_location_map` | empty | live |
+| `DEFAULT_POLL_INTERVAL_S` | `default_poll_interval_s` | 300 | restart |
+| `LOCATE_CONCURRENCY` | `locate_concurrency` | 5 | restart |
+| `LOCATE_TIMEOUT_S` | `locate_timeout_s` | 60 | restart |
+| `DEVICE_LIST_CACHE_TTL_S` | `device_list_cache_ttl_s` | 86400 | restart |
+| `STALENESS_SWEEP_INTERVAL_S` | `staleness_sweep_interval_s` | 3600 | restart |
+| `EID_UPLOAD` | `eid_upload` | on | restart |
+| `EID_UPLOAD_INTERVAL_S` | `eid_upload_interval_s` | 86400 | restart |
+| `EID_UPLOAD_DRIFT_SLOTS` | `eid_upload_drift_slots` | 2 | restart |
+| `EID_UPLOAD_MAX_DAYS` | `eid_upload_max_days` | 2 | restart |
+| `HTTP_USER` | `http_user` | unset | restart |
+| `HTTP_PASSWORD` | `http_password` | unset | restart |
+| `HTTPS_ENABLED` | `https_enabled` | off | restart |
+| `GFMT_TLS_CERT_PATH` | `gfmt_tls_cert_path` | unset | restart |
+| `GFMT_TLS_KEY_PATH` | `gfmt_tls_key_path` | unset | restart |
+| `GFMT_TLS_SAN` | `gfmt_tls_san` | unset | restart |
+| `GFMT_TLS_VALIDITY_DAYS` | `gfmt_tls_validity_days` | 825 | restart |
+| `FORWARD_LOG_MAX_ENTRIES` | `forward_log_max_entries` | 1000 | restart |
+| `SYSTEM_LOG_MAX_ENTRIES` | `system_log_max_entries` | 5000 | restart |
+| `GFMT_FIRMWARE_DIR` | `gfmt_firmware_dir` | unset | restart |
+| `GFMT_FIRMWARE_KEEP_BUILDS` | `gfmt_firmware_keep_builds` | 5 | restart |
+| `GFMT_FIRMWARE_BUILD_TTL_S` | `gfmt_firmware_build_ttl_s` | 2592000 | restart |
+| `GFMT_FIRMWARE_BUILD_TIMEOUT_S` | `gfmt_firmware_build_timeout_s` | 900 | restart |
+| `GFMT_ESP_IDF_IDLE_TTL_S` | `gfmt_esp_idf_idle_ttl_s` | 2592000 | restart |
+| `GFMT_ESP_IDF_PROVISION_TIMEOUT_S` | `gfmt_esp_idf_provision_timeout_s` | 1800 | restart |
+| `GFMT_BROWSER_IDLE_TIMEOUT_S` | `gfmt_browser_idle_timeout_s` | 600 | restart |
+| `GFMT_BROWSER_DOWNLOAD_TIMEOUT_S` | `gfmt_browser_download_timeout_s` | 300 | restart |
+| `GFMT_BROWSER_APT_IDLE_TIMEOUT_S` | `gfmt_browser_apt_idle_timeout_s` | 300 | restart |
+
+`SEMANTIC_LOCATION_MAP` as an env var takes JSON, e.g. `{"Home": {"latitude": 47.1, "longitude": 8.5, "altitude": 400}}`.
 
 </details>
 
-The Config page also has fields for the query throttle and Apprise notification settings, applied immediately without a restart.
+<details>
+<summary><strong>Prometheus metrics</strong> (<code>/metrics</code>)</summary>
+
+| Metric | Labels |
+|---|---|
+| `gfmt_uptime_seconds`, `gfmt_logged_in`, `gfmt_apple_signed_in`, `gfmt_build_info` | `sha`, `branch` on build info |
+| `gfmt_query_gate_waiting` | |
+| `gfmt_devices_configured`, `gfmt_forwarding_endpoints_configured`, `gfmt_stale_devices_total` | |
+| `gfmt_forward_log_entries`, `gfmt_system_log_entries` | `status` / `level` |
+| `gfmt_eid_upload_last_timestamp_seconds` | |
+| `gfmt_device_last_fix_timestamp_seconds`, `gfmt_device_last_fix_accuracy_meters`, `gfmt_device_last_polled_timestamp_seconds` | `device`, `id` |
+| `gfmt_device_battery_percent`, `gfmt_device_encryption_ok` | `device`, `id` |
+| `gfmt_device_locates_total` / `gfmt_device_reports_total` | `device`, `id`, `result` / `kind` |
+| `gfmt_endpoint_last_forward_timestamp_seconds`, `gfmt_endpoint_last_forward_ok` | `device`, `id`, `endpoint` |
+
+</details>
 
 ## Security
 
 > [!CAUTION]
-> By default this is plain HTTP with no auth - meant for a trusted LAN (or behind your own reverse proxy/VPN if you need remote access), not exposed directly to the public internet. `HTTPS_ENABLED=1` gets you transport encryption (see below), but self-signed TLS still isn't the same as a real reverse proxy or VPN for anything beyond casual LAN use.
+> Plain HTTP with no auth by default. Keep it on your LAN or behind a VPN / reverse proxy.
 
-- Set `HTTP_USER`/`HTTP_PASSWORD` to gate the whole UI, including `/docs` (FastAPI's interactive API explorer) - it's one more route behind the same middleware, not a separate hole.
-- Set `HTTPS_ENABLED=1` to serve HTTPS with an automatically generated, persisted self-signed certificate - no separate reverse proxy needed. Your browser will show a one-time "not trusted" warning the first time (expected for any self-signed cert, not a sign something's wrong) - accept/pin it, or point `GFMT_TLS_CERT_PATH`/`GFMT_TLS_KEY_PATH` at a real cert instead if you have one. This defeats passive network snooping but gives no identity guarantee the way a CA-signed cert does. It's a toggle, not a dual mode - with it on, plain `http://` to the same port gets a connection reset, not a redirect.
-- Set `SECRETS_ENCRYPTION_KEY` to encrypt credentials at rest instead of plain YAML. Back this up somewhere alongside (or independent of) your `GFMT_DATA_DIR` volume: it's not stored anywhere itself, and losing or changing it makes every already-encrypted value in `auth.yaml` permanently unreadable - your only recovery is signing in again from scratch, not restoring the key.
-- Everything you'd want to back up - config, credentials, logs - lives in the one data directory you control; the on-demand ESP-IDF toolchain and build files (`GFMT_FIRMWARE_DIR`) are entirely rebuildable and intentionally kept outside that mount. Nothing phones home except to Google's own APIs and (if you configure it) your Apprise notification targets.
+- `HTTP_USER` / `HTTP_PASSWORD` gate everything, `/docs` included.
+- `HTTPS_ENABLED=1` encrypts traffic; self-signed is no substitute for a real proxy.
+- `SECRETS_ENCRYPTION_KEY` encrypts credentials. Back it up, it isn't stored anywhere.
+- Everything worth backing up is in `GFMT_DATA_DIR`. Nothing phones home except Google, Apple (if used) and your Apprise targets.
 
-## Advanced: running it as a CLI tool
+## Running it as a CLI tool
 
-The original scripts this project is built on still work standalone, without Docker or the web UI - useful for scripting or if you just want to query a device once.
+```
+git clone https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi && cd GoogleFindMyToolsWebUi
+pip install -r requirements.txt
+python main.py
+```
 
-> [!CAUTION]
-> Before starting, ensure Chrome and Python are up to date - if Chrome isn't current, this will not work.
+Needs an up-to-date Chrome for the first sign-in (`GFMT_CHROME_BINARY` points at a specific one), saved to `Auth/auth.yaml` (copy it to a headless machine to skip Chrome there).
 
-- Clone this repository: `git clone` or download the ZIP file
-- `cd GoogleFindMyToolsWebUi`
-- Optional: create/activate a venv (`python -m venv venv`, then `venv\Scripts\activate` on Windows or `source venv/bin/activate` on Linux/macOS)
-- `pip install -r requirements.txt`
-- Install the latest [Google Chrome](https://www.google.com/chrome/)
-- `python main.py`
+## Contributing
 
-On first run this walks you through the same Google sign-in as the web UI, storing the result in `Auth/auth.yaml` - copy that file to run on a headless machine without Chrome. (Upgrading from an older version that still has `Auth/secrets.json` migrates it automatically the first time it's read; the old file is left in place, untouched.) `SECRETS_ENCRYPTION_KEY` (see [Configuration](#configuration)) applies here too.
+See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, [ARCHITECTURE.md](ARCHITECTURE.md) for how the pieces fit, and [SECURITY.md](SECURITY.md) to report a vulnerability privately.
 
 ## TODO
 - Add a new Bluetooth tracker via browser api
-- Finish the live data scraper: battery level, wifi, wifi signal strength, force a phone update and any other data found via this api.
-- AirTag support, with the help of a reverse-engineered locate app: [AirtagAlex](https://github.com/icepick3000/AirtagAlex/blob/main/AirtagAlex.sh), [demo video](https://www.youtube.com/watch?v=9VQ-_ztG9aM).
-- Delete a device from the Google account (remove it from Find My Device), from the web UI.
+- Esp32 proximity trackers feature
+- Share a tracker with another Google account
+- Real battery measurement in the ESP32 firmware
+- Zephyr firmware: battery level and Apple Find My
+
+## License
+
+[GPL-3.0](LICENSE), same as upstream [leonboe1/GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools).

@@ -142,7 +142,7 @@ async def test_set_sound_normal_mode(monkeypatch):
     with patch("webui.deps.play_sound", mock_play):
         result = await deps.set_sound("canonic-1", True)
     
-    mock_play.assert_called_once_with("canonic-1", True)
+    mock_play.assert_called_once_with("canonic-1", True, None, 0)
     assert result == {"result": "ok"}
 
 

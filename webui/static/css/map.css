@@ -4,7 +4,7 @@
 }
 
 #map {
-  height: 800px;
+  height: 640px;
   min-height: 200px;
   max-height: 80vh;
   border: 1px solid var(--border);
@@ -22,8 +22,9 @@
   background: var(--surface-alt);
   color: var(--text-muted);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   pointer-events: none;
+  z-index: 1001;
 }
 
 /* A plain CSS `resize` handle on #map fights Leaflet for the same
@@ -68,13 +69,6 @@ body.map-resizing * {
   user-select: none;
 }
 
-.map-fullscreen-btn {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.6rem;
-  z-index: 1000;
-}
-
 /* Leaflet's own container has no intrinsic size of its own in fullscreen -
    it just inherits #map-wrap's height, so both need to stretch to the full
    viewport together while the Fullscreen API has this element active. */
@@ -102,7 +96,12 @@ body.map-resizing * {
   transform-origin: 50% 100%;
 }
 
-.device-pin svg.bounce {
+.device-pin svg {
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.3));
+}
+
+.device-pin svg.bounce,
+.device-pin span.bounce {
   animation: pin-bounce 0.6s ease-in-out infinite;
 }
 
@@ -141,4 +140,549 @@ li[data-loc-key] {
 
 li[data-loc-key].loc-glow {
   text-shadow: 0 0 6px var(--dot-color), 0 0 12px var(--dot-color);
+}
+
+/* --- Map chrome (devices/list.html): floating device panel, toolbar,
+   layers menu, cluster bubbles, popups and Leaflet's own controls, all on
+   the app's theme tokens so the map follows light/dark like the rest. --- */
+#map {
+  background: var(--surface-alt);
+}
+
+.map-panel,
+.map-tool,
+.map-layers-menu {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+}
+
+.map-panel {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 1000;
+  width: 17rem;
+  max-width: calc(100% - 5rem);
+  max-height: calc(100% - 1.5rem);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.map-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.map-panel-head:hover:not(:disabled),
+.map-device-eye:active:not(:disabled) {
+  box-shadow: none;
+  transform: none;
+}
+
+.map-panel-head:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) var(--tint-weak), transparent);
+}
+
+.map-panel-count {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.map-panel-chevron {
+  margin-left: auto;
+  transition: transform 0.15s ease;
+}
+
+.map-panel.is-collapsed .map-panel-chevron {
+  transform: rotate(-90deg);
+}
+
+.map-panel-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+}
+
+.map-panel.is-collapsed .map-panel-body {
+  display: none;
+}
+
+.map-search {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.5rem 0.6rem 0.3rem;
+  padding: 0 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.map-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  padding: 0.4rem 0;
+  font-size: var(--font-size-sm);
+  color: var(--text);
+  outline: none;
+}
+
+.map-device-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.2rem 0.35rem 0.4rem;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.map-device {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+}
+
+.map-device:hover {
+  background: color-mix(in srgb, var(--primary) var(--tint-weak), transparent);
+}
+
+.map-device-go {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0.4rem 0.45rem;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.map-device-go:hover:not(:disabled),
+.map-device-go:active:not(:disabled) {
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+
+.map-device-go:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.map-device-dot {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.map-device-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.map-device-name,
+.map-device-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-device-name {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.map-device-meta {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.map-device.is-hidden .map-device-text,
+.map-device.is-hidden .map-device-dot,
+.map-device.no-fix .map-device-text,
+.map-device.no-fix .map-device-dot {
+  opacity: 0.45;
+}
+
+.map-device-eye {
+  flex: none;
+  margin: 0 0.15rem 0 0;
+  padding: 0.3rem;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.map-device-eye:hover:not(:disabled) {
+  background: var(--surface-alt);
+  color: var(--text);
+}
+
+.map-device-empty {
+  padding: 0.5rem;
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.map-toolbar {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.map-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.map-tool:hover:not(:disabled),
+.map-tool[aria-expanded="true"] {
+  background: var(--primary);
+  border-color: transparent;
+  color: var(--primary-contrast);
+}
+
+.map-tool:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.map-tool.is-busy .icon {
+  animation: map-tool-pulse 0.9s ease-in-out infinite;
+}
+
+@keyframes map-tool-pulse {
+  50% { opacity: 0.3; }
+}
+
+.map-layers {
+  position: relative;
+}
+
+.map-layers-menu {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 0.4rem);
+  width: 13rem;
+  padding: 0.6rem 0.7rem;
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.map-layers-menu[hidden] {
+  display: none;
+}
+
+.map-menu-title {
+  margin: 0 0 0.25rem;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.map-layer-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding-bottom: 0.4rem;
+  margin-bottom: 0.3rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.map-radio,
+.map-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.2rem 0;
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.map-radio input,
+.map-check input {
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+/* Cluster bubbles (static/app.js's iconCreateFunction) - replaces
+   markercluster's default green/yellow/orange look, which isn't vendored. */
+.map-cluster {
+  background: color-mix(in srgb, var(--primary) var(--tint-strong), transparent);
+  border-radius: 50%;
+}
+
+.map-cluster span {
+  position: absolute;
+  inset: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-contrast);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+/* Older fixes of a device: a small dot in that fix's shade. */
+.device-pin--dot span {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--pin-color);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+/* "Show my location" marker. */
+.self-dot {
+  fill: #3b82f6;
+  fill-opacity: 1;
+  stroke: #fff;
+  stroke-width: 3;
+}
+
+.self-accuracy {
+  fill: #3b82f6;
+  fill-opacity: 0.12;
+  stroke: #3b82f6;
+  stroke-opacity: 0.5;
+  stroke-width: 1;
+}
+
+/* Popups (static/app.js's popupLabel). */
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+
+.leaflet-popup-content {
+  margin: 0.75rem 0.9rem;
+  font-family: var(--font-body);
+  line-height: 1.4;
+}
+
+.leaflet-container a.leaflet-popup-close-button {
+  color: var(--text-muted);
+}
+
+.map-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 11rem;
+}
+
+.map-popup-title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding-right: 1rem;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+}
+
+.map-popup-dot {
+  flex: none;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+}
+
+.map-popup-sub,
+.map-popup-time span {
+  color: var(--text-muted);
+}
+
+.map-popup-sub,
+.map-popup-time {
+  font-size: 0.78rem;
+}
+
+.map-popup-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.map-popup-tags span {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-alt);
+  color: var(--text-muted);
+}
+
+.map-popup-coords {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin: 0.15rem 0 0;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  box-shadow: none;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.map-popup-coords:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--surface-alt);
+}
+
+.map-popup-coords.copied {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+/* Leaflet's zoom buttons and attribution, matched to the toolbar. */
+.leaflet-bar {
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-sm) !important;
+  box-shadow: var(--shadow-md) !important;
+  overflow: hidden;
+}
+
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  background: var(--surface);
+  color: var(--text);
+  border-bottom-color: var(--border);
+}
+
+.leaflet-bar a:hover {
+  background: var(--surface-alt);
+}
+
+.leaflet-container .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  color: var(--text-muted);
+  border-top-right-radius: var(--radius-sm);
+}
+
+.leaflet-control-attribution a {
+  color: var(--primary);
+}
+
+.leaflet-bottom.leaflet-right {
+  margin-bottom: 0.9rem;
+  margin-right: 0.15rem;
+}
+
+/* Dark map style: the regular OpenStreetMap tiles inverted and turned
+   back to their own hues (water stays blue, parks stay green), then dimmed
+   to sit on the Dracula background. */
+#map[data-tiles="dark"] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.88) saturate(0.7);
+}
+
+@media (max-width: 640px) {
+  #map {
+    height: 70vh;
+  }
+
+  .map-panel {
+    width: calc(100% - 4.5rem);
+  }
+}
+
+/* "Report a tracker here" popup (right-click on the map, static/app.js). */
+.owner-report-form select,
+.owner-report-form input[type="number"] {
+  width: 100%;
+  font-size: var(--font-size-sm);
+}
+
+.owner-report-acc {
+  margin: 0;
+  font-size: 0.78rem;
+}
+
+.owner-report-form button {
+  margin-top: 0.2rem;
+}
+
+.owner-report-result {
+  font-size: 0.78rem;
+}
+
+.owner-report-result.is-ok {
+  color: var(--success);
+}
+
+.owner-report-result.is-error {
+  color: var(--danger);
 }

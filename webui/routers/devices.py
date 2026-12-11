@@ -5,7 +5,17 @@ from fastapi import APIRouter, Request
 
 from NovaApi.ListDevices.nbe_list_devices import request_device_list
 from ProtoDecoders.decoder import get_device_details, parse_device_list_protobuf
-from webui import demo_data, demo_mode, device_location_store, scheduler, staleness
+from webui import (
+    apple_findmy,
+    crypto_status,
+    demo_data,
+    demo_mode,
+    device_location_store,
+    device_stats,
+    lost_mode,
+    scheduler,
+    staleness,
+)
 from webui.auth_state import is_logged_in
 from webui.deps import run_blocking
 from webui.device_list_cache import device_list_cache
@@ -134,6 +144,13 @@ async def get_devices() -> list[dict]:
             return get_device_details(parse_device_list_protobuf(result_hex))
 
         device_details = await run_blocking(device_list_cache.get_or_fetch, _fetch)
+    if demo_mode.is_demo_mode() or demo_mode.devices_placeholder_active():
+        apple_keys = {}
+    else:
+        # Tags only on Apple's network (webui/apple_findmy.py) aren't in
+        # Google's list.
+        device_details = [*device_details, *apple_findmy.extra_device_details()]
+        apple_keys = apple_findmy.all_keys()
 
     devices = []
     for detail in device_details:
@@ -159,6 +176,13 @@ async def get_devices() -> list[dict]:
         # - "Owner only" for the common case (just your own account, isOwner
         # true) rather than listing yourself back to yourself.
         shared_with = [a["email"] for a in detail["access"] if not a["this_account"]]
+        # The phone's own battery/Wi-Fi/SIM answer, carried on every
+        # location of its last locate (see webui/deps.py's with_phone_status).
+        phone_status = None
+        for loc in last_locations or []:
+            if any(loc.get(k) is not None for k in ("battery_pct", "wifi_ssid", "sim_name")):
+                phone_status = {k: loc.get(k) for k in ("battery_pct", "wifi_ssid", "sim_name")}
+                break
         # Quiet freshness chip (webui/staleness.py's display_status) - not
         # this device's opt-in alerting status (most devices never configure
         # that, see default_staleness), just "how old is the newest ping".
@@ -190,6 +214,10 @@ async def get_devices() -> list[dict]:
                 datetime.fromtimestamp(last["fetched_at"]).strftime("%Y-%m-%d %H:%M:%S") if last else None
             ),
             "last_seen_str": datetime.fromtimestamp(last_seen).strftime("%Y-%m-%d %H:%M:%S") if last_seen else None,
+            # Raw epoch seconds for the table view's sort keys (see
+            # devices/_rows.html's data-sort-value).
+            "last_seen_ts": last_seen,
+            "last_fetched_at_ts": last["fetched_at"] if last else None,
             "next_poll_str": next_poll.strftime("%Y-%m-%d %H:%M:%S") if next_poll else None,
             # Raw epoch seconds alongside the formatted string above, for the
             # live countdown static/app.js ticks down client-side (see
@@ -214,13 +242,37 @@ async def get_devices() -> list[dict]:
                 if detail["registered_at"] else None
             ),
             "shared_with": shared_with,
+            "phone_status": phone_status,
+            "crypto": crypto_status.chip(canonic_id),
+            # Which networks this tag is found on (Apple key: webui/apple_findmy.py).
+            "networks": detail.get("networks") or (["google", "apple"] if canonic_id in apple_keys else ["google"]),
+            "stats": device_stats.get(canonic_id),
+            "lost_mode": bool(detail.get("lost_mode")),
+            "lost_contact": lost_mode.device_contact_override(canonic_id) or {},
+            "key_rotation_needed": bool(detail.get("key_rotation_needed")),
+            "is_shared": bool(detail.get("is_shared")),
+            "ringing_volume": detail.get("ringing_volume"),
+            "ringing_volume_supported": bool(detail.get("ringing_volume_supported")),
+            "components": detail.get("components") or [],
         })
     return devices
 
 
+DEVICES_VIEW_COOKIE = "devices_view"
+
+
+def _devices_view(request: Request) -> str:
+    """Cards or table, as last picked with the switch in devices/list.html -
+    a cookie (set client-side there) rather than localStorage, so every
+    server render of the fragment, including the ones a Refresh or an Alerts
+    save triggers, comes back in the same view. Anything unexpected falls
+    back to cards."""
+    return "table" if request.cookies.get(DEVICES_VIEW_COOKIE) == "table" else "cards"
+
+
 @router.get("/")
 async def index(request: Request):
-    return templates.TemplateResponse(request, "devices/list.html", {})
+    return templates.TemplateResponse(request, "devices/list.html", {"devices_view": _devices_view(request)})
 
 
 def _map_devices_json(devices: list[dict]) -> str:
@@ -234,6 +286,7 @@ def _map_devices_json(devices: list[dict]) -> str:
             "canonic_id": d["canonic_id"],
             "name": d["name"],
             "alias": d["alias"],
+            "is_phone": d["is_phone"],
             "locations": d["last_locations"] or [],
         }
         for d in devices
@@ -243,6 +296,12 @@ def _map_devices_json(devices: list[dict]) -> str:
 
 @router.get("/devices/table")
 async def devices_table(request: Request):
+    return await render_devices_table(request)
+
+
+async def render_devices_table(request: Request, flash: dict | None = None):
+    """The fragment itself, with an optional one-off notice on top (e.g. the
+    outcome of a Manage action, see webui/routers/manage.py)."""
     # devices_placeholder_active() (see webui/demo_mode.py) deliberately does
     # NOT flow through is_logged_in() - it's the "no account yet" case, not
     # "logged in" - so it needs its own clause here rather than relying on
@@ -254,9 +313,14 @@ async def devices_table(request: Request):
         request, "devices/_table.html", {
             "devices": devices,
             "map_devices_json": _map_devices_json(devices),
+            "devices_view": _devices_view(request),
             "duration_presets": staleness.DURATION_PRESETS,
             "duration_preset_values": staleness.DURATION_PRESET_VALUES,
             "repeat_off": staleness.REPEAT_OFF,
+            "stat_fields": device_stats.FIELDS,
+            "flash": flash,
+            "apple_pending": [] if demo_mode.is_demo_mode() else apple_findmy.pending_keys(),
+            "lost_contact_default": lost_mode.default_contact(),
         }
     )
 
@@ -271,6 +335,14 @@ async def devices_refresh(request: Request):
     same table a plain page load would, now forced to actually hit Google
     instead of serving the cached list."""
     device_list_cache.invalidate()
+    return await devices_table(request)
+
+
+@router.post("/devices/{canonic_id}/stats/reset")
+async def reset_device_stats(request: Request, canonic_id: str):
+    if not is_logged_in() and not demo_mode.devices_placeholder_active():
+        return templates.TemplateResponse(request, "_not_signed_in.html", {})
+    device_stats.reset(canonic_id)
     return await devices_table(request)
 
 

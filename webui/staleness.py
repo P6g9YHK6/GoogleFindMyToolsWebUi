@@ -27,10 +27,14 @@ import logging
 import re
 import time
 
-from webui import config, device_location_store
+from webui import config, device_location_store, settings_store
 from webui.forwarders import config_store, latest_values_store
 
 logger = logging.getLogger("webui.staleness")
+
+# Whether the general outage warning is currently raised. In memory only: a
+# restart during an outage just sends the warning once more.
+_general_outage_active = False
 
 _TOKEN_RE = re.compile(r"\{\{(\w+)\}\}")
 
@@ -251,6 +255,47 @@ def sweep_once(now: float | None = None):
         if device_cfg.get("endpoints"):
             continue
         check_device(canonic_id, device_cfg, now=now)
+    check_general_outage(devices, now=now)
+
+
+def check_general_outage(devices: dict | None = None, now: float | None = None):
+    """Warns once when no polled tracker has a fix newer than the App
+    Settings' general_outage_hours, and once more when one shows up again.
+    Only devices with endpoints count: they're the ones scheduler.py
+    actually polls, so a never-polled device can't make it look like an
+    outage. A device that was never located is ignored, same as
+    compute_status."""
+    global _general_outage_active
+    now = time.time() if now is None else now
+    threshold_s = float(settings_store.load().get("general_outage_hours") or 0) * 3600
+    if threshold_s <= 0:
+        _general_outage_active = False
+        return
+
+    devices = config_store.all_devices() if devices is None else devices
+    newest_time, newest_name = None, ""
+    for canonic_id, device_cfg in devices.items():
+        if not device_cfg.get("endpoints"):
+            continue
+        fix_time = _newest_fix_time(canonic_id)
+        if fix_time is not None and (newest_time is None or fix_time > newest_time):
+            newest_time = fix_time
+            newest_name = device_cfg.get("display_name") or device_cfg.get("google_name") or canonic_id
+    if newest_time is None:
+        return
+
+    age_s = now - newest_time
+    if age_s > threshold_s:
+        if not _general_outage_active:
+            logger.warning(
+                "No tracker has reported a new location in over %s (newest: %s, %s ago). "
+                "Possible Google-side outage.",
+                format_duration(threshold_s), newest_name, format_duration(age_s),
+            )
+            _general_outage_active = True
+    elif _general_outage_active:
+        logger.warning("Trackers are reporting again after a general outage (%s just reported)", newest_name)
+        _general_outage_active = False
 
 
 async def sweep_loop():

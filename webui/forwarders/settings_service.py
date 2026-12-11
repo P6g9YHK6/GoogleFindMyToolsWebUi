@@ -14,10 +14,17 @@ from starlette.datastructures import FormData
 
 from NovaApi.ListDevices.nbe_list_devices import request_device_list
 from ProtoDecoders.decoder import get_device_details, parse_device_list_protobuf
-from webui import demo_data, demo_mode, device_location_store, scheduler
+from webui import apple_findmy, demo_data, demo_mode, device_location_store, scheduler
 from webui.deps import run_blocking
 from webui.device_list_cache import device_list_cache
-from webui.forwarders import build_context, config_store, device_label_variables, latest_values_store, policy
+from webui.forwarders import (
+    build_context,
+    config_store,
+    device_label_variables,
+    latest_values_store,
+    policy,
+    variable_groups,
+)
 from webui.routers.devices import device_type_plain_label
 
 
@@ -87,6 +94,7 @@ async def rows(overrides: dict[str, dict] | None = None, saved_id: str | None = 
         # device_list_cache slot, so both have to ask for the same shape,
         # even though only name/canonic_id are actually used below.
         device_details = await run_blocking(device_list_cache.get_or_fetch, _fetch)
+        device_details = [*device_details, *apple_findmy.extra_device_details()]
     devices = config_store.all_devices()
 
     result = []
@@ -129,6 +137,7 @@ async def rows(overrides: dict[str, dict] | None = None, saved_id: str | None = 
             "save_error": save_error,
             "saved": canonic_id == saved_id,
             "label_variables": device_label_variables(device_cfg.get("device_meta")),
+            "variable_groups": variable_groups(device_cfg.get("device_meta")),
             "preview_values_json": preview_values_json_for(canonic_id, google_name, device_cfg.get("device_meta")),
         })
     return result
@@ -151,6 +160,7 @@ async def row(canonic_id: str, overrides: dict[str, dict] | None = None, saved: 
             "save_error": fallback.get("error"),
             "saved": saved,
             "label_variables": device_label_variables(fallback_config.get("device_meta")),
+            "variable_groups": variable_groups(fallback_config.get("device_meta")),
             "preview_values_json": preview_values_json_for(canonic_id, "", fallback_config.get("device_meta")),
         },
     )
@@ -265,6 +275,10 @@ def parse_endpoints_form(form: FormData, existing_endpoints: list[dict]) -> tupl
         if not cron_expr or not croniter.is_valid(cron_expr):
             errors.append(f"Endpoint {len(endpoints) + 1}: \"{cron_expr}\" is not a valid cron expression")
         entry["cron"] = cron_expr or scheduler.DEFAULT_CRON
+
+        # "normal" is the default and isn't persisted.
+        if field("locate_mode", "normal") == "advanced":
+            entry["locate_mode"] = "advanced"
 
         if field("skip_if_close", "0") == "1":
             entry["skip_if_close"] = True

@@ -1,13 +1,12 @@
-from collections.abc import Callable
 from itertools import zip_longest
-from typing import Any
 
 import yaml
 from fastapi import APIRouter, Form, Request
 
 from Auth.fcm_receiver import FcmReceiver
 from Auth.token_cache import clear_all_cached_values, get_cached_value
-from webui import browser_provisioning, demo_data, demo_mode, notify, settings_store
+from SpotApi.identity_key import clear_identity_key_cache
+from webui import browser_provisioning, demo_data, demo_mode, notify, settings_registry, settings_store
 from webui.auth_state import is_logged_in
 from webui.deps import query_gate
 from webui.templating import templates
@@ -100,15 +99,6 @@ def _parse_semantic_map_form(form) -> dict:
     return result
 
 
-_APP_SETTINGS_SCHEMA: dict[str, Callable[[Any], Any]] = {
-    "query_throttle_max": int,
-    "query_throttle_window_s": float,
-    "query_min_spread_s": float,
-    "apprise_urls": str,
-    "apprise_notify_level": str,
-    "semantic_location_map": _to_semantic_map,
-}
-
 router = APIRouter()
 
 # Every credential the sign-in flow can produce - shown as a per-key present/
@@ -146,99 +136,138 @@ def _auth_status() -> dict:
 @router.get("/auth")
 async def auth_page(request: Request):
     return templates.TemplateResponse(request, "auth/login.html", {
-        "status": _auth_status(),
-        "app_settings": settings_store.load(),
+        "status": _auth_status(), **_settings_context(),
     })
+
+
+def _settings_context(saved: bool = False, restart_needed: list[str] | None = None,
+                      error: str | None = None) -> dict:
+    """What auth/_app_settings.html renders: every setting by section, with
+    its value and where it comes from (settings_registry.describe)."""
+    rows = settings_registry.describe()
+    sections = [(name, [r for r in rows if r["setting"].section == name]) for name in settings_registry.SECTIONS]
+    return {
+        "settings_sections": sections, "app_settings": settings_store.load(),
+        "secret_mask": settings_registry.SECRET_MASK,
+        "saved": saved, "restart_needed": restart_needed or [], "settings_error": error,
+    }
+
+
+def _values_from_form(form) -> tuple[dict, list[str]]:
+    """The posted Config page form as typed values, env-set settings left
+    out (their fields are disabled anyway). An empty secret field keeps the
+    stored secret unless its Clear box is ticked."""
+    values: dict = {}
+    errors = []
+    for setting in settings_registry.SETTINGS:
+        key = setting.key
+        if settings_registry.env_locked(key):
+            continue
+        if key == "semantic_location_map":
+            values[key] = _parse_semantic_map_form(form)
+            continue
+        if setting.type == "bool":
+            values[key] = form.get(key) == "1"
+            continue
+        raw = form.get(key)
+        if raw is None:
+            continue
+        if setting.secret and str(raw) == "":
+            if form.get(f"clear_{key}") == "1":
+                values[key] = ""
+            continue
+        try:
+            values[key] = settings_registry.parse(setting, raw)
+        except ValueError as e:
+            errors.append(str(e))
+    return values, errors
+
+
+def _apply_app_settings(values: dict) -> list[str]:
+    restart_needed = settings_store.save(values)
+    # Apprise and the query throttle read their settings on every use, so a
+    # save takes effect right away - no restart needed for either.
+    notify.configure_apprise_logging(env=settings_store.apprise_env())
+    return restart_needed
 
 
 @router.post("/auth/settings")
-async def save_app_settings(
-    request: Request,
-    query_throttle_max: int = Form(...),
-    query_throttle_window_s: float = Form(...),
-    query_min_spread_s: float = Form(...),
-    apprise_urls: str = Form(""),
-    apprise_notify_level: str = Form("WARNING"),
-):
-    # The semantic-name/lat/lon rows are a dynamic, variable-length table
-    # (see auth/_app_settings.html) - posted as parallel
-    # semantic_name[]/semantic_lat[]/semantic_lon[] lists, so they're read
-    # straight off the raw form rather than as individual Form(...) params
-    # like everything else above (same reason
-    # webui/forwarders/settings_service.py's endpoint headers/blocked
-    # statuses go through raw form parsing instead).
+async def save_app_settings(request: Request):
     form = await request.form()
-    app_settings = {
-        "query_throttle_max": query_throttle_max,
-        "query_throttle_window_s": query_throttle_window_s,
-        "query_min_spread_s": query_min_spread_s,
-        "apprise_urls": apprise_urls,
-        "apprise_notify_level": apprise_notify_level,
-        "semantic_location_map": _parse_semantic_map_form(form),
-    }
-    _apply_app_settings(app_settings)
-
-    return templates.TemplateResponse(request, "auth/_app_settings.html", {
-        "app_settings": app_settings,
-        "saved": True,
-    })
+    values, errors = _values_from_form(form)
+    if errors:
+        return templates.TemplateResponse(request, "auth/_app_settings.html",
+                                          _settings_context(error="; ".join(errors)))
+    restart_needed = _apply_app_settings(values)
+    return templates.TemplateResponse(request, "auth/_app_settings.html",
+                                      _settings_context(saved=True, restart_needed=restart_needed))
 
 
-def _apply_app_settings(app_settings: dict):
-    settings_store.save(app_settings)
-    # Apply the (possibly new) Apprise settings immediately, same as the
-    # throttle settings take effect on QueryGate's very next wait_turn() call
-    # - no restart needed for either.
-    notify.configure_apprise_logging(env=settings_store.apprise_env())
+def _yaml_text() -> str:
+    """Every setting not set by an env var, secrets masked; env-set ones are
+    listed in a comment header since editing them here would do nothing."""
+    current = settings_store.load()
+    editable, locked = {}, []
+    for setting in settings_registry.SETTINGS:
+        value = current[setting.key]
+        if setting.secret and value:
+            value = settings_registry.SECRET_MASK
+        if settings_registry.env_locked(setting.key):
+            locked.append(f"#   {setting.key}: set by {setting.env}")
+        else:
+            editable[setting.key] = value
+    header = ["# Settings set by an environment variable (those always win, so they're not editable here):",
+              *locked, ""] if locked else []
+    return "\n".join(header) + yaml.safe_dump(editable, sort_keys=False, allow_unicode=True)
 
 
-def _validate_app_settings(parsed) -> dict:
+def _values_from_yaml(parsed) -> dict:
+    """A YAML edit as typed values. A key left out goes back to its default;
+    a masked secret keeps the stored one; an unknown key is an error."""
     if not isinstance(parsed, dict):
         raise ValueError("must be a mapping, not a list or a bare value")
-    result = {}
-    for key, caster in _APP_SETTINGS_SCHEMA.items():
+    unknown = [k for k in parsed if k not in settings_registry.BY_KEY]
+    if unknown:
+        raise ValueError(f"unknown setting {unknown[0]!r}")
+    values = {}
+    for setting in settings_registry.SETTINGS:
+        key = setting.key
+        if settings_registry.env_locked(key):
+            continue
         if key not in parsed:
-            raise ValueError(f"missing key {key!r}")
-        try:
-            result[key] = caster(parsed[key])
-        except (TypeError, ValueError):
-            raise ValueError(f"{key!r} must be a {caster.__name__}") from None
-    return result
+            values[key] = setting.default
+            continue
+        raw = parsed[key]
+        if setting.secret and raw == settings_registry.SECRET_MASK:
+            continue
+        values[key] = _to_semantic_map(raw) if key == "semantic_location_map" else settings_registry.parse(setting, raw)
+    return values
 
 
 @router.get("/auth/settings")
 async def app_settings_form_route(request: Request):
     """Re-renders just the structured form - the "Edit as form" button's
     target when switching back out of the YAML view below."""
-    return templates.TemplateResponse(request, "auth/_app_settings.html", {
-        "app_settings": settings_store.load(),
-    })
+    return templates.TemplateResponse(request, "auth/_app_settings.html", _settings_context())
 
 
 @router.get("/auth/settings/yaml")
 async def app_settings_yaml_route(request: Request):
-    yaml_text = yaml.safe_dump(settings_store.load(), sort_keys=False, allow_unicode=True)
-    return templates.TemplateResponse(request, "auth/_app_settings_yaml.html", {
-        "yaml_text": yaml_text,
-    })
+    return templates.TemplateResponse(request, "auth/_app_settings_yaml.html", {"yaml_text": _yaml_text()})
 
 
 @router.post("/auth/settings/yaml")
 async def save_app_settings_yaml_route(request: Request, yaml_text: str = Form(...)):
     try:
-        app_settings = _validate_app_settings(yaml.safe_load(yaml_text))
-    except (yaml.YAMLError, ValueError) as e:
+        values = _values_from_yaml(yaml.safe_load(yaml_text))
+    except (yaml.YAMLError, ValueError, TypeError) as e:
         return templates.TemplateResponse(request, "auth/_app_settings_yaml.html", {
             "yaml_text": yaml_text,
             "error": f"Invalid YAML: {e}",
         })
-
-    _apply_app_settings(app_settings)
-
-    return templates.TemplateResponse(request, "auth/_app_settings.html", {
-        "app_settings": app_settings,
-        "saved": True,
-    })
+    restart_needed = _apply_app_settings(values)
+    return templates.TemplateResponse(request, "auth/_app_settings.html",
+                                      _settings_context(saved=True, restart_needed=restart_needed))
 
 
 @router.get("/auth/queue")
@@ -290,6 +319,8 @@ async def auth_clear(request: Request):
     # never does, with no error either time). Reset it too so a fresh sign-in
     # right after this button actually starts clean.
     FcmReceiver().clear()
+    # Decrypted tracker keys belong to the account that was just cleared.
+    clear_identity_key_cache()
     return templates.TemplateResponse(request, "auth/_status.html", {
         "status": _auth_status(),
     })

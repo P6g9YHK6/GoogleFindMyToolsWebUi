@@ -58,9 +58,26 @@ message GcmCloudMessagingIdProtobuf {
 }
 
 message ExecuteActionType {
+  // Phone actions, addressed by Android ID (ExecuteActionScope.phone) -
+  // field numbers from the GoogleFindMy-HA integration's captures
+  // (2026-11): 1 rings the phone, 4 asks it for its status and location,
+  // 5 stops the ring.
+  ExecuteActionPhoneAction phoneRing = 1;
+  ExecuteActionPhoneLocate phoneLocate = 4;
+  ExecuteActionPhoneAction phoneStopRing = 5;
   ExecuteActionLocateTrackerType locateTracker = 30;
   ExecuteActionSoundType startSound = 31;
   ExecuteActionSoundType stopSound = 32;
+}
+
+message ExecuteActionPhoneAction {
+}
+
+message ExecuteActionPhoneLocate {
+  // 16 random bytes, new per request. The phone encrypts its location in
+  // the answer (DeviceHardwareInfo.encryptedLocation) with them as an
+  // AES-128-CBC key.
+  bytes key = 1;
 }
 
 message ExecuteActionLocateTrackerType {
@@ -88,6 +105,7 @@ enum DeviceComponent {
 }
 
 message ExecuteActionScope {
+    PhoneInformation phone = 1;
     DeviceType type = 2;
     ExecuteActionDeviceIdentifier device = 3;
 }
@@ -126,6 +144,48 @@ message DeviceHardwareInfo {
   // device's real-time push-channel data at the same moment - not just
   // inferred from shape.
   Time lastSeenTime = 10;
+  // Only in the push answering a phone locate (ExecuteActionPhoneLocate).
+  PhoneWifiInformation wifi = 30;
+  PhoneSimInformation sim = 31;
+  PhoneBatteryInformation battery = 32;
+  PhoneLocationEnvelope encryptedLocation = 36;
+}
+
+message PhoneWifiInformation {
+  // Name of the connected Wi-Fi network, in double quotes, or Android's
+  // "<unknown ssid>" placeholder when not connected.
+  bytes ssid = 1;
+}
+
+message PhoneSimInformation {
+  // User-defined name of SIM 1 as shown on the phone.
+  bytes displayName = 1;
+}
+
+message PhoneBatteryInformation {
+  // Percent. proto3 drops 0, so 0% and "not reported" look the same.
+  uint64 level = 1;
+}
+
+message PhoneLocationEnvelope {
+  PhoneLocationCipher encrypted = 2;
+  Time time = 4;
+}
+
+message PhoneLocationCipher {
+  bytes ciphertext = 1;
+  bytes iv = 2;
+}
+
+// Decrypted PhoneLocationCipher.ciphertext (AES-128-CBC, PKCS7).
+message PhoneLocationPlaintext {
+  PhoneLocationPosition position = 1;
+  float accuracyMeters = 2;
+}
+
+message PhoneLocationPosition {
+  double latitude = 1;
+  double longitude = 2;
 }
 
 message ImageInformation {
@@ -145,6 +205,9 @@ enum IdentifierInformationType {
 }
 
 message PhoneInformation {
+  // The phone's Android ID (62-bit, GSF id shape). Phone actions address
+  // the phone by this, not by canonic id.
+  uint64 androidId = 1;
   CanonicIds canonicIds = 2;
 }
 
@@ -164,15 +227,48 @@ message DeviceInformation {
 
 message DeviceTypeInformation {
   SpotDeviceType deviceType = 2;
+  // 9/12/13 from leonboe1/Spot, 15 measured by the GoogleFindMy-HA
+  // integration on Pixel Buds (one entry per part: left, right, case).
+  repeated DeviceComponentInformation deviceComponentsInformation = 9;
+  DeviceDescription.ContactInfo contactInfo = 12;
+  DeviceDescription.RingingVolume ringingVolume = 13;
+  repeated DeviceComponentDetail componentDetails = 15;
+}
+
+message DeviceComponentDetail {
+  DeviceComponent component = 1;
+  DeviceComponentInformation detail = 2;
 }
 
 message DeviceRegistration {
   DeviceTypeInformation deviceTypeInformation = 2;
+  // 14/29/32: names and meaning from leonboe1/Spot (the iOS client), as
+  // carried over by the GoogleFindMy-HA integration - not confirmed by an
+  // observation of our own yet.
+  DeviceCapabilities capabilities = 11;
+  bool isShared = 14;
   EncryptedUserSecrets encryptedUserSecrets = 19;
   string manufacturer = 20;
   string fastPairModelId = 21;
   int32 pairDate = 23;
+  KeyRotationInformation keyRotationInformation = 29;
+  LostModeInformation lostModeInformation = 32;
   string model = 34;
+
+  message KeyRotationInformation {
+    repeated RotatedEIK rotatedEIKs = 2;
+    bool keyRotationNeeded = 3;
+
+    message RotatedEIK {
+      bytes encryptedEIK = 1;
+      Time creationDate = 8;
+      Time rotationRequestDate = 9;
+    }
+  }
+
+  message LostModeInformation {
+    bool lostModeEnabled = 2;
+  }
 }
 
 message EncryptedUserSecrets {
@@ -184,7 +280,18 @@ message EncryptedUserSecrets {
 }
 
 message LocationInformation {
+  // Sound acknowledgements (measured by the GoogleFindMy-HA integration,
+  // 2026-12): a start is answered in field 1, a stop - or a start the
+  // tracker didn't carry out - in field 2.
+  SoundActionStatus soundStarted = 1;
+  SoundActionStatus soundStoppedOrFailed = 2;
   LocationsAndTimestampsWrapper reports = 3;
+}
+
+message SoundActionStatus {
+  optional bytes accepted = 1;  // Google took the request
+  optional bytes failure = 2;
+  optional bytes executed = 3;  // the tracker carried it out
 }
 
 message LocationsAndTimestampsWrapper {
@@ -305,6 +412,7 @@ message UploadPrecomputedPublicKeyIdsRequest {
 
 message DeviceCapabilities {
     bool isAdvertising = 1;
+    bool ringingVolumeSupported = 4;
     int32 capableComponents = 5;
     int32 trackableComponents = 6;
 }
@@ -313,8 +421,117 @@ message DeviceDescription {
     string userDefinedName = 1;
     SpotDeviceType deviceType = 2;
     repeated DeviceComponentInformation deviceComponentsInformation = 9;
+    ContactInfo contactInfo = 12;
+    RingingVolume ringingVolume = 13;
+
+    // Shown to whoever finds the tracker while it's in lost mode.
+    message ContactInfo {
+        string phoneNumber = 1;
+        string infoMessage = 2;
+        string email = 4;
+    }
+
+    enum RingingVolume {
+        FACTORY_DEFAULT = 0;
+        LOW = 1;
+        MEDIUM = 2;
+        HIGH = 3;
+    }
 }
 
 message DeviceComponentInformation {
     string imageUrl = 1;
+    DeviceComponent deviceComponent = 2;
+}
+// Spot write API (SpotService/UpdateBleDevice, DeleteBleDevice,
+// GetScannedDeviceInfo, RotateBleDeviceKeys) - message layout from
+// leonboe1/Spot, the iOS Find Hub client.
+message UpdateBleDeviceRequest {
+    UpdateBleDeviceValue value = 1;
+    UpdateBleDeviceScope scope = 2;
+
+    message UpdateBleDeviceValue {
+        CanonicId canonicId = 1;
+        DeviceDescription description = 2;
+        EncryptedUserSecrets encryptedUserSecrets = 19;
+        LostModeValue lostMode = 32;
+
+        message LostModeValue {
+            bool enableLostMode = 1;
+        }
+    }
+
+    // Field mask of what the request changes, e.g. "lost_info.lost_state",
+    // "description" or "description.contact_info".
+    message UpdateBleDeviceScope {
+        string scope = 1;
+    }
+}
+
+message DeleteBleDeviceRequest {
+    CanonicId deviceToBeDeleted = 1;
+}
+
+message TrackerIdentifier {
+    bytes truncatedEid = 6;
+    bytes canonicDeviceId = 7;
+}
+
+message GetScannedDeviceInfoRequest {
+    TrackerIdentifier identifier = 1;
+    string languageTag = 3;  // e.g. "en-us"
+}
+
+message GetScannedDeviceInfoResponse {
+    int32 trackableComponent = 2;
+    string manufacturerName = 5;
+    repeated DeviceComponentInformation deviceComponentsInformation = 6;
+    string modelName = 9;
+    string disableTrackerInstructionsUrl = 10;
+    repeated string enableOwnerInformationModeInstructions = 12;
+}
+
+message RotateBleDeviceKeysRequest {
+    CanonicId canonicId = 1;
+    RotatedUserSecrets rotatedUserSecrets = 3;
+
+    message RotatedUserSecrets {
+        EncryptedUserSecrets encryptedUserSecrets = 1;
+        PublicKeyIdList publicKeyIdList = 2;
+        int32 pairDate = 3;
+        bytes ringKey = 4;
+        bytes recoveryKey = 5;
+        bytes unwantedTrackingKey = 6;
+    }
+}
+
+// SpotService/GetServicePublicKey - Google's key that uploaded reports are
+// encrypted to (ECIES on P-256), and SpotService/UploadOwnerScans. Layout
+// from leonboe1/Spot.
+message GooglePublicKeys {
+    EciesAeadHkdfPublicKeys eciesAeadHkdfPublicKeys = 1;
+
+    message EciesAeadHkdfPublicKeys {
+        repeated EciesAeadHkdfPublicKey keys = 2;
+
+        message EciesAeadHkdfPublicKey {
+            KeyInformation keyInformation = 1;
+            int32 keyIdentifier = 3;
+
+            message KeyInformation {
+                string name = 1;
+                KeyMaterial material = 2;
+
+                message KeyMaterial {
+                    bytes x = 3;
+                    bytes y = 4;
+                }
+            }
+        }
+    }
+}
+
+message UploadScansRequest {
+    bytes reportsEncryptedWithServerKey = 1;
+    string droidGuardResults = 2;
 }

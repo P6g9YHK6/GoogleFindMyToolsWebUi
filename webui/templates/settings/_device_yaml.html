@@ -24,12 +24,12 @@
        "From the location fix" section gives. Click-to-insert for the
        textarea below is wired in endpoint_fields.js alongside the form
        view's own chip handling. #}
-    <p class="field-hint">Available variables - click to insert into the YAML below (hover a chip for what it means):</p>
-    <div class="chip-row yaml-chip-row">
-      {% for name, description in builtin_variables_from_fix + (label_variables or []) + builtin_variables_from_app %}
-        <button type="button" class="chip" data-var="{{ name }}" title="{{ description }}">{{ '{{' }}{{ name }}{{ '}}' }}</button>
-      {% endfor %}
-    </div>
+    {% set groups = variable_groups_for_device or variable_groups(none) %}
+    {% set show_values = false %}
+    <details class="var-yaml">
+      <summary>Variables</summary>
+      {% include "settings/_variables.html" %}
+    </details>
 
     <label>YAML
       <textarea name="yaml_text" rows="16" class="templatable url-input yaml-editor" spellcheck="false">{{ yaml_text }}</textarea>

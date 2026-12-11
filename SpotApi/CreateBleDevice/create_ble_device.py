@@ -7,7 +7,7 @@ import logging
 import secrets
 import time
 
-from FMDNCrypto.eid_generator import ROTATION_PERIOD, generate_eid
+from FMDNCrypto.eid_generator import ROTATION_PERIOD, flags_xor_mask, generate_eid
 from FMDNCrypto.key_derivation import FMDNOwnerOperations
 from KeyBackup.cloud_key_decryptor import encrypt_aes_gcm
 from ProtoDecoders.DeviceUpdate_pb2 import (
@@ -117,6 +117,10 @@ def register_esp32(
 
     return {
         "eid_hex": eid.hex(),
+        # Lets a firmware build encode the hashed flags byte (battery level,
+        # unwanted tracking mode) the way receivers expect - one byte of a
+        # hash, says nothing about the key itself.
+        "flags_mask": flags_xor_mask(eik, 0),
         "advertisement_key": eid.hex(),
         "pair_date": pair_date,
     }

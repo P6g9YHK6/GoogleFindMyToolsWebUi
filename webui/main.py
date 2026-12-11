@@ -18,6 +18,7 @@ from webui import (
     firmware_build,
     log_capture,
     notify,
+    push_watch,
     scheduler,
     settings_store,
     staleness,
@@ -26,16 +27,20 @@ from webui import (
 from webui.auth_middleware import BasicAuthMiddleware
 from webui.forwarders import config_store
 from webui.routers import (
+    apple,
     auth,
     debug_export,
     devices,
     firmware,
     locate,
     logs,
+    manage,
     metrics,
     register,
+    scout,
     settings,
     sound,
+    tools,
     vnc_proxy,
 )
 
@@ -67,6 +72,9 @@ async def lifespan(app: FastAPI):
         # and skipping both avoids a poll/sweep loop ticking forever against
         # fake data with nothing real to show for it.
         scheduler.start_all()
+        # Sound confirmations and pushes nobody here asked for (see
+        # webui/push_watch.py) - just a hook, opens no connection itself.
+        push_watch.install(asyncio.get_running_loop())
         # Independent of scheduler.start_all() above - see webui/staleness.py's
         # own docstring for why a device with no forwarding endpoints (never
         # polled by any of that module's per-device loops) still needs this.
@@ -100,6 +108,10 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 app.include_router(devices.router)
 app.include_router(locate.router)
 app.include_router(sound.router)
+app.include_router(manage.router)
+app.include_router(tools.router)
+app.include_router(scout.router)
+app.include_router(apple.router)
 app.include_router(register.router)
 app.include_router(firmware.router)
 app.include_router(auth.router)

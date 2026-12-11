@@ -6,6 +6,8 @@
 #include "nvs_flash.h"      // For NVS functions like nvs_flash_init
 #include "esp_err.h"        // For error handling
 #include "build_config.h"   // Per-build EID/name/power/interval - see that file
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 #define TAG "ESP_FMDN"
 
@@ -53,12 +55,74 @@ uint8_t adv_raw_data[31] = {
 };
 
 
+// FMDN hashed flags (byte 28 above): battery level in spec bits 5-6,
+// unwanted tracking mode in spec bit 7 (the spec numbers bits from the most
+// significant one), XORed with GFMT_FLAGS_XOR_MASK - a byte derived from the
+// tracker's key at registration, so only its owner can read them. Builds
+// without a mask leave the byte at 0, as before.
+#ifdef GFMT_FLAGS_XOR_MASK
+#define BATTERY_LEVEL_UNSUPPORTED 0
+#define BATTERY_LEVEL_NORMAL 1
+#define BATTERY_LEVEL_LOW 2
+#define BATTERY_LEVEL_CRITICAL 3
+
+// Returns one of the BATTERY_LEVEL_* values above. Fixed to the build
+// setting for now - replace with an ADC reading of the battery voltage on
+// boards wired for it.
+static uint8_t read_battery_level(void)
+{
+    return GFMT_BATTERY_LEVEL;
+}
+
+static uint8_t hashed_flags(void)
+{
+    uint8_t flags = (uint8_t)((read_battery_level() & 0x03) << 1);
+    if (GFMT_ADV_FRAME_TYPE == 0x41) {
+        flags |= 0x01;  // unwanted tracking mode
+    }
+    return flags ^ GFMT_FLAGS_XOR_MASK;
+}
+#endif
+
 // Function to convert a hex string into a byte array
 void hex_string_to_bytes(const char *hex, uint8_t *bytes, size_t len) {
     for (size_t i = 0; i < len; i++) {
         sscanf(hex + 2 * i, "%2hhx", &bytes[i]);
     }
 }
+
+#ifdef GFMT_APPLE_ADV_KEY
+// Apple Find My (OpenHaystack format): the 28-byte advertisement key is split
+// between the random static address (first 6 bytes, top two bits set) and
+// the manufacturer data below. Advertised in turns with the FMDN frame, each
+// for GFMT_NETWORK_SWITCH_MS.
+#ifndef GFMT_NETWORK_SWITCH_MS
+#define GFMT_NETWORK_SWITCH_MS 2000
+#endif
+
+static uint8_t apple_adv_data[31];
+static uint8_t apple_addr[6];   // most significant byte first
+
+static void build_apple_adv(void)
+{
+    uint8_t key[28];
+    hex_string_to_bytes(GFMT_APPLE_ADV_KEY, key, 28);
+
+    apple_addr[0] = key[0] | 0xC0;
+    memcpy(&apple_addr[1], &key[1], 5);
+
+    apple_adv_data[0] = 0x1e;   // Length
+    apple_adv_data[1] = 0xff;   // Manufacturer specific data
+    apple_adv_data[2] = 0x4c;   // Apple company id
+    apple_adv_data[3] = 0x00;
+    apple_adv_data[4] = 0x12;   // Offline finding
+    apple_adv_data[5] = 0x19;   // Offline finding data length
+    apple_adv_data[6] = 0x00;   // Status
+    memcpy(&apple_adv_data[7], &key[6], 22);
+    apple_adv_data[29] = key[0] >> 6;
+    apple_adv_data[30] = 0x00;  // Hint
+}
+#endif
 
 #if defined(CONFIG_IDF_TARGET_ESP32C3)
 // BLE advertising callback
@@ -74,24 +138,48 @@ static int ble_advertise_cb(struct ble_gap_event *event, void *arg)
     return 0;
 }
 
+static struct ble_gap_adv_params nimble_adv_params = {
+    .conn_mode = BLE_GAP_CONN_MODE_NON,
+    .disc_mode = BLE_GAP_DISC_MODE_GEN,
+    .itvl_min = GFMT_ADV_INTERVAL_UNITS,
+    .itvl_max = GFMT_ADV_INTERVAL_UNITS
+};
+
 // Set up and start advertising
 static void ble_start_advertising(uint8_t *adv_raw_data, size_t adv_raw_data_len)
 {
-    struct ble_gap_adv_params adv_params = {
-        .conn_mode = BLE_GAP_CONN_MODE_NON,
-        .disc_mode = BLE_GAP_DISC_MODE_GEN,
-        .itvl_min = GFMT_ADV_INTERVAL_UNITS,
-        .itvl_max = GFMT_ADV_INTERVAL_UNITS
-    };
-
-
     ble_gap_adv_set_data(adv_raw_data, adv_raw_data_len);
 
     // Start advertising
-    ble_gap_adv_start(BLE_OWN_ADDR_PUBLIC, NULL, BLE_HS_FOREVER, &adv_params, ble_advertise_cb, NULL);
-    
+    ble_gap_adv_start(BLE_OWN_ADDR_PUBLIC, NULL, BLE_HS_FOREVER, &nimble_adv_params, ble_advertise_cb, NULL);
+
     ESP_LOGI(TAG, "Started advertising");
 }
+
+#ifdef GFMT_APPLE_ADV_KEY
+static void alternate_networks_task(void *param)
+{
+    uint8_t addr_le[6];  // NimBLE takes addresses least significant byte first
+    for (int i = 0; i < 6; i++) {
+        addr_le[i] = apple_addr[5 - i];
+    }
+    ble_hs_id_set_rnd(addr_le);
+
+    bool apple = true;
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(GFMT_NETWORK_SWITCH_MS));
+        ble_gap_adv_stop();
+        if (apple) {
+            ble_gap_adv_set_data(apple_adv_data, sizeof(apple_adv_data));
+            ble_gap_adv_start(BLE_OWN_ADDR_RANDOM, NULL, BLE_HS_FOREVER, &nimble_adv_params, ble_advertise_cb, NULL);
+        } else {
+            ble_gap_adv_set_data(adv_raw_data, sizeof(adv_raw_data));
+            ble_gap_adv_start(BLE_OWN_ADDR_PUBLIC, NULL, BLE_HS_FOREVER, &nimble_adv_params, ble_advertise_cb, NULL);
+        }
+        apple = !apple;
+    }
+}
+#endif
 
 static void ble_host_task(void *param)
 {
@@ -110,6 +198,9 @@ static void on_sync(void)
     ble_start_advertising(adv_raw_data, sizeof(adv_raw_data));
     //print adv raw data
     ESP_LOGI(TAG, "adv_raw_data: %s", adv_raw_data);
+#ifdef GFMT_APPLE_ADV_KEY
+    xTaskCreate(alternate_networks_task, "alt_networks", 3072, NULL, 5, NULL);
+#endif
 }
 #endif
 
@@ -128,6 +219,12 @@ void app_main() {
     uint8_t eid_bytes[20];
     hex_string_to_bytes(GFMT_EID_STRING, eid_bytes, 20);
     memcpy(&adv_raw_data[8], eid_bytes, 20);
+#ifdef GFMT_FLAGS_XOR_MASK
+    adv_raw_data[28] = hashed_flags();
+#endif
+#ifdef GFMT_APPLE_ADV_KEY
+    build_apple_adv();
+#endif
 
     #if defined(CONFIG_IDF_TARGET_ESP32C3)
         ESP_LOGI(TAG, "Initializing BLE");
@@ -179,5 +276,28 @@ void app_main() {
         // Start advertising
         ESP_ERROR_CHECK(esp_ble_gap_start_advertising(&adv_params));
         ESP_LOGI(TAG, "BLE advertising started.");
+
+#ifdef GFMT_APPLE_ADV_KEY
+        // Take turns with the Apple advertisement from here on. Bluedroid
+        // applies each call asynchronously, so a short pause lets the stop,
+        // the new address and the new data land before advertising restarts.
+        bool apple = true;
+        for (;;) {
+            vTaskDelay(pdMS_TO_TICKS(GFMT_NETWORK_SWITCH_MS));
+            esp_ble_gap_stop_advertising();
+            vTaskDelay(pdMS_TO_TICKS(20));
+            if (apple) {
+                esp_ble_gap_set_rand_addr(apple_addr);
+                esp_ble_gap_config_adv_data_raw(apple_adv_data, sizeof(apple_adv_data));
+                adv_params.own_addr_type = BLE_ADDR_TYPE_RANDOM;
+            } else {
+                esp_ble_gap_config_adv_data_raw(adv_raw_data, sizeof(adv_raw_data));
+                adv_params.own_addr_type = BLE_ADDR_TYPE_PUBLIC;
+            }
+            vTaskDelay(pdMS_TO_TICKS(20));
+            esp_ble_gap_start_advertising(&adv_params);
+            apple = !apple;
+        }
+#endif
     #endif
 }

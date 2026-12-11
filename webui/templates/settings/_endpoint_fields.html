@@ -137,6 +137,15 @@
         <option value="" {% if cron_value not in cron_preset_values %}selected{% endif %}>Custom…</option>
       </select>
     </label>
+    <label>Request
+      <select name="ep-{{ idx }}-locate_mode">
+        <option value="normal" {% if endpoint.locate_mode != "advanced" %}selected{% endif %}>Normal: Google's stored reports</option>
+        <option value="advanced" {% if endpoint.locate_mode == "advanced" %}selected{% endif %}>Advanced: also ask the phone itself</option>
+      </select>
+    </label>
+    <p class="field-hint">Android phones only. Advanced also asks the phone for its battery, Wi-Fi network, SIM name
+       and its own fix ({{ '{{battery_pct}}' }}, {{ '{{wifi_ssid}}' }}, {{ '{{sim_name}}' }}) - the phone gets pinged
+       each time. Trackers ignore this.</p>
 
     <details class="cron-advanced" {% if cron_value not in cron_preset_values %}open{% endif %}>
       <summary>Advanced: custom cron schedule</summary>
@@ -168,29 +177,10 @@
   </div>
 
   <div class="endpoint-col-right">
-  <fieldset>
-    <legend>From the location fix</legend>
-    <p class="field-hint">Click a chip to insert it into whichever field you were last editing (hover a chip for what it means).</p>
-    <div class="chip-row">
-      {# The label_* chips (carrier/imei/etc) aren't in builtin_variables_from_fix
-         - they're phone-only fields, so unconditionally offering all five
-         regardless of device would just be five tokens that resolve to blank
-         on a non-phone tracker. row.label_variables (see webui/routers/
-         settings.py's device_label_variables) only offers the ones this
-         device actually has a real value for. #}
-      {% for name, description in builtin_variables_from_fix + (row.label_variables if row is defined else []) %}
-        <button type="button" class="chip" data-var="{{ name }}" title="{{ description }}">{{ '{{' }}{{ name }}{{ '}}' }}</button>
-      {% endfor %}
-    </div>
-  </fieldset>
-
-  <fieldset>
-    <legend>From this app</legend>
-    <div class="chip-row">
-      {% for name, description in builtin_variables_from_app %}
-        <button type="button" class="chip" data-var="{{ name }}" title="{{ description }}">{{ '{{' }}{{ name }}{{ '}}' }}</button>
-      {% endfor %}
-    </div>
+  <fieldset class="var-fieldset">
+    <legend>Variables</legend>
+    {% set groups = row.variable_groups if row is defined and row.variable_groups else variable_groups(none) %}
+    {% include "settings/_variables.html" %}
   </fieldset>
 
   <fieldset>
@@ -268,9 +258,9 @@
       <label class="checkbox-label">
         <input type="checkbox" class="skip-toggle" {% if endpoint.skip_if_not_own_report %}checked{% endif %}>
         <input type="hidden" name="ep-{{ idx }}-skip_if_not_own_report" value="{{ '1' if endpoint.skip_if_not_own_report else '0' }}">
-        Only send this tracker's own GPS reports
+        Only send reports from your own devices
       </label>
-      <p class="field-hint">Off by default: Google can also report crowdsourced fixes from other nearby devices seeing this tracker. Turn this on to only forward the tracker's own reports.</p>
+      <p class="field-hint">Off by default: most fixes come from other people's phones passing by (crowdsourced). Turn this on to only forward fixes reported by Android devices signed in to your own Google account.</p>
     </div>
 
     <div class="toggle-group">

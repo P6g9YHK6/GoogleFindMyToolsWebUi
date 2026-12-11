@@ -1,0 +1,233 @@
+{# The long per-device blocks (hardware Details, the Alerts form, the
+   Forwarding summary) - shared by the card view (devices/_cards.html) and
+   the table view's expandable detail row (devices/_rows.html), so both
+   views always offer exactly the same controls. #}
+{% from "devices/_macros.html" import duration_field with context %}
+{% if device.manufacturer or device.model or device.carrier or device.codename or device.registered_at_str or device.imei or device.shared_with or device.lost_mode or device.key_rotation_needed or device.is_shared or device.stats or device.components or device.ringing_volume %}
+  <details class="device-details"{% if sections_open %} open{% endif %}>
+    <summary title="Hardware info reported by Google for this device, and this app's locate counters">Details</summary>
+    <ul>
+      {% if device.manufacturer %}<li>Manufacturer: {{ device.manufacturer }}</li>{% endif %}
+      {% if device.model %}<li>Model: {{ device.model }}</li>{% endif %}
+      {% if device.carrier %}<li>Carrier: {{ device.carrier }}</li>{% endif %}
+      {% if device.codename %}<li>Codename: {{ device.codename }}</li>{% endif %}
+      {% if device.registered_at_str %}<li>Registered: {{ device.registered_at_str }}</li>{% endif %}
+      {% if device.imei %}<li>IMEI: {{ device.imei }}</li>{% endif %}
+      {% if device.shared_with %}<li>Shared with: {{ device.shared_with | join(", ") }}</li>{% endif %}
+      {% if device.is_shared and not device.shared_with %}<li>Shared tracker</li>{% endif %}
+      {% if device.lost_mode %}<li>Lost mode: on</li>{% endif %}
+      {% if device.key_rotation_needed %}<li>Key rotation: needed</li>{% endif %}
+      {% if device.ringing_volume %}<li>Ringing volume: {{ device.ringing_volume | replace("_", " ") | lower }}</li>{% endif %}
+    </ul>
+    {% if device.components %}
+      {# Earbuds and other multi-part devices: each part rings on its own. #}
+      <div class="device-parts">
+        {% for part in device.components %}
+          <div class="device-part">
+            {% if part.image_url %}<img src="{{ part.image_url }}" alt="" loading="lazy">{% endif %}
+            <span>{{ part.component | capitalize }}</span>
+            <button type="button" class="btn-icon" title="Play a sound on the {{ part.component }} part"
+                    hx-post="/devices/{{ device.canonic_id }}/sound/start?component={{ part.component_id }}"
+                    hx-target="#sound-status-{{ device.canonic_id }}" hx-swap="innerHTML"><svg class="icon icon-sm"><use href="#i-volume"/></svg></button>
+            <button type="button" class="btn-icon" title="Stop the sound on the {{ part.component }} part"
+                    hx-post="/devices/{{ device.canonic_id }}/sound/stop?component={{ part.component_id }}"
+                    hx-target="#sound-status-{{ device.canonic_id }}" hx-swap="innerHTML"><svg class="icon icon-sm"><use href="#i-mute"/></svg></button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% if device.stats %}
+      <div class="device-stats" title="Counted by this app since {{ ping_time(device.stats.since) }}">
+        <dl>
+          {% for key, label in stat_fields %}
+            <div><dt>{{ label }}</dt><dd>{{ device.stats[key] | default(0) }}</dd></div>
+          {% endfor %}
+        </dl>
+        <button type="button" class="btn-secondary btn-small" hx-post="/devices/{{ device.canonic_id }}/stats/reset"
+                hx-target="#device-table" hx-swap="innerHTML">Reset counters</button>
+      </div>
+    {% endif %}
+  </details>
+{% endif %}
+
+<details class="device-alerts"{% if sections_open %} open{% endif %} title="Per-device alerting - separate from the Fresh/Stale chip above, and off by default until configured below">
+  <summary>Alerts
+    <span class="staleness-status">
+      {% set astat = device.alerts_status %}
+      {% if astat.enabled %}
+        {% if astat.muted %}
+          <span class="log-skipped" title="Tracking is on, but the stale alert and the recovery notice are both silenced">Muted</span>
+        {% elif not astat.has_data %}
+          <span class="log-skipped" title="This device has never reported a location, so there's nothing to compare against its threshold yet">No data yet</span>
+        {% elif astat.is_stale %}
+          <span class="log-error" title="Newest ping is {{ format_duration(astat.age_s) }} old - past the {{ format_duration(astat.threshold_s) }} alert threshold">Stale</span>
+        {% endif %}
+      {% endif %}
+      {# "Tracking off" now lives on the card header chip instead (see
+         above) - and nothing renders here for "enabled, unmuted, has
+         data, not stale" either, since that's just the header's
+         Fresh/Stale chip restated. The wrapper span stays regardless,
+         so static/app.js's live update always has somewhere to write a
+         later "Stale". #}
+    </span>
+  </summary>
+
+  <div class="device-card-meta">
+    <span title="The same fix timestamp the alert threshold is measured against">{{ device.alerts_last_fix_str or "-" }}</span>
+    {% if astat.last_fix_time %}<span class="staleness-ago" data-last-fix-ts="{{ astat.last_fix_time }}" title="{{ ping_time(astat.last_fix_time) }}"></span>{% endif %}
+  </div>
+
+  <form hx-post="/devices/{{ device.canonic_id }}/staleness" hx-target="#device-table" hx-swap="innerHTML">
+    <label class="checkbox-label">
+      <input type="checkbox" name="enabled" value="1" {% if device.alerts_cfg.enabled %}checked{% endif %}>
+      Alert when this device stops updating
+    </label>
+
+    <label>Alert threshold
+      {{ duration_field("threshold", device.alerts_cfg.threshold_s, false) }}
+    </label>
+    <p class="field-hint">Nothing fires until this is set - compares against the same fix timestamp shown in this device's "Last locate result" above.</p>
+
+    <label>Repeat while still stale
+      {{ duration_field("repeat", device.alerts_cfg.repeat_s, true) }}
+    </label>
+
+    <label>Alert message
+      <textarea name="message_template" rows="2" class="url-input">{{ device.alerts_cfg.message_template }}</textarea>
+    </label>
+
+    <label class="checkbox-label">
+      <input type="checkbox" name="muted" value="1" {% if device.alerts_cfg.muted %}checked{% endif %}>
+      Mute (tracking stays on, but nothing is sent - not the stale alert, not the recovery notice)
+    </label>
+
+    <button type="submit">Save</button>
+  </form>
+</details>
+
+<details class="device-details"{% if sections_open %} open{% endif %}>
+  <summary title="This device's forwarding endpoints and poll schedule - see Edit to change them">Forwarding</summary>
+  <div class="device-card-meta">
+    <span title="How many forwarding endpoints are configured for this device - see Edit below">Endpoints: {{ device.endpoint_count }}</span>
+  </div>
+  <div class="device-card-meta">
+    <span>
+      <span title="When the poll scheduler will next check this device, based on its endpoints' cron schedules">{{ device.next_poll_str or "Not scheduled" }}</span>
+      · <a href="/settings#device-{{ device.canonic_id }}" title="Edit this device's forwarding endpoints and poll schedule"><svg class="icon icon-sm"><use href="#i-edit"/></svg>Edit</a>
+      {% if device.next_poll_ts %}
+        <span class="next-poll-countdown" data-next-poll-ts="{{ device.next_poll_ts }}"></span>
+      {% endif %}
+    </span>
+  </div>
+</details>
+
+
+{# Changes at Google (webui/routers/manage.py) - trackers only, phones are
+   managed from the phone itself. #}
+{% if not device.is_phone %}
+<details class="device-details device-manage">
+  <summary title="Lost mode, the contact info a finder sees, renaming, removing, and its Apple Find My key">Manage</summary>
+
+  {% if "google" in (device.networks or ["google"]) %}
+  <div class="manage-block">
+    <p class="manage-title">Lost mode <span class="status-chip {{ 'status-chip--lost' if device.lost_mode else 'status-chip--neutral' }}"><i></i>{{ 'On' if device.lost_mode else 'Off' }}</span></p>
+    <p class="field-hint">While it's on, anyone whose phone spots the tracker can see the contact info below, and every
+       scheduled poll that brings in a new location sends an alert.</p>
+    <form hx-post="/devices/{{ device.canonic_id }}/lost-mode" hx-target="#device-table" hx-swap="innerHTML">
+      <input type="hidden" name="enabled" value="{{ '0' if device.lost_mode else '1' }}">
+      <button type="submit" class="{{ 'btn-secondary' if device.lost_mode else '' }}">Turn lost mode {{ 'off' if device.lost_mode else 'on' }}</button>
+    </form>
+  </div>
+
+  <form class="manage-block" hx-post="/devices/{{ device.canonic_id }}/lost-contact" hx-target="#device-table" hx-swap="innerHTML">
+    <p class="manage-title">Contact info for finders</p>
+    <p class="field-hint">Empty fields use the default from App settings.</p>
+    <label>Phone number
+      <input type="text" name="phone_number" value="{{ device.lost_contact.phone_number or '' }}" placeholder="{{ lost_contact_default.phone_number }}">
+    </label>
+    <label>Message
+      <input type="text" name="message" value="{{ device.lost_contact.message or '' }}" placeholder="{{ lost_contact_default.message }}">
+    </label>
+    <label>Email
+      <input type="email" name="email" value="{{ device.lost_contact.email or '' }}" placeholder="{{ lost_contact_default.email }}">
+    </label>
+    <button type="submit" class="btn-secondary">Save contact info</button>
+  </form>
+
+  <form class="manage-block" hx-post="/devices/{{ device.canonic_id }}/rename" hx-target="#device-table" hx-swap="innerHTML">
+    <p class="manage-title">Name in your Google account</p>
+    <label>Name
+      <input type="text" name="name" value="{{ device.name }}" maxlength="60" required>
+    </label>
+    <button type="submit" class="btn-secondary">Rename at Google</button>
+  </form>
+
+  <form class="manage-block" hx-post="/devices/{{ device.canonic_id }}/rotate-keys" hx-target="#device-table" hx-swap="innerHTML">
+    <p class="manage-title">Keys
+      {% if device.key_rotation_needed %}<span class="status-chip status-chip--stale"><i></i>Rotation needed</span>{% endif %}</p>
+    <p class="field-hint">Re-submits this tracker's keys to Google, which clears its "rotation needed" flag. The
+       tracker's own key doesn't change, so it keeps working as is.</p>
+    <button type="submit" class="{{ '' if device.key_rotation_needed else 'btn-secondary' }}">Rotate keys</button>
+  </form>
+
+  <form class="manage-block manage-danger" hx-post="/devices/{{ device.canonic_id }}/delete" hx-target="#device-table" hx-swap="innerHTML">
+    <p class="manage-title">Remove from your account</p>
+    <p class="field-hint">Deletes the tracker from your Google account and its data here. This can't be undone.
+       Type <b>{{ device.name }}</b> to confirm.</p>
+    <label>Device name
+      <input type="text" name="confirm_name" autocomplete="off" required>
+    </label>
+    <button type="submit" class="btn-outline-danger">Remove tracker</button>
+  </form>
+  {% endif %}
+
+  {% if device.ringing_volume_supported %}
+    <form class="manage-block" hx-post="/devices/{{ device.canonic_id }}/ringing-volume" hx-target="#device-table" hx-swap="innerHTML">
+      <p class="manage-title">Ringing volume</p>
+      <p class="field-hint">Experimental: Google's own apps were never seen changing this, so it may be refused.</p>
+      <label>Volume
+        <select name="volume">
+          {% for value, label in [(1, "Low"), (2, "Medium"), (3, "High"), (0, "Factory default")] %}
+            <option value="{{ value }}" {% if device.ringing_volume and device.ringing_volume | lower == label | lower %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button type="submit" class="btn-secondary">Set volume</button>
+    </form>
+  {% endif %}
+
+  {% set has_apple = "apple" in (device.networks or []) %}
+  <form class="manage-block" hx-post="/devices/{{ device.canonic_id }}/apple-key{{ '/remove' if has_apple else '' }}"
+        hx-target="#device-table" hx-swap="innerHTML">
+    <p class="manage-title">Apple Find My
+      {% if has_apple %}<span class="status-chip status-chip--fresh"><i></i>Key linked</span>{% endif %}</p>
+    {% if has_apple %}
+      <p class="field-hint">This tag's Apple reports are fetched with every locate (needs the Apple account on the
+         Config page).</p>
+      <button type="submit" class="btn-outline-danger">Remove Apple key</button>
+    {% else %}
+      <p class="field-hint">For a tag that also advertises on Apple's network: paste its private key (base64, as
+         OpenHaystack or FindMy.py export it) to fetch its Apple reports too.</p>
+      <label>Private key
+        <input type="password" name="private_key" autocomplete="off" spellcheck="false" required>
+      </label>
+      <button type="submit" class="btn-secondary">Link Apple key</button>
+    {% endif %}
+  </form>
+  {% if not has_apple and apple_pending %}
+    <form class="manage-block" hx-post="/devices/{{ device.canonic_id }}/apple-key/link-registration"
+          hx-target="#device-table" hx-swap="innerHTML">
+      <p class="field-hint">Or take the Apple key made when this tag was registered on the Firmware page for both networks:</p>
+      <label>Registration
+        <select name="eid_hex">
+          {% for p in apple_pending %}
+            <option value="{{ p.eid_hex }}">{{ p.name or "Unnamed" }} - {{ p.eid_hex[:8] }}… ({{ short_time(p.added_at) }})</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button type="submit" class="btn-secondary">Link from registration</button>
+    </form>
+  {% endif %}
+
+</details>
+{% endif %}

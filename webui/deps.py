@@ -1,13 +1,19 @@
 import asyncio
+import logging
 from concurrent.futures import ThreadPoolExecutor
 
+from NovaApi.ExecuteAction.LocatePhone.phone_status import PHONE_ID_PREFIX, get_phone_status, ring_phone
 from NovaApi.ExecuteAction.LocateTracker.location_request import get_location_data_for_device
 from NovaApi.ExecuteAction.PlaySound.sound_action import play_sound
+from NovaApi.ListDevices.nbe_list_devices import request_device_list
 from NovaApi.query_throttle import query_throttle
+from ProtoDecoders.decoder import get_device_details, parse_device_list_protobuf
 from SpotApi.CreateBleDevice.create_ble_device import register_esp32
-from webui import config, demo_data, demo_mode, settings_store
+from webui import apple_findmy, config, crypto_status, demo_data, demo_mode, device_stats, settings_store
 from webui.device_list_cache import device_list_cache
 from webui.locate_coalescer import locate_coalescer
+
+logger = logging.getLogger(__name__)
 
 _locate_semaphore = asyncio.Semaphore(config.LOCATE_CONCURRENCY)
 
@@ -48,7 +54,90 @@ async def run_blocking(func, *args, **kwargs):
     return await loop.run_in_executor(_executor, lambda: func(*args, **kwargs))
 
 
-async def locate_device(canonic_id: str, name: str, timeout: float = config.LOCATE_TIMEOUT_S):
+def fetch_device_details() -> list[dict]:
+    """The account's device list as get_device_details() dicts, through the
+    shared day-long cache (see webui/device_list_cache.py)."""
+    def _fetch():
+        return get_device_details(parse_device_list_protobuf(request_device_list()))
+    return device_list_cache.get_or_fetch(_fetch) + apple_findmy.extra_device_details()
+
+
+async def _with_apple_report(canonic_id: str, name: str, locations: list[dict]) -> list[dict]:
+    """Adds the newest Apple Find My report for a tag that also has an Apple
+    key (see webui/apple_findmy.py) - an Apple hiccup never costs the
+    Google result."""
+    try:
+        report = await apple_findmy.fetch_location(canonic_id)
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Apple Find My fetch failed for %s: %s", name, e)
+        return locations
+    if report is None:
+        return locations
+    return sorted([*locations, report], key=lambda loc: loc.get("time") or 0, reverse=True)
+
+
+def _android_id_for(canonic_id: str) -> int | None:
+    for detail in fetch_device_details():
+        if detail["canonic_id"] == canonic_id:
+            return detail.get("android_id") if detail.get("is_phone") else None
+    return None
+
+
+def with_phone_status(locations: list[dict], status: dict | None) -> list[dict]:
+    """Folds a phone's own answer (NovaApi/ExecuteAction/LocatePhone) into a
+    locate result: its fix goes first as the newest, own report, and every
+    location carries the battery/Wi-Fi/SIM values so the Devices page and
+    the forwarders see them next to whichever fix they use."""
+    if not status:
+        return locations
+    extra = {
+        "battery_pct": status.get("battery_pct"),
+        "wifi_ssid": status.get("wifi_ssid"),
+        "sim_name": status.get("sim_name"),
+    }
+    merged = [{**loc, **extra} for loc in locations]
+    fix = status.get("location")
+    if fix and fix.get("time"):
+        from NovaApi.ExecuteAction.LocateTracker.decrypt_locations import create_map_links
+        merged.insert(0, {
+            "latitude": fix["latitude"], "longitude": fix["longitude"], "altitude": None,
+            "time": fix["time"], "is_semantic": False, "semantic_name": None,
+            # Not one of Common.proto's Status values: the phone answered
+            # this itself rather than Google relaying a stored report.
+            "status": "PHONE", "status_id": None,
+            "accuracy": fix["accuracy"], "is_own_report": True,
+            "map_links": create_map_links(fix["latitude"], fix["longitude"]),
+            **extra,
+        })
+    return merged
+
+
+def _locate_with_phone_status(canonic_id: str, name: str, timeout: float, phone_status: bool) -> list[dict]:
+    if canonic_id.startswith(PHONE_ID_PREFIX):
+        # No canonic id to run a tracker locate with - the phone's own
+        # answer is all there is.
+        android_id = _android_id_for(canonic_id)
+        if not android_id:
+            raise ValueError(f"{name} is no longer in the account's device list")
+        return with_phone_status([], get_phone_status(android_id, name, timeout))
+    locations = get_location_data_for_device(canonic_id, name, timeout)
+    if not phone_status:
+        return locations
+    try:
+        android_id = _android_id_for(canonic_id)
+    except Exception:  # noqa: BLE001 - a device-list hiccup must never cost the locate itself
+        logger.warning("Couldn't look up %s in the device list for a phone status request", name, exc_info=True)
+        return locations
+    if not android_id:
+        return locations
+    return with_phone_status(locations, get_phone_status(android_id, name, timeout))
+
+
+async def locate_device(canonic_id: str, name: str, timeout: float = config.LOCATE_TIMEOUT_S,
+                        phone_status: bool = False):
+    """phone_status: also ask an Android phone itself for its battery,
+    Wi-Fi, SIM and own fix (an "advanced" request - it pings the phone).
+    No effect on trackers."""
     if demo_mode.is_demo_mode():
         return demo_data.fake_locate_result(canonic_id)
 
@@ -59,10 +148,32 @@ async def locate_device(canonic_id: str, name: str, timeout: float = config.LOCA
     # inside the coalesced fetch, so it's only held once per actual fetch,
     # not once per caller.
     async def _fetch():
+        if canonic_id.startswith(apple_findmy.APPLE_ID_PREFIX):
+            # Only on Apple's network - nothing to ask Google.
+            locations = await _with_apple_report(canonic_id, name, [])
+            device_stats.record_result(canonic_id, locations)
+            return locations
         async with _locate_semaphore:
-            return await run_blocking(get_location_data_for_device, canonic_id, name, timeout)
+            try:
+                locations = await run_blocking(_locate_with_phone_status, canonic_id, name, timeout, phone_status)
+            except Exception as e:
+                crypto_status.record_failure(canonic_id, name, e)
+                device_stats.record_failure(canonic_id)
+                raise
+        # Crypto status is about the Google reports only, so judged before
+        # any Apple report joins them.
+        google_found = bool(locations)
+        locations = await _with_apple_report(canonic_id, name, locations)
+        device_stats.record_result(canonic_id, locations)
+        # An empty result (no reports, or a timeout) says nothing about the
+        # keys either way.
+        if google_found:
+            crypto_status.record_ok(canonic_id, name)
+        return locations
 
-    return await locate_coalescer.get_or_fetch(canonic_id, _fetch)
+    # A plain locate must never join an advanced one's result (or the other
+    # way round), so they coalesce separately.
+    return await locate_coalescer.get_or_fetch(f"{canonic_id}|phone" if phone_status else canonic_id, _fetch)
 
 
 async def locate_device_with_capture(canonic_id: str, name: str, timeout: float = config.LOCATE_TIMEOUT_S,
@@ -98,10 +209,15 @@ async def locate_device_with_capture(canonic_id: str, name: str, timeout: float 
     return locations, capture
 
 
-async def set_sound(canonic_id: str, should_start: bool):
+async def set_sound(canonic_id: str, should_start: bool, name: str | None = None, component: int = 0):
     if demo_mode.is_demo_mode():
         return demo_data.fake_sound_result(should_start)
-    return await run_blocking(play_sound, canonic_id, should_start)
+    if canonic_id.startswith(PHONE_ID_PREFIX):
+        android_id = await run_blocking(_android_id_for, canonic_id)
+        if not android_id:
+            raise ValueError("This phone is no longer in the account's device list")
+        return await run_blocking(ring_phone, android_id, should_start, name)
+    return await run_blocking(play_sound, canonic_id, should_start, name, component)
 
 
 async def register_tracker(

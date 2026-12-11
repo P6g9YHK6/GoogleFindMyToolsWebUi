@@ -110,12 +110,12 @@ def stub_backend(monkeypatch):
 
     monkeypatch.setattr(auth, "is_logged_in", lambda: True)
 
-    async def fake_locate_device(canonic_id, name, timeout=None):
+    async def fake_locate_device(canonic_id, name, timeout=None, phone_status=False):
         return [{"is_semantic": False, "latitude": 1.0, "longitude": 2.0, "time": 1}]
 
     monkeypatch.setattr(locate, "locate_device", fake_locate_device)
 
-    async def fake_set_sound(canonic_id, should_start):
+    async def fake_set_sound(canonic_id, should_start, name=None, component=0):
         return {"ok": True}
 
     monkeypatch.setattr(sound, "set_sound", fake_set_sound)

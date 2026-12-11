@@ -1,0 +1,15 @@
+{# Lost mode / key rotation chips from Google's device list (see
+   ProtoDecoders/decoder.py's get_device_details) - shared by the card and
+   table views. #}
+{% if "apple" in (device.networks or []) %}
+  <span class="status-chip status-chip--neutral" title="Found on {{ 'Google Find Hub and Apple Find My' if 'google' in device.networks else 'Apple Find My only' }}">{{ 'Google + Apple' if 'google' in device.networks else 'Apple' }}</span>
+{% endif %}
+{% if device.lost_mode %}
+  <span class="status-chip status-chip--lost" title="Lost mode is on for this device in your Google account"><i></i>Lost</span>
+{% endif %}
+{% if device.crypto %}
+  <span class="status-chip status-chip--lost" title="{{ device.crypto.hint }}"><svg class="icon icon-sm"><use href="#i-alert"/></svg>{{ device.crypto.label }}</span>
+{% endif %}
+{% if device.key_rotation_needed %}
+  <span class="status-chip status-chip--stale" title="Google flags this tracker's keys as due for rotation"><svg class="icon icon-sm"><use href="#i-refresh"/></svg>Keys</span>
+{% endif %}

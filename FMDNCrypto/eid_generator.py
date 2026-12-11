@@ -80,3 +80,22 @@ if __name__ == '__main__':
         timestamp = i * ROTATION_PERIOD
         eid = generate_eid(sample_identity_key, timestamp)
         print(f"{timestamp}: {eid.hex()}")
+
+def flags_xor_mask(identity_key: bytes, timestamp: int) -> int:
+    """The byte an advertisement's hashed flags are XORed with: the least
+    significant byte of SHA256(r), r being the same scalar the EID for this
+    timestamp is made from, big-endian over the curve's 20 bytes. See
+    https://developers.google.com/nearby/fast-pair/specifications/extensions/fmdn#hashed_flags"""
+    import hashlib
+
+    r = calculate_r(identity_key, timestamp)
+    return hashlib.sha256(r.to_bytes(20, "big")).digest()[-1]
+
+
+# Hashed flags layout (the spec numbers bits from the most significant one):
+# spec bits 5-6 = battery level, spec bit 7 = unwanted tracking mode.
+BATTERY_UNSUPPORTED, BATTERY_NORMAL, BATTERY_LOW, BATTERY_CRITICAL = 0, 1, 2, 3
+
+
+def hashed_flags(mask: int, battery_level: int, unwanted_tracking_mode: bool) -> int:
+    return ((battery_level & 0x03) << 1 | int(unwanted_tracking_mode)) ^ mask

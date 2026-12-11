@@ -12,6 +12,17 @@
     <svg class="icon icon-sm"><use href="#i-refresh"/></svg> Refresh device list
   </button>
   <span id="devices-refresh-spinner" class="action-spinner htmx-indicator" aria-hidden="true"></span>
+  {# Cards/Table switch - the choice lives in the devices_view cookie
+     (webui/routers/devices.py's _devices_view), so the server renders the
+     fragment below in the picked view on every load, refresh and save. #}
+  <div class="view-switch" role="group" aria-label="Device list layout">
+    <button type="button" data-view="cards" aria-pressed="{{ 'true' if devices_view != 'table' else 'false' }}" title="Cards">
+      <svg class="icon icon-sm"><use href="#i-grid"/></svg><span>Cards</span>
+    </button>
+    <button type="button" data-view="table" aria-pressed="{{ 'true' if devices_view == 'table' else 'false' }}" title="Table">
+      <svg class="icon icon-sm"><use href="#i-table"/></svg><span>Table</span>
+    </button>
+  </div>
   {# Only the newest ping stays on the map for a device with more than one -
      see static/app.js's renderDeviceMarkers - so this is also the one
      button that puts every device's full ping history on the map at once. #}
@@ -41,6 +52,27 @@
   // firing its own native "toggle" event as it does is what actually syncs
   // the map (see static/app.js's document-level "toggle" listener), so this
   // button only needs to flip the <details> elements themselves.
+  document.querySelector(".view-switch").addEventListener("click", (event) => {
+    const btn = event.target.closest("button[data-view]");
+    if (!btn || btn.getAttribute("aria-pressed") === "true") return;
+    document.cookie = `devices_view=${btn.dataset.view}; path=/; max-age=31536000; SameSite=Lax`;
+    event.currentTarget.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+    htmx.ajax("GET", "/devices/table", { target: "#device-table", swap: "innerHTML" });
+  });
+
+  // Table view: the chevron in each device row shows/hides that device's
+  // detail row (Details/Alerts/Forwarding, see devices/_rows.html).
+  document.getElementById("device-table").addEventListener("click", (event) => {
+    const btn = event.target.closest(".row-expand");
+    if (!btn) return;
+    const detail = document.getElementById(btn.getAttribute("aria-controls"));
+    if (!detail) return;
+    const open = detail.hidden;
+    detail.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    btn.closest("tr").classList.toggle("is-expanded", open);
+  });
+
   document.getElementById("toggle-all-pings").addEventListener("click", (event) => {
     const overflows = Array.from(document.querySelectorAll("#device-table .ping-overflow"));
     const expand = overflows.some((d) => !d.open);
@@ -70,9 +102,45 @@
      thing on this page, and the map used to just sit empty at the [0,0]
      world view with nothing telling you it was still waiting on that. #}
   <div id="map-loading">Loading map…</div>
-  <button type="button" id="map-fullscreen-btn" class="btn-icon map-fullscreen-btn" title="Fullscreen" aria-label="Toggle fullscreen map">
-    <svg class="icon icon-sm"><use href="#i-expand"/></svg>
-  </button>
+
+  {# Floating device list over the map (filled by static/app.js's
+     renderMapPanel): click a device to fly to it, the eye hides it. #}
+  <aside class="map-panel" id="map-panel">
+    <button type="button" class="map-panel-head" aria-expanded="true" aria-controls="map-panel-body">
+      <span>Devices</span><span class="map-panel-count" id="map-panel-count"></span>
+      <svg class="icon icon-sm map-panel-chevron"><use href="#i-chevron"/></svg>
+    </button>
+    <div class="map-panel-body" id="map-panel-body">
+      <label class="map-search">
+        <svg class="icon icon-sm"><use href="#i-search"/></svg>
+        <input type="search" id="map-search" placeholder="Filter" autocomplete="off" aria-label="Filter devices on the map">
+      </label>
+      <ul class="map-device-list" id="map-device-list"></ul>
+    </div>
+  </aside>
+
+  <div class="map-toolbar">
+    <div class="map-layers">
+      <button type="button" class="map-tool" id="map-layers-btn" title="Map style" aria-label="Map style" aria-expanded="false" aria-controls="map-layers-menu">
+        <svg class="icon icon-sm"><use href="#i-layers"/></svg>
+      </button>
+      <div class="map-layers-menu" id="map-layers-menu" hidden>
+        <p class="map-menu-title">Map style</p>
+        <div class="map-layer-options" id="map-layer-options"></div>
+        <label class="map-check"><input type="checkbox" id="map-accuracy-toggle"> Accuracy circles</label>
+        <label class="map-check"><input type="checkbox" id="map-cluster-toggle"> Group nearby pins</label>
+      </div>
+    </div>
+    <button type="button" class="map-tool" id="map-fit-btn" title="Show all devices" aria-label="Show all devices">
+      <svg class="icon icon-sm"><use href="#i-focus"/></svg>
+    </button>
+    <button type="button" class="map-tool" id="map-locate-me-btn" title="Show my location" aria-label="Show my location">
+      <svg class="icon icon-sm"><use href="#i-navigate"/></svg>
+    </button>
+    <button type="button" class="map-tool" id="map-fullscreen-btn" title="Fullscreen" aria-label="Toggle fullscreen map">
+      <svg class="icon icon-sm"><use href="#i-expand"/></svg>
+    </button>
+  </div>
   {# A plain CSS resize handle on #map itself fights Leaflet's own drag
      handling (see app.css's own comment) - this sits above every Leaflet
      pane instead, wired up in static/app.js. #}

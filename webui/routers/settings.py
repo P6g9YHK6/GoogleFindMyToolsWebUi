@@ -15,6 +15,7 @@ from webui.forwarders import (
     latest_values_store,
     policy,
     settings_service,
+    variable_groups,
 )
 from webui.forwarders import blank_endpoint as new_blank_endpoint
 from webui.templating import templates
@@ -29,6 +30,7 @@ _TEMPLATE_CONTEXT = {
     "presets": PRESETS, "presets_json": _PRESETS_JSON,
     "builtin_variables_from_fix": BUILTIN_VARIABLES_FROM_FIX,
     "builtin_variables_from_app": BUILTIN_VARIABLES_FROM_APP,
+    "variable_groups": variable_groups,
     "cron_presets": scheduler.CRON_PRESETS, "cron_preset_values": {value for _, value in scheduler.CRON_PRESETS},
     "status_choices": policy.STATUS_CHOICES,
 }
@@ -47,9 +49,11 @@ def _form_response(request, row):
 
 
 def _yaml_response(request, canonic_id, name, google_name, alias, yaml_text, label_variables, error=None):
+    device_meta = (config_store.get_device_config(canonic_id) or {}).get("device_meta")
     return templates.TemplateResponse(request, "settings/_device_yaml.html", {
         "canonic_id": canonic_id, "name": name, "google_name": google_name, "alias": alias,
-        "yaml_text": yaml_text, "label_variables": label_variables, "error": error, **_TEMPLATE_CONTEXT,
+        "yaml_text": yaml_text, "label_variables": label_variables, "error": error,
+        "variable_groups_for_device": variable_groups(device_meta), **_TEMPLATE_CONTEXT,
     })
 
 
@@ -186,7 +190,7 @@ async def blank_endpoint_route(request: Request, canonic_id: str):
     device_meta = (config_store.get_device_config(canonic_id) or {}).get("device_meta")
     return templates.TemplateResponse(request, "settings/_endpoint_fields.html", {
         "endpoint": blank, "idx": "__NEW__", "is_new": True,
-        "row": {"label_variables": device_label_variables(device_meta)},
+        "row": {"label_variables": device_label_variables(device_meta), "variable_groups": variable_groups(device_meta)},
         **_TEMPLATE_CONTEXT,
     })
 
@@ -218,7 +222,8 @@ async def send_now_route(request: Request, canonic_id: str, index: int):
     device_meta = (config_store.get_device_config(canonic_id) or {}).get("device_meta")
     return templates.TemplateResponse(request, "settings/_endpoint_fields.html", {
         "endpoint": endpoint,
-        "row": {"canonic_id": canonic_id, "label_variables": device_label_variables(device_meta)},
+        "row": {"canonic_id": canonic_id, "label_variables": device_label_variables(device_meta),
+                "variable_groups": variable_groups(device_meta)},
         "idx": str(index), "send_error": send_error, **_TEMPLATE_CONTEXT,
     })
 

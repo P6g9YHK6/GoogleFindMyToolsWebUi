@@ -25,13 +25,16 @@ jobs:
         run: pip install -r requirements-dev.txt
 
       - name: Syntax sweep
-        run: python -m py_compile $(git ls-files '*.py')
+        run: git ls-files -z '*.py' | xargs -0 python -m py_compile
 
       - name: Ruff
         run: ruff check .
 
       - name: mypy
         run: mypy webui
+
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
 
   test:
     runs-on: ubuntu-latest

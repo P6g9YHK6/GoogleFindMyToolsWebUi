@@ -1,28 +1,51 @@
 {% extends "base.html" %}
 {% block title %}Config - GoogleFindMyToolsWebUi{% endblock %}
 {% block content %}
-<h1>Config</h1>
-
-<h2>Google account</h2>
-
-<div id="login-status">
-  {% include "auth/_status.html" %}
+<div class="page-head">
+  <h1>Config</h1>
 </div>
 
-<button id="signin-btn" {% if demo_mode %}disabled title="Sign-in is disabled on this demo instance"{% endif %}>Sign in with Google</button>
-<button hx-get="/auth/status" hx-target="#login-status" hx-swap="innerHTML">Refresh status</button>
-<button id="clear-btn" class="btn-outline-danger" hx-post="/auth/clear" hx-target="#login-status" hx-swap="innerHTML"
-        hx-confirm="Clear all saved credentials? You'll need to sign in again."
-        {% if demo_mode %}disabled title="Nothing real to clear on this demo instance"{% endif %}>
-  Clear credentials
-</button>
+{# The two accounts side by side. Element ids here (login-status, signin-btn,
+   clear-btn, provision-panel, vnc-container, apple-account) are what
+   static/provision.js and the htmx swaps below target - keep them. #}
+<section class="config-accounts">
+  <article class="config-card">
+    <header class="config-card-head">
+      <h2>Google account</h2>
+      <span class="config-card-sub">Find Hub devices and trackers</span>
+    </header>
+    <div id="login-status" class="config-card-body">
+      {% include "auth/_status.html" %}
+    </div>
+    <div class="config-card-actions">
+      <button id="signin-btn" {% if demo_mode %}disabled title="Sign-in is disabled on this demo instance"{% endif %}>Sign in with Google</button>
+      <button class="btn-secondary" hx-get="/auth/status" hx-target="#login-status" hx-swap="innerHTML">Refresh</button>
+      <button id="clear-btn" class="btn-outline-danger" hx-post="/auth/clear" hx-target="#login-status" hx-swap="innerHTML"
+              hx-confirm="Clear all saved Google credentials? You'll need to sign in again."
+              {% if demo_mode %}disabled title="Nothing real to clear on this demo instance"{% endif %}>
+        Clear credentials
+      </button>
+    </div>
+    <details class="config-help">
+      <summary>How Google sign-in works</summary>
+      <p>Signing in starts a temporary Chrome in a virtual display, shown below, and removes it again once you're
+         done (the first sign-in of a session takes about 30-90 seconds to set up). You then have 5 minutes for
+         the Google sign-in, followed by a <strong>second</strong> Google confirmation in the same window, needed
+         to decrypt end-to-end encrypted location reports, also with 5 minutes. If a step times out, click
+         "Sign in with Google" again.</p>
+    </details>
+  </article>
 
-<p>Signing in installs a temporary Chrome + virtual display just for this login, shown below, and removes it
-   again once you're done - the first sign-in of a session takes roughly 30-90 seconds to set up.
-   Once the embedded browser below is ready, you'll have 5 minutes to complete the Google sign-in,
-   then a <strong>second</strong> Google confirmation (needed to decrypt end-to-end encrypted location
-   reports) will open right after in the same embedded browser - also with a 5 minute limit. If either
-   step times out, just click "Sign in with Google" again to retry.</p>
+  <article class="config-card">
+    <header class="config-card-head">
+      <h2>Apple Find My</h2>
+      <span class="config-card-sub">Optional, for tags on Apple's network</span>
+    </header>
+    <div id="apple-account" class="config-card-body" hx-get="/apple/account" hx-trigger="load" hx-swap="innerHTML">
+      <p class="field-hint">Loading…</p>
+    </div>
+  </article>
+</section>
 
 <div id="provision-panel" hidden>
   <div id="provision-bar-track"><div id="provision-bar-fill"></div></div>
@@ -32,31 +55,33 @@
 
 <div id="vnc-container"></div>
 
-<h2>App settings</h2>
+<h2 class="config-section-title">App settings</h2>
 
 <div class="app-settings-editor">
   {% include "auth/_app_settings.html" %}
 </div>
 
-<h2>Debug export</h2>
+<h2 class="config-section-title">Debug export</h2>
 
-<p>Downloads a 7z archive to help debug an issue - useful when reporting one. Never includes
-   account credentials or forwarding-endpoint tokens. Optionally set a password to encrypt the
-   archive before sharing it.</p>
-
-<div class="checkbox-stack">
-  <label class="checkbox-label"><input type="checkbox" id="debug-export-include-live"
-    {% if demo_mode %}title="Disabled on this demo instance"{% else %}checked{% endif %}
-    {% if demo_mode %}disabled{% endif %}>
-    Live API query (fresh device list + locate every device)</label>
-  <label class="checkbox-label"><input type="checkbox" id="debug-export-include-logs"> Recent app logs</label>
-  <label class="checkbox-label"><input type="checkbox" id="debug-export-anonymize">
-    Anonymize location data (randomizes coordinates/place names, and leaves out each device's raw
-    locate response since that part can't be anonymized)</label>
-</div>
-<input type="password" id="debug-export-password" placeholder="Optional password to encrypt the archive">
-<button id="debug-export-btn" type="button">Export debug info</button>
-<p id="debug-export-status"></p>
+<article class="config-card">
+  <p class="field-hint">A 7z archive to attach when reporting an issue. Never includes account credentials or
+     forwarding-endpoint tokens.</p>
+  <div class="checkbox-stack">
+    <label class="checkbox-label"><input type="checkbox" id="debug-export-include-live"
+      {% if demo_mode %}title="Disabled on this demo instance"{% else %}checked{% endif %}
+      {% if demo_mode %}disabled{% endif %}>
+      Live API query (fresh device list and a locate of every device)</label>
+    <label class="checkbox-label"><input type="checkbox" id="debug-export-include-logs"> Recent app logs</label>
+    <label class="checkbox-label"><input type="checkbox" id="debug-export-anonymize">
+      Anonymize locations (randomizes coordinates and place names, and leaves out each device's raw locate
+      response, which can't be anonymized)</label>
+  </div>
+  <div class="config-inline">
+    <input type="password" id="debug-export-password" placeholder="Optional password to encrypt the archive">
+    <button id="debug-export-btn" type="button">Export debug info</button>
+  </div>
+  <p id="debug-export-status"></p>
+</article>
 
 <script src="/static/dist/provision.js"></script>
 <script src="/static/dist/debug_export.js"></script>

@@ -30,7 +30,7 @@ import shutil
 import tempfile
 import time
 
-from webui import config, demo_mode, esp_idf_provisioning
+from webui import config, demo_mode, esp_idf_provisioning, firmware_store
 from webui.ws import firmware_manager
 
 logger = logging.getLogger("webui.firmware_build")
@@ -77,7 +77,7 @@ def is_active() -> bool:
 
 async def start(board: str, eid_hex: str, device_name: str = "GFMT Tracker",
                  adv_interval_ms: int = 20, tx_power_dbm: int = 9,
-                 tracking_protection: bool = True) -> dict:
+                 tracking_protection: bool = True, battery_level: int = 1) -> dict:
     if demo_mode.is_demo_mode():
         # Real git clone + ~1-2GB toolchain download + real subprocess
         # compilation + real disk writes - too heavy/real to fake, so this
@@ -105,7 +105,7 @@ async def start(board: str, eid_hex: str, device_name: str = "GFMT Tracker",
     await _set_state("preparing", "Preparing build...", 0, artifact_path=None, download_name=None,
                       built_chip=None)
     asyncio.create_task(_run_build(board, eid_hex, device_name, adv_interval_ms,
-                                    tx_power_dbm, tracking_protection))
+                                    tx_power_dbm, tracking_protection, battery_level))
     return {"started": True, "state": get_state()}
 
 
@@ -138,7 +138,7 @@ async def _set_state(phase: str, message: str, percent: int, error: str | None =
 
 async def _run_build(board: str, eid_hex: str, device_name: str = "GFMT Tracker",
                       adv_interval_ms: int = 20, tx_power_dbm: int = 9,
-                      tracking_protection: bool = True):
+                      tracking_protection: bool = True, battery_level: int = 1):
     try:
         await _set_state("provisioning", "Checking ESP-IDF installation...", 0)
         await esp_idf_provisioning.provision(on_progress=_set_state)
@@ -155,7 +155,9 @@ async def _run_build(board: str, eid_hex: str, device_name: str = "GFMT Tracker"
         await asyncio.to_thread(shutil.copytree, FIRMWARE_SRC, src_dir)
 
         _write_build_config(src_dir, board, eid_hex, device_name, adv_interval_ms,
-                             tx_power_dbm, tracking_protection)
+                             tx_power_dbm, tracking_protection,
+                             battery_level, firmware_store.flags_mask_for(eid_hex),
+                             firmware_store.apple_adv_key_for(eid_hex))
         if target == "esp32c3":
             # The checked-in sdkconfig is generated for plain "esp32" - drop
             # the copy and run set-target so a fresh one gets generated for
@@ -208,7 +210,9 @@ async def _run_build(board: str, eid_hex: str, device_name: str = "GFMT Tracker"
 
 
 def _write_build_config(src_dir: pathlib.Path, board: str, eid_hex: str, device_name: str,
-                         adv_interval_ms: int, tx_power_dbm: int, tracking_protection: bool):
+                         adv_interval_ms: int, tx_power_dbm: int, tracking_protection: bool,
+                         battery_level: int = 1, flags_mask: int | None = None,
+                         apple_adv_key_hex: str | None = None):
     """Overwrites main/build_config.h (see that file) in this build's throwaway copy
     with the values chosen on the Firmware page - main.c #includes it, so this is the
     one place any of them get baked into the binary. Never touches the checked-in
@@ -225,6 +229,17 @@ def _write_build_config(src_dir: pathlib.Path, board: str, eid_hex: str, device_
         f"#define GFMT_ADV_FRAME_TYPE 0x{frame_type:02x}",
         f"#define GFMT_ADV_INTERVAL_UNITS 0x{adv_interval_units:04x}",
     ]
+    # Hashed flags need the mask saved when this key was registered here;
+    # without it the byte stays 0, as before.
+    if flags_mask is not None:
+        lines += [
+            f"#define GFMT_FLAGS_XOR_MASK 0x{flags_mask:02x}",
+            f"#define GFMT_BATTERY_LEVEL {battery_level}",
+        ]
+    # Registered for both networks: also advertise on Apple Find My, in
+    # turns with the FMDN frame (see main.c).
+    if apple_adv_key_hex and re.fullmatch(r"[0-9a-fA-F]{56}", apple_adv_key_hex):
+        lines.append(f'#define GFMT_APPLE_ADV_KEY "{apple_adv_key_hex.lower()}"')
     if board == "esp32":
         lines.append(f"#define GFMT_TX_POWER_LEVEL {_TX_POWER_ENUM[tx_power_dbm]}")
     (src_dir / "main" / "build_config.h").write_text("\n".join(lines) + "\n")

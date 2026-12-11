@@ -22,7 +22,7 @@ def test_locate_success(client, tmp_path, monkeypatch):
 def test_locate_failure_renders_error_fragment_not_bare_500(client, monkeypatch):
     from webui.routers import locate
 
-    async def boom(canonic_id, name, timeout=None):
+    async def boom(canonic_id, name, timeout=None, phone_status=False):
         raise RuntimeError("decrypt failed")
 
     monkeypatch.setattr(locate, "locate_device", boom)
@@ -67,7 +67,7 @@ def test_locate_failure_does_not_clobber_the_last_good_result(client, tmp_path, 
     assert good is not None
 
     # ...then a failure must not erase it.
-    async def boom(canonic_id, name, timeout=None):
+    async def boom(canonic_id, name, timeout=None, phone_status=False):
         raise RuntimeError("decrypt failed")
 
     monkeypatch.setattr(locate, "locate_device", boom)

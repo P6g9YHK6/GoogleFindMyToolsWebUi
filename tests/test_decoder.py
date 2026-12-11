@@ -115,6 +115,23 @@ def test_get_device_details_extracts_spot_tag_registration_info():
     assert detail["imei"] is None
 
 
+def test_get_device_details_reads_lost_mode_key_rotation_and_shared_flags():
+    device = _tag_device("tag-1", "My Tag")
+    reg = device.information.deviceRegistration
+    reg.lostModeInformation.lostModeEnabled = True
+    reg.keyRotationInformation.keyRotationNeeded = True
+    reg.isShared = True
+    plain = _tag_device("tag-2", "Plain Tag")
+    plain.information.deviceRegistration.manufacturer = "Chipolo"
+
+    device_list = DeviceUpdate_pb2.DevicesList()
+    device_list.deviceMetadata.extend([device, plain])
+
+    flagged, unflagged = get_device_details(device_list)
+    assert (flagged["lost_mode"], flagged["key_rotation_needed"], flagged["is_shared"]) == (True, True, True)
+    assert (unflagged["lost_mode"], unflagged["key_rotation_needed"], unflagged["is_shared"]) == (False, False, False)
+
+
 def test_get_device_details_survives_an_unrecognized_device_type():
     # Google occasionally rolls out new SpotDeviceType values before this
     # enum is updated to match (see decoder.py's comment) - one unrecognized
@@ -206,3 +223,27 @@ def test_custom_message_formatter_handles_repeated_messages():
 
     text = text_format.MessageToString(device_list, message_formatter=custom_message_formatter)
     assert text.count("deviceMetadata {") == 2
+
+
+def test_get_device_details_reads_parts_and_ringing_volume():
+    device = _tag_device("buds-1", "Pixel Buds")
+    reg = device.information.deviceRegistration
+    reg.capabilities.ringingVolumeSupported = True
+    reg.deviceTypeInformation.ringingVolume = DeviceUpdate_pb2.DeviceDescription.RingingVolume.HIGH
+    for component, url in ((DeviceUpdate_pb2.DEVICE_COMPONENT_CASE, "https://case"),
+                           (DeviceUpdate_pb2.DEVICE_COMPONENT_RIGHT, "https://right"),
+                           (DeviceUpdate_pb2.DEVICE_COMPONENT_LEFT, "https://left")):
+        part = reg.deviceTypeInformation.componentDetails.add()
+        part.component = component
+        part.detail.imageUrl = url
+    plain = _tag_device("tag-2", "Plain Tag")
+    plain.information.deviceRegistration.manufacturer = "Chipolo"
+
+    device_list = DeviceUpdate_pb2.DevicesList()
+    device_list.deviceMetadata.extend([device, plain])
+    buds, tag = get_device_details(device_list)
+
+    assert buds["ringing_volume"] == "HIGH" and buds["ringing_volume_supported"] is True
+    assert [(p["component"], p["image_url"]) for p in buds["components"]] == [
+        ("left", "https://left"), ("right", "https://right"), ("case", "https://case")]
+    assert tag["components"] == [] and tag["ringing_volume"] is None

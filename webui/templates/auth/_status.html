@@ -12,32 +12,35 @@
 {% endif %}
 
 {% if status.logged_in %}
-  <p>Signed in{% if status.username %} as <span class="blur-sensitive" tabindex="0" title="Hover or focus to reveal">{{ status.username }}</span>{% endif %}.</p>
-  <p>
-    End-to-end encryption (needed to locate devices):
-    {% if status.shared_key_ready %}
-      confirmed.
-    {% else %}
-      <strong>not yet confirmed</strong> - click "Sign in with Google" again to complete the second,
-      encryption-confirmation step.
-    {% endif %}
+  <p class="config-status">
+    <span class="status-chip status-chip--fresh"><i></i>Signed in</span>
+    {% if status.username %}<span class="blur-sensitive" tabindex="0" title="Hover or focus to reveal">{{ status.username }}</span>{% endif %}
   </p>
+  {% if status.shared_key_ready %}
+    <p class="field-hint">End-to-end encryption confirmed, devices can be located.</p>
+  {% else %}
+    <p class="config-warning"><svg class="icon icon-sm"><use href="#i-alert"/></svg>End-to-end encryption
+       not yet confirmed: click "Sign in with Google" again to finish the second step. Locating needs it.</p>
+  {% endif %}
 {% else %}
-  <p>Not signed in.</p>
+  <p class="config-status"><span class="status-chip status-chip--off"><i></i>Not signed in</span></p>
 {% endif %}
 
 {% if clear_error %}
   <p class="form-error">{{ clear_error }}</p>
 {% endif %}
 
-<div class="diagnostic-info">
-  <p class="diagnostic-info-heading">Diagnostic info</p>
-  <ul>
+<details class="config-help">
+  <summary>Credential details
+    {% set missing = status.diagnostics | rejectattr("present") | list %}
+    <span class="config-help-note">{{ "all present" if not missing else (missing | length) ~ " missing" }}</span>
+  </summary>
+  <ul class="diagnostic-list">
     {% for item in status.diagnostics %}
-      <li><span class="diagnostic-dot {{ 'diagnostic-dot--ok' if item.present else 'diagnostic-dot--missing' }}"></span>{{ item.name }}: {% if item.present %}present{% else %}<em>missing</em>{% endif %}</li>
+      <li><span class="diagnostic-dot {{ 'diagnostic-dot--ok' if item.present else 'diagnostic-dot--missing' }}"></span>{{ item.name }}{% if not item.present %} <em>missing</em>{% endif %}</li>
     {% endfor %}
-    {# Polled on its own (see /auth/queue) - re-created along with the rest of
-       this fragment on every status swap, which restarts the poll cleanly. #}
-    <li id="queue-status" hx-get="/auth/queue" hx-trigger="load, every 2s" hx-swap="innerHTML"></li>
   </ul>
-</div>
+</details>
+{# Polled on its own (see /auth/queue) - re-created along with the rest of
+   this fragment on every status swap, which restarts the poll cleanly. #}
+<p id="queue-status" class="field-hint" hx-get="/auth/queue" hx-trigger="load, every 2s" hx-swap="innerHTML"></p>

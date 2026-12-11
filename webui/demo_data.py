@@ -182,6 +182,11 @@ _ENDPOINTS: dict[str, list[dict]] = {
 }
 
 
+_PHONE_STATUS: dict[str, dict] = {
+    "demo-reverse-engineered-pixel": {"battery_pct": 76, "wifi_ssid": "Definitely Not Google", "sim_name": "Personal"},
+}
+
+
 def _location_for(spec: dict) -> dict:
     """Same shape as NovaApi/ExecuteAction/LocateTracker/decrypt_locations.py's
     decrypt_location_response_locations() produces for one non-semantic
@@ -194,7 +199,64 @@ def _location_for(spec: dict) -> dict:
         "time": fix_time, "is_semantic": False, "semantic_name": None,
         "status": "LAST_KNOWN", "accuracy": spec["accuracy"], "is_own_report": True,
         "map_links": create_map_links(lat, lon),
+        # A phone's own answer to a status request (see webui/deps.py's
+        # with_phone_status): its fix is marked PHONE and every location
+        # carries the battery/Wi-Fi/SIM values.
+        **({"status": "PHONE", "status_id": None, **_PHONE_STATUS[spec["canonic_id"]]}
+           if spec["canonic_id"] in _PHONE_STATUS else {}),
     }
+
+
+# Older readings Google bundles into the same answer, per device - so the
+# demo shows what a real account does: "+N more pings", crowdsourced and
+# aggregated reports next to the device's own, a semantic place, and
+# accuracy circles from a few metres to most of a kilometre. Each entry:
+# (lat offset, lon offset, seconds older than the newest fix, accuracy in
+# metres, status), or a ("SEMANTIC", name, seconds older) tuple.
+_EXTRA_PINGS: dict[str, list[tuple]] = {
+    "demo-the-decoy-keys": [
+        (0.0006, -0.0011, 1500, 45, "CROWDSOURCED"),
+        (0.0031, 0.0042, 7200, 260, "AGGREGATED"),
+    ],
+    "demo-schrodingers-backpack": [
+        ("SEMANTIC", "Home", 3600),
+        (-0.0021, 0.0017, 9000, 35, "CROWDSOURCED"),
+    ],
+    "demo-totally-not-tracked-wallet": [
+        (-0.0035, 0.0058, 5400, 900, "AGGREGATED"),
+    ],
+    # The dual Google + Apple tag: its newest fix came from Apple's network.
+    "demo-self-hosted-bike": [
+        (0.0021, -0.0012, -1200, 30, "APPLE"),
+        (0.0045, 0.0062, 1800, 25, "CROWDSOURCED"),
+        (0.0098, 0.0101, 3900, 30, "CROWDSOURCED"),
+        (0.0151, 0.0127, 6100, 40, "CROWDSOURCED"),
+    ],
+}
+
+
+def _extra_locations_for(spec: dict) -> list[dict]:
+    newest = int(time.time()) - spec["seen_ago_s"]
+    out = []
+    for ping in _EXTRA_PINGS.get(spec["canonic_id"], []):
+        if ping[0] == "SEMANTIC":
+            _, place, older_s = ping
+            out.append({
+                "latitude": None, "longitude": None, "altitude": None,
+                "time": newest - older_s, "is_semantic": True, "semantic_name": place,
+                "status": "SEMANTIC", "accuracy": 0, "is_own_report": True, "map_links": None,
+            })
+            continue
+        dlat, dlon, older_s, accuracy, status = ping
+        lat, lon = round(spec["lat"] + dlat, 5), round(spec["lon"] + dlon, 5)
+        out.append({
+            "latitude": lat, "longitude": lon, "altitude": spec["altitude"],
+            "time": newest - older_s, "is_semantic": False, "semantic_name": None,
+            "status": status, "accuracy": accuracy, "is_own_report": False,
+            **({"source": "apple"} if status == "APPLE" else {}),
+            "map_links": create_map_links(lat, lon),
+        })
+    return out
 
 
 def _device_meta_for(spec: dict) -> dict:
@@ -252,6 +314,11 @@ def demo_device_details() -> list[dict]:
             "carrier": spec["carrier"], "codename": spec["codename"], "imei": spec["imei"],
             "registered_at": (now - spec["registered_ago_s"]) if spec["registered_ago_s"] else None,
             "access": [{"email": OWNER_USERNAME, "has_access": True, "is_owner": True, "this_account": True}],
+            "android_id": None, "is_shared": False,
+            "lost_mode": spec["canonic_id"] == "demo-lost-umbrella",
+            # A DIY tag on both networks (see webui/apple_findmy.py).
+            "networks": ["google", "apple"] if spec["canonic_id"] == "demo-self-hosted-bike" else ["google"],
+            "key_rotation_needed": spec["canonic_id"] == "demo-totally-not-tracked-wallet",
         }
         for spec in _DEVICES
     ]
@@ -277,8 +344,19 @@ def demo_devices_store() -> dict:
                 "device_meta": _device_meta_for(spec),
                 "endpoints": _endpoints_for(canonic_id),
             },
-            "location": {"locations": [location], "fetched_at": location["time"]},
+            "location": {"locations": [location, *_extra_locations_for(spec)], "fetched_at": location["time"]},
         }
+        # Locate counters for the Details section (see webui/device_stats.py),
+        # scaled off the device's spec so they differ per device.
+        polls = 40 + len(spec["name"]) * 7
+        extra = len(_EXTRA_PINGS.get(canonic_id, []))
+        entry["stats"] = {
+            "since": int(time.time()) - 3 * 86400, "locates": polls, "empty": polls // 9, "failed": polls // 25,
+            "own": polls - polls // 9, "crowdsourced": extra * 11, "aggregated": extra * 2,
+        }
+        if canonic_id == "demo-firmware-flasher-bag":
+            # Shows the encryption-status chip (see webui/crypto_status.py).
+            entry["crypto"] = {"state": "decrypt_failed", "since": int(time.time()) - 3600, "detail": "MAC check failed"}
         staleness_cfg = _staleness_for(spec)
         if staleness_cfg is not None:
             entry["staleness"] = staleness_cfg
