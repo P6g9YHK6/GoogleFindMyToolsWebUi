@@ -1,11 +1,13 @@
 name: Release
 
-# Turns a pushed vX.Y.Z tag (from scripts/release.sh) into a GitHub Release,
-# with that version's section of the changelog as the notes. The image for
-# the tag is built separately by docker-publish.yml.
+# Turns a vX.Y.Z tag into a GitHub Release, with that version's section of the
+# changelog as the notes. Runs on a tag push from scripts/release.sh, or is
+# started on the tag by release-pr.yml, whose own tag push doesn't trigger it.
+# The image for the tag is built separately by docker-publish.yml.
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
