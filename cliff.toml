@@ -6,24 +6,30 @@
 [changelog]
 header = "# Changelog\n"
 # The <!-- n --> in group names only sets the section order, striptags drops it.
+# The first release (v0.0.0) would otherwise list every upstream commit back
+# to 2024, so it gets one line instead.
 body = """
 {% if version %}\
-## {{ version }} ({{ timestamp | date(format="%Y-%m-%d") }})
+## {{ version }} ({{ timestamp | date(format="%Y-%m-%d", timezone="Europe/Zurich") }})
 {% else %}\
 ## Unreleased
 {% endif %}\
+{% if version and not previous.version %}
+Fork of [leonboe1/GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools) with a local web UI that forwards tracker locations to Traccar or PhoneTrack, in one Docker container.
+{% else %}\
 {% for group, commits in commits | group_by(attribute="group") %}
 ### {{ group | striptags | trim }}
-{% for commit in commits %}
+{% for commit in commits | unique(attribute="message") %}
 - {% if commit.breaking %}**breaking:** {% endif %}{{ commit.message | split(pat="\n") | first | trim }}\
 {% endfor %}
-{% endfor %}\n
+{% endfor %}\
+{% endif %}\n
 """
 trim = true
 
 [git]
 conventional_commits = true
-# Older commits without a type prefix still show up, under Other.
+# Older commits without a type prefix still show up, under Changes.
 filter_unconventional = false
 protect_breaking_commits = true
 tag_pattern = "v[0-9]+\\.[0-9]+\\.[0-9]+"
@@ -36,7 +42,13 @@ commit_parsers = [
   { message = "^docs", group = "<!-- 2 -->Docs" },
   { message = "^build\\(deps\\)", group = "<!-- 3 -->Dependencies" },
   { message = "^(chore|test|ci|style|refactor|demo)", skip = true },
-  { message = ".*", group = "<!-- 4 -->Other" },
+  # Commits from before the type prefixes (up to early October 2026).
+  { message = "^[Mm]erge ", skip = true },
+  { message = "^[Ff]ix", group = "<!-- 1 -->Fixes" },
+  { message = "^(Update|Add|Remove).*(README|readme|screenshot|TODO)", group = "<!-- 2 -->Docs" },
+  { message = "^[Dd]ocument", group = "<!-- 2 -->Docs" },
+  { message = "^Bump ", group = "<!-- 3 -->Dependencies" },
+  { message = ".*", group = "<!-- 4 -->Changes" },
 ]
 
 [bump]
