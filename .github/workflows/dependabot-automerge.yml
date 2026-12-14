@@ -18,8 +18,9 @@ jobs:
   # uv-compiled requirements.lock, so lock-freshness fails on every pip PR.
   # Regenerate it here, rerun the tests on the new commit and merge from this
   # job. A push made with GITHUB_TOKEN doesn't trigger workflows, hence the
-  # explicit dispatch, and a run dispatched by GITHUB_TOKEN doesn't fire
-  # workflow_run either, so the merge job below would never see it.
+  # explicit dispatches (on the branch, then on main after the merge), and a
+  # run dispatched by GITHUB_TOKEN doesn't fire workflow_run either, so the
+  # merge job below would never see it.
   refresh-lock:
     runs-on: ubuntu-latest
     if: >-
@@ -86,6 +87,7 @@ jobs:
           cd "$RUNNER_TEMP"
           gh pr merge "$pr" --squash --delete-branch
           gh workflow run docker-publish.yml --ref main
+          gh workflow run test.yml --ref main
 
   merge:
     runs-on: ubuntu-latest
@@ -107,7 +109,10 @@ jobs:
           fi
           gh pr merge "$pr" --squash --delete-branch
 
-      # A merge done with GITHUB_TOKEN doesn't fire push workflows, so the :dev
-      # image wouldn't get rebuilt on its own.
-      - name: Rebuild :dev image
-        run: gh workflow run docker-publish.yml --ref main
+      # A merge done with GITHUB_TOKEN doesn't fire push workflows, so neither
+      # the :dev image nor the tests on the merged main would run on their own.
+      # The PR was tested on its branch, but main may have moved since.
+      - name: Rebuild :dev image and test main
+        run: |
+          gh workflow run docker-publish.yml --ref main
+          gh workflow run test.yml --ref main
