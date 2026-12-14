@@ -161,8 +161,11 @@ async def test_poll_device_shares_one_locate_call_across_due_endpoints(monkeypat
 
     orig_sleep = asyncio.sleep
 
-    async def fast_sleep(_secs):
-        await orig_sleep(0)
+    # Real sleep again as soon as the first tick is in, not only once this test
+    # gets scheduled to restore it: the loop can otherwise get a second tick in
+    # before that.
+    async def fast_sleep(secs):
+        await orig_sleep(secs if first_tick_done.is_set() else 0)
 
     monkeypatch.setattr(asyncio, "sleep", fast_sleep)
 
