@@ -1,5 +1,26 @@
 # Changelog
 
+## v2.4.0 (2026-12-14)
+
+### Features
+
+- redrawn logo as svg, icons regenerated from it
+- web ui and readme use the svg logo
+- mqtt endpoints and home assistant discovery
+- update available chip for the image's channel
+
+### Fixes
+
+- scheduler test no longer races a second tick
+
+### Docs
+
+- release badge back
+
+### Dependencies
+
+- bump the python group with 7 updates (#41)
+
 ## v2.3.1 (2026-12-11)
 
 ### Fixes
