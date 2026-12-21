@@ -1,6 +1,5 @@
 // Runs axe-core on the demo app's pages and on the built website, in light and dark, at desktop
-// and phone sizes. Prints every problem; fails on serious and critical ones on the website. The app's
-// are listed and counted, not failed on: they are known (ACCESSIBILITY.md) and being worked through.
+// and phone sizes. Prints every problem; fails on serious and critical ones.
 //
 //   node scripts/media/a11y.mjs [app, http://127.0.0.1:4321] [site, http://127.0.0.1:4500/GoogleFindMyToolsWebUi/]
 //
@@ -36,9 +35,9 @@ try {
       const seen = found.get(key) || {...v, page: name, looks: []};
       seen.looks.push(look);
       found.set(key, seen);
-      if ((v.impact === 'serious' || v.impact === 'critical') && name === 'site') serious++;
+      if (v.impact === 'serious' || v.impact === 'critical') serious++;
     }
-    console.log(`${violations.length ? (name === 'site' ? 'FAIL' : 'warn') : 'ok  '} ${name} (${look}): ${violations.map(v => `${v.id} x${v.count}`).join(', ') || 'no problems'}`);
+    console.log(`${violations.length ? 'FAIL' : 'ok  '} ${name} (${look}): ${violations.map(v => `${v.id} x${v.count}`).join(', ') || 'no problems'}`);
     await tab.close();
   }
 } finally { await browser.close(); }
@@ -48,6 +47,6 @@ console.log(lines.length ? '\n' + lines.join('\n') : '\nNo accessibility problem
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY,
   `### Accessibility (axe-core)\n\n${lines.length ? lines.join('\n') : 'No problems on ' + pages.length + ' pages in ' + looks.length + ' looks.'}\n\n`);
 if (serious) {
-  console.log(`\n${serious} serious or critical problem(s) on the website`);
+  console.log(`\n${serious} serious or critical problem(s)`);
   process.exit(1);
 }
