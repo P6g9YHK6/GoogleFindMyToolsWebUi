@@ -34,8 +34,30 @@ git rev-parse -q --verify "refs/tags/$version" >/dev/null && die "$version alrea
 # The tag ships whatever HEAD is, so the tests have to have passed on it, not
 # just on some earlier commit.
 sha=$(git rev-parse HEAD)
-ci=$(gh run list -R "$repo" --workflow test.yml --commit "$sha" --json status,conclusion -q '.[0] | "\(.status) \(.conclusion)"')
-[ "$ci" = "completed success" ] || die "Lint and test on ${sha:0:7} is '${ci:-not run}', wait for it to pass"
+run_for_sha() {
+    gh run list -R "$repo" --workflow test.yml --commit "$sha" --json databaseId,status,conclusion \
+        -q '.[0] | "\(.databaseId) \(.status) \(.conclusion)"'
+}
+ci=$(run_for_sha)
+# A commit that only touched docs has no run of its own (test.yml filters on
+# paths): start one on main, which is this commit, and wait for it.
+if [ -z "$ci" ]; then
+    echo "Lint and test hasn't run on ${sha:0:7}, starting it"
+    gh workflow run test.yml -R "$repo" --ref main
+    for _ in $(seq 1 30); do
+        ci=$(run_for_sha)
+        [ -n "$ci" ] && break
+        sleep 5
+    done
+    [ -n "$ci" ] || die "the Lint and test run for ${sha:0:7} never showed up"
+fi
+read -r run status conclusion <<< "$ci"
+if [ "$status" != completed ]; then
+    echo "Waiting for Lint and test on ${sha:0:7}"
+    gh run watch -R "$repo" "$run" --exit-status >/dev/null || die "Lint and test failed on ${sha:0:7}"
+    conclusion=$(gh run view -R "$repo" "$run" --json conclusion -q .conclusion)
+fi
+[ "$conclusion" = success ] || die "Lint and test on ${sha:0:7} is '$conclusion'"
 
 echo "Releasing $version (last release: $(git describe --tags --abbrev=0 2>/dev/null || echo none))"
 echo

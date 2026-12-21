@@ -1,8 +1,27 @@
 name: Lint and test
 
+# Only when something the checks look at changed: a README or docs commit has
+# nothing to test. scripts/release.sh starts a run itself when the commit it
+# releases has none.
 on:
   push:
+    paths: &checked
+      - "**.py"
+      - "**.pyi"
+      - "**.proto"
+      - "webui/**"
+      - "tests/**"
+      - "scripts/**"
+      - "docker/**"
+      - "requirements*"
+      - "docker-compose*.yml"
+      - ".env.example"
+      - "package.json"
+      - "package-lock.json"
+      - "pyproject.toml"
+      - ".github/workflows/**"
   pull_request:
+    paths: *checked
   workflow_dispatch:
 
 permissions:
