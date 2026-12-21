@@ -1,5 +1,6 @@
 :root {
-  /* Dracula, exact, for the dark build below; this light build keeps the
+  /* Dracula for the dark build below, with the comment grey and red lightened
+     to reach 4.5:1 on every surface (WCAG AA); this light build keeps the
      same hue identities (purple/pink/cyan/success/warning/danger) turned up
      in saturation/darkened to hold contrast on a light ground, rather than
      being an unrelated palette - see this design's own mockup for the
@@ -9,13 +10,13 @@
   --surface-alt: #eeecf6;
   --border: #ddd9ec;
   --text: #262736;
-  --text-muted: #5b5f86;
+  --text-muted: #56597e;
   --primary: #7c4fd6;
   --primary-hover: #6a3dc0;
   --primary-contrast: #ffffff;
-  --danger: #d6342f;
-  --success: #1f8f45;
-  --warning: #b5610a;
+  --danger: #a72925;
+  --success: #176832;
+  --warning: #8a4a08;
   --purple: #7c4fd6;
   --pink: #c22989;
   --info: #0f7f93;
@@ -92,11 +93,11 @@
     --surface-alt: #21222c;
     --border: #44475a;
     --text: #f8f8f2;
-    --text-muted: #6272a4;
+    --text-muted: #a7b0cc;
     --primary: #bd93f9;
     --primary-hover: #cdaafa;
     --primary-contrast: #1c1324;
-    --danger: #ff5555;
+    --danger: #ff8080;
     --success: #50fa7b;
     --warning: #ffb86c;
     --purple: #bd93f9;
@@ -116,11 +117,11 @@
   --surface-alt: #21222c;
   --border: #44475a;
   --text: #f8f8f2;
-  --text-muted: #6272a4;
+  --text-muted: #a7b0cc;
   --primary: #bd93f9;
   --primary-hover: #cdaafa;
   --primary-contrast: #1c1324;
-  --danger: #ff5555;
+  --danger: #ff8080;
   --success: #50fa7b;
   --warning: #ffb86c;
   --purple: #bd93f9;
@@ -336,3 +337,31 @@ code {
   font-size: 0.9em;
   color: var(--text);
 }
+
+/* Accessibility helpers */
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 1000;
+  padding: 0.6rem 1rem;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--primary-contrast);
+  font-weight: 600;
+}
+.skip-link:focus { top: 1rem; }
+main:focus { outline: none; }
+
+/* Text for screen readers only */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* A link inside a sentence is told apart by more than its colour */
+p a:not([class]), li a:not([class]), .field-hint a { text-decoration: underline; text-underline-offset: 2px; }

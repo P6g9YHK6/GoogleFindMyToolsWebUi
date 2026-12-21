@@ -21,7 +21,8 @@
 }
 
 .log-skipped {
-  color: var(--text-muted);
+  /* Muted text on its own tint falls under 4.5:1 in dark, so a step toward the main text */
+  color: color-mix(in srgb, var(--text-muted) 70%, var(--text));
   background: color-mix(in srgb, var(--text-muted) var(--tint-medium), transparent);
 }
 
