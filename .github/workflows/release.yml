@@ -26,7 +26,9 @@ jobs:
       - name: Release notes
         run: |
           pip install git-cliff==2.14.2
-          git-cliff --latest --strip header -o "$RUNNER_TEMP/notes.md"
+          git-cliff --latest --strip header -o "$RUNNER_TEMP/changes.md"
+          # The easter egg's line opens every release (see the README's first and last lines)
+          { printf '*Ping. Pin. Found.*\n\n'; cat "$RUNNER_TEMP/changes.md"; } > "$RUNNER_TEMP/notes.md"
 
       - name: Create release
         env:

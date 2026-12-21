@@ -98,8 +98,9 @@
       {{ theme_switch() }}
       <div class="side-foot">
         <dl class="side-foot-info">
-          <dt>Version</dt>
-          <dd>
+          {# data-egg: seven quick taps here open the easter egg (static/egg.js) #}
+          <dt data-egg>Version</dt>
+          <dd data-egg>
             {%- if build_sha != "dev" -%}
               <a href="https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/commit/{{ build_sha }}" target="_blank" rel="noopener">{{ build_sha_short }}</a>
             {%- else -%}
@@ -172,6 +173,7 @@
   <script src="/static/dist/app.js"></script>
   <script src="/static/dist/tables.js"></script>
   <script src="/static/dist/card_reorder.js"></script>
+  <script src="/static/dist/egg.js" defer></script>
   <script>
     (function () {
       // Theme switch - mirrors base.html's inline <head> script, which only
