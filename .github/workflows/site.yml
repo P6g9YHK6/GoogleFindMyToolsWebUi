@@ -116,6 +116,8 @@ jobs:
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: build/site
+          # .well-known/security.txt is a hidden folder, left out otherwise
+          include-hidden-files: true
 
   deploy:
     needs: build
