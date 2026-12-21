@@ -6,7 +6,7 @@
        data-threshold-s="{{ device.alerts_status.threshold_s or '' }}">
     <div class="device-card-head">
       <div>
-        <b class="device-card-name" title="{{ device.name }} is Google's own name for this device">{{ device.name }}</b>
+        <b class="device-card-name" title="{{ ('Google has no name for this device, shown by its model or type') if device.name_is_fallback else (device.name ~ ' is Google\'s own name for this device') }}">{{ device.name }}</b>
         {% if device.alias %}<span class="device-card-alias" title="Local nickname, set from the Edit link below">{{ device.alias }}</span>{% endif %}
       </div>
       <div class="device-card-head-right">

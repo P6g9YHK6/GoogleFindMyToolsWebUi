@@ -216,6 +216,19 @@ def _fast_pair_registration(device):
     return None
 
 
+def fallback_name(is_phone: bool, manufacturer: str | None, model: str | None, device_type: str | None) -> str:
+    """A name for a device Google lists without one: a tracker's model, else
+    its type ("Earbuds"), else what it is. A phone's model is a code
+    (M2007J17G), so a phone goes by its maker instead."""
+    if is_phone:
+        return f"{manufacturer} phone" if manufacturer else "Phone"
+    if model:
+        return model
+    if device_type and not device_type.startswith("DEVICE_TYPE_UNKNOWN"):
+        return device_type.removeprefix("DEVICE_TYPE_").replace("_", " ").capitalize()
+    return "Tracker"
+
+
 def get_device_details(device_list) -> list[dict]:
     """Every field the Devices page wants to show, per canonic id - a richer
     view than get_canonic_ids' plain (name, canonic_id, last_seen) tuples,
@@ -245,7 +258,7 @@ def get_device_details(device_list) -> list[dict]:
             canonic_ids = device.identifierInformation.canonicIds.canonicId
             if is_fast_pair:
                 canonic_ids = _fast_pair_canonic_ids(device) or canonic_ids
-        device_name = device.userDefinedDeviceName
+        device_name = device.userDefinedDeviceName.strip()
         last_seen = get_last_seen(device)
         image_url = device.imageInformation.imageUrl if device.HasField("imageInformation") else None
 
@@ -300,6 +313,9 @@ def get_device_details(device_list) -> list[dict]:
         ]
 
         actions = supported_actions(device)
+        name_is_fallback = not device_name
+        if name_is_fallback:
+            device_name = fallback_name(is_phone, manufacturer, model, device_type)
 
         ids = [c.id for c in canonic_ids]
         if not ids and is_phone and android_id:
@@ -316,7 +332,7 @@ def get_device_details(device_list) -> list[dict]:
                 continue
             seen_ids.add(canonic_id)
             result.append({
-                "name": device_name, "canonic_id": canonic_id, "last_seen": last_seen,
+                "name": device_name, "name_is_fallback": name_is_fallback, "canonic_id": canonic_id, "last_seen": last_seen,
                 "is_phone": is_phone, "is_fast_pair": is_fast_pair, "image_url": image_url or None, "device_type": device_type,
                 # Same SpotDeviceType as device_type above, but the raw numeric
                 # enum value, for callers that want to key off it without string

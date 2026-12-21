@@ -50,7 +50,7 @@
             </button>
           {% endif %}
           <div class="device-cell-text">
-            <b title="{{ device.name }} is Google's own name for this device">{{ device.alias or device.name }}</b>
+            <b title="{{ ('Google has no name for this device, shown by its model or type') if device.name_is_fallback else (device.name ~ ' is Google\'s own name for this device') }}">{{ device.alias or device.name }}</b>
             <span class="device-cell-sub">{% if device.alias %}{{ device.name }}{% if device.type_label %} · {% endif %}{% endif %}{{ device.type_label or "" }}</span>
             {% if device.phone_status %}<span class="device-cell-chips">{% include "devices/_phone_status.html" %}</span>{% endif %}
           </div>

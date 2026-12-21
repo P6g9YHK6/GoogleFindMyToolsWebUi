@@ -350,3 +350,36 @@ def test_a_canonic_id_listed_twice_gives_one_row():
 
 def test_regular_trackers_are_not_fast_pair():
     assert _details_of(_tag_device("tag-1", "Tag"))["is_fast_pair"] is False
+
+
+def test_named_devices_keep_their_name():
+    details = _details_of(_tag_device("tag-1", "  Keys  "))
+    assert details["name"] == "Keys" and details["name_is_fallback"] is False
+
+
+def test_unnamed_tracker_takes_its_model_then_its_type():
+    device = _tag_device("tag-1", "")
+    reg = device.information.deviceRegistration
+    reg.deviceTypeInformation.deviceType = DeviceUpdate_pb2.DEVICE_TYPE_REMOTE_CONTROL
+    details = _details_of(device)
+    assert details["name"] == "Remote control" and details["name_is_fallback"] is True
+    reg.model = "Chipolo ONE"
+    assert _details_of(device)["name"] == "Chipolo ONE"
+
+
+def test_unnamed_fast_pair_entry_is_named_by_its_record():
+    assert _details_of(_fast_pair_device("fp-1", ""))["name"] == "Pixel Buds Pro"
+
+
+def test_unnamed_phone_goes_by_its_maker_not_its_model_code():
+    device = _phone_device("phone-1", "", None)
+    device.hardwareInfo.model = "M2007J17G"
+    assert _details_of(device)["name"] == "Phone"
+    device.hardwareInfo.manufacturer = "Xiaomi"
+    assert _details_of(device)["name"] == "Xiaomi phone"
+
+
+def test_unnamed_device_of_unknown_type_is_a_tracker():
+    device = _tag_device("tag-1", "")
+    device.information.deviceRegistration.deviceTypeInformation.deviceType = 999
+    assert _details_of(device)["name"] == "Tracker"

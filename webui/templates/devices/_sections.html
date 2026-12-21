@@ -159,7 +159,7 @@
   <form class="manage-block" hx-post="/devices/{{ device.canonic_id }}/rename" hx-target="#device-table" hx-swap="innerHTML">
     <p class="manage-title">Name in your Google account</p>
     <label>Name
-      <input type="text" name="name" value="{{ device.name }}" maxlength="60" required>
+      <input type="text" name="name" value="{{ '' if device.name_is_fallback else device.name }}" placeholder="{{ device.name }}" maxlength="60" required>
     </label>
     <button type="submit" class="btn-secondary">Rename at Google</button>
   </form>

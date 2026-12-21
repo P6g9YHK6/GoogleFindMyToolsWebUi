@@ -194,6 +194,9 @@ async def get_devices() -> list[dict]:
         alerts_status = staleness.compute_status(canonic_id, alerts_cfg)
         devices.append({
             "name": detail["name"],
+            # No name in Google's list: `name` is made up from the model or
+            # type (ProtoDecoders/decoder.py:fallback_name).
+            "name_is_fallback": bool(detail.get("name_is_fallback")),
             "canonic_id": canonic_id,
             "staleness_display": staleness.display_status(canonic_id, staleness_cfg),
             "alerts_cfg": alerts_cfg,
