@@ -12,9 +12,10 @@ updates:
       time: "06:00"
       timezone: UTC
     groups:
+      # requirements*.txt hold ranges (>=x), which Dependabot can't sort into
+      # minor and patch, so every Python update goes in the one group
       python:
         patterns: ["*"]
-        update-types: ["minor", "patch"]
 
   - package-ecosystem: npm
     directory: /
