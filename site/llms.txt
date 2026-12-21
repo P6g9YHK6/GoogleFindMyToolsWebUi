@@ -1,0 +1,16 @@
+# GoogleFindMyToolsWebUi
+
+> A self-hosted web app, in one Docker container, that signs in to a Google account, polls its Find Hub trackers and Android phones, and forwards every location to servers the owner chooses (Traccar, Home Assistant over MQTT, OwnTracks, Nextcloud PhoneTrack, any HTTP or MQTT endpoint). Also reads Apple Find My and OpenHaystack-style tags, and builds firmware for ESP32 and Zephyr DIY trackers. Free software under the GPL-3.0, built on leonboe1/GoogleFindMyTools.
+
+Current version: {{VERSION}}
+
+## Docs
+
+- [README](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/blob/main/README.md): install, every setting (environment variable or config.yaml key), MQTT and Home Assistant, Prometheus metrics, security
+- [ARCHITECTURE.md](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/blob/main/ARCHITECTURE.md): how the pieces fit
+- [CHANGELOG.md](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/blob/main/CHANGELOG.md): every release
+- [SECURITY.md](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/blob/main/SECURITY.md): how to report a vulnerability, and the deployment model (trusted LAN)
+
+## Install
+
+- Image: ghcr.io/p6g9yhk6/googlefindmytools (tags latest, X.Y.Z, X.Y, X, dev), amd64 and arm64, port 4321, data in /data

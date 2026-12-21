@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://p6g9yhk6.github.io/GoogleFindMyToolsWebUi/sitemap.xml

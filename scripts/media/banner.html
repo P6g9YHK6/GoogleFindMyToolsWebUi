@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Banner</title>
+<!-- The README hero and the social preview: ?kind=hero|social&raw=<directory of the screenshots> -->
+<link rel="stylesheet" href="../../webui/static/vendor/fonts.css">
+<style>
+*{box-sizing:border-box;margin:0}
+/* Everything is sized in u, 1% of the width */
+body{--u:1vw;height:100vh;overflow:hidden;position:relative;background:#f7f6fb;color:#262736;font-family:Figtree,sans-serif}
+.grid{position:absolute;inset:0;background-image:linear-gradient(rgba(124,79,214,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(124,79,214,.07) 1px,transparent 1px);background-size:calc(3*var(--u)) calc(3*var(--u));
+  -webkit-mask:linear-gradient(90deg,transparent 30%,#000 70%);mask:linear-gradient(90deg,transparent 30%,#000 70%)}
+.copy{position:absolute;left:calc(5*var(--u));top:var(--top);width:calc(36*var(--u))}
+.brand{display:flex;align-items:center;gap:calc(1*var(--u));font-family:Sora,sans-serif;font-weight:700;font-size:calc(2.2*var(--u));letter-spacing:-.01em}
+.brand img{width:calc(4.4*var(--u))}
+h1{margin-top:calc(2.4*var(--u));font-family:Sora,sans-serif;font-size:calc(4.6*var(--u));line-height:1.05;letter-spacing:-.035em;font-weight:700;text-wrap:balance}
+h1 em{font-style:normal;color:#7c4fd6}
+p{margin-top:calc(1.8*var(--u));font-size:calc(1.6*var(--u));line-height:1.4;color:#5b5f86;width:calc(31*var(--u))}
+.browser,.phone{position:absolute;box-shadow:0 calc(1.4*var(--u)) calc(3.4*var(--u)) rgba(38,27,60,.18),0 calc(.3*var(--u)) calc(.8*var(--u)) rgba(38,27,60,.1)}
+.browser{right:calc(-6*var(--u));top:var(--shot-top);width:calc(60*var(--u));border-radius:calc(1*var(--u));overflow:hidden;background:#ffffff}
+.bar{height:calc(2.6*var(--u));display:flex;align-items:center;gap:calc(.6*var(--u));padding:0 calc(1.2*var(--u));background:#eeecf6;color:#5b5f86;font-size:calc(1*var(--u))}
+.bar i{width:calc(.8*var(--u));height:calc(.8*var(--u));border-radius:50%;background:#ddd9ec}
+.bar span{margin-left:calc(1.4*var(--u));background:#ffffff;border-radius:999px;padding:calc(.25*var(--u)) calc(1.2*var(--u))}
+.browser img{display:block;width:100%}
+.phone{left:calc(38*var(--u));top:var(--phone-top);width:calc(17*var(--u));padding:calc(.5*var(--u));border-radius:calc(2.4*var(--u));background:#1d1b2e}
+.phone img{display:block;width:100%;border-radius:calc(1.9*var(--u))}
+.hero{--top:11vh;--shot-top:9vh;--phone-top:30vh}
+.social{--top:12vh;--shot-top:12vh;--phone-top:34vh}
+.social p{display:none}
+.social h1{font-size:calc(4.4*var(--u))}
+.social .phone{left:calc(45*var(--u));width:calc(16*var(--u))}
+.social .browser{right:calc(-16*var(--u))}
+</style>
+<body>
+<div class="grid"></div>
+<div class="copy">
+  <div class="brand"><img src="../../webui/static/logo.svg" alt="">GoogleFindMyToolsWebUi</div>
+  <h1>Your trackers, on <em>your own</em> server</h1>
+  <p>Find Hub trackers and Android phones, polled and forwarded to Traccar, Home Assistant and more. One Docker container.</p>
+</div>
+<div class="browser"><div class="bar"><i></i><i></i><i></i><span>localhost:4321</span></div><img data-shot="devices-cards.png" alt=""></div>
+<div class="phone"><img data-shot="phone.png" alt=""></div>
+<script>
+const q = new URLSearchParams(location.search);
+document.body.className = q.get('kind');
+for (const i of document.querySelectorAll('[data-shot]')) i.src = q.get('raw') + '/' + i.dataset.shot;
+</script>

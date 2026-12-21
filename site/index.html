@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GoogleFindMyToolsWebUi: your Find Hub trackers on your own server</title>
+<meta name="description" content="A self-hosted web app that polls your Google Find Hub trackers and Android phones and forwards every location to your own server: Traccar, Home Assistant, OwnTracks, PhoneTrack. One Docker container, free and open source.">
+<link rel="canonical" href="https://p6g9yhk6.github.io/GoogleFindMyToolsWebUi/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GoogleFindMyToolsWebUi">
+<meta property="og:title" content="Your Find Hub trackers, on your own server">
+<meta property="og:description" content="Poll your trackers and Android phones and forward every location to Traccar, Home Assistant and more. One Docker container.">
+<meta property="og:url" content="https://p6g9yhk6.github.io/GoogleFindMyToolsWebUi/">
+<meta property="og:image" content="https://p6g9yhk6.github.io/GoogleFindMyToolsWebUi/media/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f7f6fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16151f" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fonts/sora/sora-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"GoogleFindMyToolsWebUi","applicationCategory":"UtilitiesApplication","operatingSystem":"Linux, Docker","softwareVersion":"{{VERSION}}","license":"https://www.gnu.org/licenses/gpl-3.0.html","url":"https://p6g9yhk6.github.io/GoogleFindMyToolsWebUi/","codeRepository":"https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="./"><img src="logo.svg" alt="" width="32" height="32">GoogleFindMyToolsWebUi</a>
+  <nav aria-label="Site">
+    <a href="#features">Features</a>
+    <a href="#install">Install</a>
+    <a href="#privacy">Privacy</a>
+    <a href="https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi">GitHub</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="kicker">Self-hosted · open source · version <span class="version">{{VERSION}}</span></p>
+      <h1>Your trackers, on <em>your own</em> server</h1>
+      <p class="lead">Polls your Google Find Hub trackers and Android phones and forwards every location to your own server: Traccar, Home Assistant, OwnTracks, PhoneTrack, or any HTTP or MQTT endpoint. One Docker container, a web UI, nothing else to run.</p>
+      <div class="actions">
+        <a class="button primary" href="#install">Install it</a>
+        <a class="button" href="https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi">See it on GitHub</a>
+      </div>
+    </div>
+    <div class="hero-shot">
+      <figure class="browser">
+        <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>localhost:4321</span></div>
+        <picture>
+          <source srcset="media/devices-dark.webp" media="(prefers-color-scheme: dark)">
+          <img src="media/devices-cards.webp" width="1440" height="900" alt="The Devices page: cards for each tracker and phone with its last location, freshness, battery and buttons to locate it or play a sound">
+        </picture>
+      </figure>
+      <figure class="phone">
+        <img src="media/phone.webp" width="390" height="844" alt="The same Devices page on a phone">
+      </figure>
+    </div>
+  </section>
+
+  <section id="features" class="features" aria-labelledby="features-title">
+    <h2 id="features-title">Everything Find Hub knows, where you want it</h2>
+    <div class="feature">
+      <div>
+        <h3>Every device on one map</h3>
+        <p>Pins with accuracy circles, clustering, a filterable list, light, dark and satellite maps. Click a pin for the time, the kind of report and the coordinates to copy.</p>
+      </div>
+      <img src="media/map-popup.webp" width="1148" height="640" loading="lazy" alt="The map on satellite tiles with a pin per device, the device list on the left and a popup for one tracker">
+    </div>
+    <div class="feature flip">
+      <div>
+        <h3>Forward to your own server</h3>
+        <p>As many endpoints per device as you like, each on its own schedule, over HTTP or MQTT, with templated bodies. Presets for Traccar, OwnTracks, PhoneTrack and Home Assistant, including MQTT discovery with Locate and Play sound buttons.</p>
+      </div>
+      <img src="media/endpoint.webp" width="1440" height="1000" loading="lazy" alt="A device's forwarding settings: an endpoint with its URL, schedule, conditions and the variables it can use">
+    </div>
+    <div class="feature">
+      <div>
+        <h3>Build your own trackers</h3>
+        <p>Register ESP32 and Zephyr trackers, then build and flash their firmware from the browser. Apple Find My tags and OpenHaystack-style tags join in, and reports from both are merged.</p>
+      </div>
+      <img src="media/firmware.webp" width="1440" height="900" loading="lazy" alt="The firmware builder: pick a board and a tracker, build and flash it over USB from the browser">
+    </div>
+    <ul class="more">
+      <li><strong>Locate and ring</strong> any device, with a confirmation that it rang</li>
+      <li><strong>Phones</strong> with battery, Wi-Fi, SIM and their own GPS fix</li>
+      <li><strong>Alerts</strong> when a device goes stale, through Apprise</li>
+      <li><strong>Lost mode</strong> with your contact details for the finder</li>
+      <li><strong>Identify</strong> an unknown tracker from its EID</li>
+      <li><strong>Prometheus</strong> metrics and a logs page</li>
+    </ul>
+  </section>
+
+  <section id="install" class="install" aria-labelledby="install-title">
+    <h2 id="install-title">Running in a minute</h2>
+    <ol>
+      <li>
+        <p>Start the container. The image is on GitHub's registry for amd64 and arm64, and there is an Unraid template.</p>
+        <pre tabindex="0" aria-label="Docker command"><code>docker run -d --name gfmt -p 4321:4321 -v gfmt-data:/data \
+  ghcr.io/p6g9yhk6/googlefindmytools:latest</code></pre>
+      </li>
+      <li><p>Open <code>http://localhost:4321</code>, go to <strong>Config</strong> and choose <strong>Sign in with Google</strong>. The sign-in runs in the page, nothing to install.</p></li>
+      <li><p>Your devices appear. Add an endpoint to a device to start forwarding its locations.</p></li>
+    </ol>
+    <p class="note">Every setting, Docker Compose and the CLI are in the <a href="https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi#readme">README</a>.</p>
+  </section>
+
+  <section id="privacy" class="privacy" aria-labelledby="privacy-title">
+    <h2 id="privacy-title">Your locations stay yours</h2>
+    <ul>
+      <li>Nothing goes anywhere but Google, Apple if you use it, and the servers you choose.</li>
+      <li>Credentials can be encrypted at rest, and the web UI can ask for a password and use HTTPS.</li>
+      <li>It holds account tokens and live locations: keep it on your network or behind a VPN or reverse proxy.</li>
+    </ul>
+    <p class="note">Found a security problem? Report it privately through the <a href="https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/security/advisories/new">Security tab</a>.</p>
+  </section>
+
+  <section class="new" aria-labelledby="new-title">
+    <h2 id="new-title">What's new in <span class="version">{{VERSION}}</span></h2>
+    <ul id="changes">
+{{CHANGES}}
+    </ul>
+    <p class="note"><a href="https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/releases">All releases</a></p>
+  </section>
+</main>
+
+<footer>
+  <p class="egg-line"><em>Find my keys, find my phone, and the other sock? Still unknown.</em></p>
+  <p>Free software under the <a href="https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/blob/main/LICENSE">GPL-3.0</a>, built on <a href="https://github.com/leonboe1/GoogleFindMyTools">GoogleFindMyTools</a> by Leon Böttger. Not affiliated with Google or Apple.</p>
+  <p><span data-egg>Version <span class="version">{{VERSION}}</span></span> · <a href="https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi">GitHub</a> · <a href="https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/blob/main/SECURITY.md">Security</a> · <a href="https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/blob/main/ACCESSIBILITY.md">Accessibility</a></p>
+</footer>
+<script src="latest.js" defer></script>
+<script src="egg.js" defer></script>
+</body>
+</html>

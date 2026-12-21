@@ -1,0 +1,5 @@
+Contact: https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/security/advisories/new
+Policy: https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/blob/main/SECURITY.md
+Preferred-Languages: en, fr, de
+Canonical: https://p6g9yhk6.github.io/GoogleFindMyToolsWebUi/.well-known/security.txt
+Expires: {{EXPIRES}}
