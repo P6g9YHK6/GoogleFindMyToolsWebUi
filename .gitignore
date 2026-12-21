@@ -196,3 +196,6 @@ venv/
 *** Python cache***
 *.pyc  
 # End of https://www.toptal.com/developers/gitignore/api/macos,xcode,swift,swiftpackagemanager,objective-c
+
+# CI test reports
+reports/

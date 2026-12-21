@@ -30,10 +30,18 @@ jobs:
         run: git ls-files -z '*.py' | xargs -0 python -m py_compile
 
       - name: Ruff
-        run: ruff check .
+        shell: bash
+        run: |
+          printf '### Ruff\n```\n' >> "$GITHUB_STEP_SUMMARY"
+          trap 'echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"' EXIT
+          ruff check . 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: mypy
-        run: mypy webui
+        shell: bash
+        run: |
+          printf '### mypy\n```\n' >> "$GITHUB_STEP_SUMMARY"
+          trap 'echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"' EXIT
+          mypy webui 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: actionlint
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
@@ -63,7 +71,22 @@ jobs:
         run: pip install -r requirements.txt -r requirements-web.txt -r requirements-dev.txt
 
       - name: Run tests
-        run: pytest -v --cov=webui --cov-report=term-missing
+        run: pytest -v --cov=webui --cov-report=term-missing --cov-report=xml:reports/coverage.xml --junitxml=reports/junit.xml
+
+      - name: Summarize tests and coverage
+        if: always()
+        env:
+          SUMMARY_TITLE: Tests on Python ${{ matrix.python-version }}
+        run: python scripts/test-summary.py >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: test-reports-python-${{ matrix.python-version }}
+          path: reports
+          if-no-files-found: ignore
+          retention-days: 14
 
   frontend-build:
     runs-on: ubuntu-latest
@@ -130,9 +153,12 @@ jobs:
         run: pip install -r requirements-dev.txt
 
       - name: pip-audit
+        shell: bash
         run: |
+          printf '### pip-audit\n```\n' >> "$GITHUB_STEP_SUMMARY"
+          trap 'echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"' EXIT
           pip-audit -r requirements.txt -r requirements-web.txt \
-            --ignore-vuln PYSEC-2026-1325
+            --ignore-vuln PYSEC-2026-1325 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
         # PYSEC-2026-1325: the Minerva timing side-channel in python-ecdsa's
         # sign_digest()/ECDH path. Upstream has explicitly said side-channel
         # attacks are out of scope and there's no planned fix - failing CI on
