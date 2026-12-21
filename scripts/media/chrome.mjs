@@ -53,13 +53,21 @@ export async function openChrome() {
         click: async (x, y) => {
           for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', {type, x, y, button: 'left', clickCount: 1}, tab);
         },
-        // The whole tab, or only the element a CSS selector picks
-        save: (file, selector) => turn = turn.then(async () => {
+        // The whole tab, or the box around every element a CSS selector picks, with some room around
+        // it, cut at maxHeight CSS pixels when given
+        save: (file, selector, maxHeight) => turn = turn.then(async () => {
           // Chrome may never paint a tab that isn't in front, so they take turns
           await send('Target.activateTarget', {targetId});
           const options = file.endsWith('.webp') ? {format: 'webp', quality: 86} : file.endsWith('.jpg') ? {format: 'jpeg', quality: 88} : {format: 'png'};
           if (selector) {
-            const r = await js(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});e.scrollIntoView({block:"center"});const b=e.getBoundingClientRect();return {x:b.x+scrollX,y:b.y+scrollY,width:b.width,height:b.height};})()`);
+            const r = await js(`(()=>{const all=[...document.querySelectorAll(${JSON.stringify(selector)})];
+              if(!all.length)throw new Error("nothing matches ${selector.replace(/"/g, "'")}");
+              all[0].scrollIntoView({block:"start"});
+              const bs=all.map(e=>e.getBoundingClientRect()),pad=${selector === '#map' ? 0 : 16};
+              const x=Math.max(0,Math.min(...bs.map(b=>b.left+scrollX))-pad),y=Math.max(0,Math.min(...bs.map(b=>b.top+scrollY))-pad);
+              const w=Math.min(document.documentElement.scrollWidth-x,Math.max(...bs.map(b=>b.right+scrollX))+pad-x),h=Math.max(...bs.map(b=>b.bottom+scrollY))+pad-y;
+              return {x,y,width:w,height:h};})()`);
+            if (maxHeight) r.height = Math.min(r.height, maxHeight);
             options.clip = {...r, scale: 1};
             options.captureBeyondViewport = true;
           }

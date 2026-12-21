@@ -53,6 +53,7 @@ figure { margin: 0; }
 
 .features h2, .install h2, .privacy h2, .new h2 { font-size: clamp(30px, 3.4vw, 42px); margin-bottom: 40px; max-width: 760px; }
 .feature { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 48px; align-items: center; margin-bottom: 72px; }
+.feature.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); }
 .feature.flip > div { order: 2; }
 .feature h3 { font-size: 26px; margin-bottom: 12px; }
 .feature p { color: var(--muted); margin: 0; }

@@ -48,20 +48,28 @@ try {
     await tab.save(file);
     await tab.close();
   };
-  // The site's pictures, scaled to the size they are shown at, as webp
-  const picture = async (name, width, height) => {
-    const tab = await browser.open(pathToFileURL(`${raw}/${name}`).href, width, height);
+  // The site's pictures, as webp at twice the width they are shown at; index.html gets their real size
+  const sizes = {};
+  const picture = async (name, width) => {
+    const tab = await browser.open(pathToFileURL(`${raw}/${name}`).href, 400, 400);
     await tab.until('document.images.length===1&&' + ready);
+    const height = await tab.js(`Math.round(${width}*document.images[0].naturalHeight/document.images[0].naturalWidth)`);
+    await tab.resize(width, height, 1);
     await tab.js(`document.body.style.cssText="margin:0;display:block";document.images[0].style.cssText="display:block;margin:0;width:${width}px;height:${height}px";1`);
-    await tab.save(`${site}/media/${name.replace(/\.\w+$/, '.webp')}`);
+    const file = name.replace(/\.\w+$/, '.webp');
+    await tab.save(`${site}/media/${file}`);
+    sizes[file] = [width, height];
     await tab.close();
   };
   await Promise.all([
     banner('hero', 1200, 650, 2, repo + '/graphics/hero.png'),
     banner('social', 1280, 640, 1, repo + '/graphics/social-preview.png'),
-    picture('devices-cards.png', 1440, 900), picture('devices-dark.png', 1440, 900), picture('phone.png', 390, 844),
-    picture('map-popup.jpg', 1148, 640), picture('endpoint.png', 1440, 1000), picture('firmware.png', 1440, 900),
+    picture('devices-cards.png', 1400), picture('devices-dark.png', 1400), picture('phone.png', 780),
+    picture('map-popup.jpg', 1400), picture('endpoint.png', 1200), picture('firmware.png', 1200),
   ]);
+  const indexFile = site + '/index.html';
+  writeFileSync(indexFile, readFileSync(indexFile, 'utf8').replace(/(src(?:set)?="media\/([\w-]+\.webp)"[^>]*?)(?: width="\d+" height="\d+")?(?=[ >])/g,
+    (all, start, file) => sizes[file] && !start.includes('srcset') ? `${start} width="${sizes[file][0]}" height="${sizes[file][1]}"` : all));
 
   // The share of pixels that differ clearly. The pages show clocks, uptimes and "5 min ago", so a few
   // changed pixels are expected; a different look changes far more

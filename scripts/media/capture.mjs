@@ -27,7 +27,7 @@ const settled = `document.readyState==="complete"&&document.fonts.status==="load
 const tilesLoaded = `[...document.querySelectorAll(".leaflet-tile")].length>0&&[...document.querySelectorAll(".leaflet-tile")].every(t=>t.complete&&t.naturalWidth)`;
 
 // One page, in the given theme, view and size; prefs go in before the page's own scripts read them
-async function page(path, {theme = 'light', view = 'cards', layer = 'auto', width = 1440, height = 900, scale = 2} = {}) {
+async function page(path, {theme = 'light', view = 'cards', layer = 'auto', width = 1200, height = 750, scale = 2} = {}) {
   const tab = await browser.open('about:blank', width, height, scale);
   const prefs = {...PREFS, 'gfmt-theme': theme, 'gfmt-map-layer': JSON.stringify(layer)};
   await tab.send('Page.addScriptToEvaluateOnNewDocument', {source: `
@@ -52,7 +52,7 @@ try {
   const shot = async (name, path, options, then) => {
     const tab = await page(path, options);
     if (then) await then(tab);
-    await tab.save(`${out}/${name}`, options?.selector);
+    await tab.save(`${out}/${name}`, options?.selector, options?.maxHeight);
     await tab.close();
     shots.push(name);
   };
@@ -78,14 +78,11 @@ try {
     await tab.until('!!document.querySelector(".leaflet-popup")');
     await sleep(600);
   });
-  // Forwarding settings, on one device's editor and its first endpoint
-  await shot('endpoint.png', '/settings', {height: 1000}, async tab => {
-    await tab.js('document.querySelector("#device-demo-the-decoy-keys").scrollIntoView({block:"start"});scrollBy(0,-24);1');
-    await sleep(500);
-  });
-  await shot('config.png', '/auth');
-  await shot('tools.png', '/tools');
-  await shot('firmware.png', '/firmware');
+  // The detail pages are cut to the part worth seeing, so they stay readable at half size
+  await shot('endpoint.png', '/settings', {selector: '#device-demo-the-decoy-keys fieldset.endpoint-block', maxHeight: 830});
+  await shot('config.png', '/auth', {selector: 'section.config-accounts'});
+  await shot('tools.png', '/tools', {selector: 'section.tool-card'}, tab => tab.until('!document.body.innerText.includes("Loading your trackers")', 15000));
+  await shot('firmware.png', '/firmware', {selector: '#fw-step-key'});
   await shot('phone.png', '/', {width: 390, height: 844, scale: 3});
   await shot('phone-dark.png', '/', {width: 390, height: 844, scale: 3, theme: 'dark'});
   console.log(`${shots.length} screenshots in ${out}`);
