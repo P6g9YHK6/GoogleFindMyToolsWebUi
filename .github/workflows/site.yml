@@ -1,0 +1,141 @@
+name: Website
+
+# Builds the website (site/) with screenshots taken from the app in demo mode, checks it with
+# axe-core, and publishes it to GitHub Pages when a release is out, or when started by hand.
+# A push to main that changes what the app or the pictures look like takes new screenshots and
+# commits them for the README when they really changed; the site itself waits for the release.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - scripts/media/**
+      - webui/templates/**
+      - webui/static/**
+      - .github/workflows/site.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.event_name == 'push' && 'pictures' || 'pages' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      # Only to commit refreshed screenshots on a push
+      contents: write
+    outputs:
+      changed: ${{ steps.compose.outputs.changed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # Tags, to name the newest release on the site
+          fetch-depth: 0
+          ref: main
+          persist-credentials: ${{ github.event_name == 'push' }}
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: |
+          # The device types are emoji; without a font for them they'd be boxes in the pictures
+          sudo apt-get update -q && sudo apt-get install -yq fonts-noto-color-emoji
+          pip install -r requirements.txt -r requirements-web.txt
+          npm ci
+          npm run build
+
+      - name: Start the app in demo mode
+        run: |
+          mkdir -p "$RUNNER_TEMP/data"
+          DEMO_MODE=1 GFMT_DATA_DIR="$RUNNER_TEMP/data" GFMT_BUILD_SHA="$(git rev-parse HEAD)" \
+            nohup python -m uvicorn webui.main:app --host 127.0.0.1 --port 4321 > "$RUNNER_TEMP/app.log" 2>&1 &
+          for _ in $(seq 60); do curl -fs http://127.0.0.1:4321/health > /dev/null && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/app.log"
+          exit 1
+
+      - name: Take the screenshots
+        run: node scripts/media/capture.mjs http://127.0.0.1:4321 build/media/raw
+
+      - name: Compose the pictures and the site
+        id: compose
+        run: node scripts/media/compose.mjs build/media/raw
+
+      - name: Check accessibility
+        run: |
+          mkdir -p "$RUNNER_TEMP/serve"
+          ln -s "$PWD/build/site" "$RUNNER_TEMP/serve/GoogleFindMyToolsWebUi"
+          (cd "$RUNNER_TEMP/serve" && nohup python -m http.server 4500 > /dev/null 2>&1 &)
+          sleep 1
+          node scripts/media/a11y.mjs http://127.0.0.1:4321 http://127.0.0.1:4500/GoogleFindMyToolsWebUi/
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: media
+          path: |
+            build/media
+            ${{ runner.temp }}/app.log
+          retention-days: 14
+
+      - name: Commit refreshed screenshots
+        if: github.event_name == 'push' && steps.compose.outputs.changed == 'true'
+        run: |
+          cp -R build/media/repo/. .
+          git config user.name P6g9YHK6
+          git config user.email 17877371+P6g9YHK6@users.noreply.github.com
+          git add docs/screenshots graphics
+          git diff --cached --quiet && exit 0
+          git commit -m "docs: Refresh screenshots"
+          # main may have moved while the pictures were taken
+          git pull --rebase origin main
+          git push origin HEAD:main
+          echo "Committed new screenshots: $(git diff --name-only HEAD~1 | tr '\n' ' ')" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the site
+        if: github.event_name != 'push'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: build/site
+
+  deploy:
+    needs: build
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Publish
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      - name: Summarize
+        env:
+          URL: ${{ steps.deployment.outputs.page_url }}
+        run: echo "Published to $URL" >> "$GITHUB_STEP_SUMMARY"
