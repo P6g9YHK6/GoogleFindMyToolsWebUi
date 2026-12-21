@@ -184,6 +184,38 @@ def can_play_sound(actions: frozenset[int]) -> bool | None:
     return PHONE_SOUND_PAIR <= actions or TRACKER_SOUND_PAIR <= actions
 
 
+def _fast_pair_canonic_ids(device) -> list:
+    """Canonic ids of a Fast Pair entry, which keeps them in its own block
+    (identifier field 5) instead of field 3. Empty when the block is
+    missing or doesn't parse."""
+    raw = device.identifierInformation.fastPairInformation
+    if not raw:
+        return []
+    try:
+        block = DeviceUpdate_pb2.FastPairIdentifier()
+        block.ParseFromString(raw)
+    except Exception:  # noqa: BLE001 - a malformed block must not break the list
+        return []
+    return list(block.canonicIds.canonicId)
+
+
+def _fast_pair_registration(device):
+    """The registration inside a Fast Pair entry's own record (metadata
+    field 10): device type, model, parts. None when absent or unreadable.
+    It also carries key material; callers here only read metadata."""
+    raw = device.fastPairInformation
+    if not raw:
+        return None
+    try:
+        record = DeviceUpdate_pb2.FastPairRecord()
+        record.ParseFromString(raw)
+    except Exception:  # noqa: BLE001 - a malformed record must not break the list
+        return None
+    if record.information.HasField("deviceRegistration"):
+        return record.information.deviceRegistration
+    return None
+
+
 def get_device_details(device_list) -> list[dict]:
     """Every field the Devices page wants to show, per canonic id - a richer
     view than get_canonic_ids' plain (name, canonic_id, last_seen) tuples,
@@ -197,8 +229,12 @@ def get_device_details(device_list) -> list[dict]:
     without an explicit `optional` in the schema - so each is normalized to
     None here rather than carrying an empty string through to the UI."""
     result = []
+    seen_ids: set[str] = set()
     for device in device_list.deviceMetadata:
         is_phone = device.identifierInformation.type == DeviceUpdate_pb2.IDENTIFIER_ANDROID
+        # Earbuds and other Fast Pair accessories: listed with their own id
+        # block and registration record, and no keys in the list.
+        is_fast_pair = device.identifierInformation.type == DeviceUpdate_pb2.IDENTIFIER_FASTPAIR
         android_id = None
         if is_phone:
             canonic_ids = device.identifierInformation.phoneInformation.canonicIds.canonicId
@@ -207,6 +243,8 @@ def get_device_details(device_list) -> list[dict]:
             android_id = device.identifierInformation.phoneInformation.androidId or None
         else:
             canonic_ids = device.identifierInformation.canonicIds.canonicId
+            if is_fast_pair:
+                canonic_ids = _fast_pair_canonic_ids(device) or canonic_ids
         device_name = device.userDefinedDeviceName
         last_seen = get_last_seen(device)
         image_url = device.imageInformation.imageUrl if device.HasField("imageInformation") else None
@@ -227,8 +265,10 @@ def get_device_details(device_list) -> list[dict]:
             imei = hw.imei or None
             if hw.HasField("registrationTime"):
                 registered_at = hw.registrationTime.seconds
-        elif device.information.HasField("deviceRegistration"):
-            reg = device.information.deviceRegistration
+        elif device.information.HasField("deviceRegistration") or (
+                is_fast_pair and _fast_pair_registration(device) is not None):
+            reg = (device.information.deviceRegistration if device.information.HasField("deviceRegistration")
+                   else _fast_pair_registration(device))
             lost_mode = reg.lostModeInformation.lostModeEnabled
             key_rotation_needed = reg.keyRotationInformation.keyRotationNeeded
             is_shared = reg.isShared
@@ -270,9 +310,14 @@ def get_device_details(device_list) -> list[dict]:
             ids = [phone_row_id(android_id)]
 
         for canonic_id in ids:
+            # The same accessory can come back as a Fast Pair entry and a
+            # regular one; the first row wins.
+            if canonic_id in seen_ids:
+                continue
+            seen_ids.add(canonic_id)
             result.append({
                 "name": device_name, "canonic_id": canonic_id, "last_seen": last_seen,
-                "is_phone": is_phone, "image_url": image_url or None, "device_type": device_type,
+                "is_phone": is_phone, "is_fast_pair": is_fast_pair, "image_url": image_url or None, "device_type": device_type,
                 # Same SpotDeviceType as device_type above, but the raw numeric
                 # enum value, for callers that want to key off it without string
                 # matching - stays populated (even 0, DEVICE_TYPE_UNKNOWN) when

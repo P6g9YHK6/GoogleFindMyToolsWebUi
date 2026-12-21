@@ -516,3 +516,12 @@ def test_sound_buttons_kept_when_actions_are_unknown(client, monkeypatch):
     monkeypatch.setattr(devices, "get_device_details", lambda device_list: [_fake_detail(can_sound=None)])
     deps.device_list_cache.invalidate()
     assert "/sound/start" in client.get("/devices/table").text
+
+
+def test_fast_pair_chip_shown(client, monkeypatch):
+    from webui import deps
+    from webui.routers import devices
+
+    monkeypatch.setattr(devices, "get_device_details", lambda device_list: [_fake_detail(is_fast_pair=True)])
+    deps.device_list_cache.invalidate()
+    assert ">Fast Pair</span>" in client.get("/devices/table").text

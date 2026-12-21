@@ -135,6 +135,15 @@ message DeviceMetadata {
   DeviceInformation information = 4;
   string userDefinedDeviceName = 5;
   ImageInformation imageInformation = 6;
+  // Only on Fast Pair entries (earbuds, IDENTIFIER_FASTPAIR), measured by
+  // the GoogleFindMy-HA integration: the entry's registration lives here
+  // instead of in `information`. Bytes so it can't fail the list parse;
+  // form: FastPairRecord. Read for metadata only, never for keys.
+  bytes fastPairInformation = 10;
+}
+
+message FastPairRecord {
+  DeviceInformation information = 11;
 }
 
 // One entry of DeviceMetadata.supportedActions: `type` is an
@@ -208,12 +217,19 @@ message IdentitfierInformation {
   PhoneInformation phoneInformation = 1;
   IdentifierInformationType type = 2;
   CanonicIds canonicIds = 3;
+  // Fast Pair entries keep their canonic id here; form: FastPairIdentifier.
+  bytes fastPairInformation = 5;
+}
+
+message FastPairIdentifier {
+  CanonicIds canonicIds = 2;
 }
 
 enum IdentifierInformationType {
   IDENTIFIER_UNKNOWN = 0;
   IDENTIFIER_ANDROID = 1;
   IDENTIFIER_SPOT = 2;
+  IDENTIFIER_FASTPAIR = 5;
 }
 
 message PhoneInformation {

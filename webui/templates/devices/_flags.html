@@ -4,6 +4,9 @@
 {% if "apple" in (device.networks or []) %}
   <span class="status-chip status-chip--neutral" title="Found on {{ 'Google Find Hub and Apple Find My' if 'google' in device.networks else 'Apple Find My only' }}">{{ 'Google + Apple' if 'google' in device.networks else 'Apple' }}</span>
 {% endif %}
+{% if device.is_fast_pair %}
+  <span class="status-chip status-chip--neutral" title="Listed by Google as a Fast Pair accessory: its keys aren't in the device list, so key features (EID upload, key check) don't apply">Fast Pair</span>
+{% endif %}
 {% if device.lost_mode %}
   <span class="status-chip status-chip--lost" title="Lost mode is on for this device in your Google account"><i></i>Lost</span>
 {% endif %}

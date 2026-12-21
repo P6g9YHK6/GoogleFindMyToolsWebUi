@@ -207,6 +207,7 @@ async def get_devices() -> list[dict]:
             # legitimately collide with one, but there's no reason to risk
             # it (see that module's docstring).
             "is_phone": detail["is_phone"],
+            "is_fast_pair": bool(detail.get("is_fast_pair")),
             "alias": device_cfg.get("display_name") if device_cfg else None,
             "endpoint_count": len(device_cfg.get("endpoints") or []) if device_cfg else 0,
             "last_locations": last_locations,

@@ -297,3 +297,56 @@ def test_a_malformed_action_entry_is_skipped_not_the_device():
     details = _details_of(device)
     assert details["canonic_id"] == "tag-1"
     assert details["supported_actions"] == [31, 32]
+
+
+def _fast_pair_device(canonic_id: str, name: str) -> DeviceUpdate_pb2.DeviceMetadata:
+    device = DeviceUpdate_pb2.DeviceMetadata()
+    device.identifierInformation.type = DeviceUpdate_pb2.IDENTIFIER_FASTPAIR
+    block = DeviceUpdate_pb2.FastPairIdentifier()
+    block.canonicIds.canonicId.add(id=canonic_id)
+    device.identifierInformation.fastPairInformation = block.SerializeToString()
+    record = DeviceUpdate_pb2.FastPairRecord()
+    reg = record.information.deviceRegistration
+    reg.deviceTypeInformation.deviceType = DeviceUpdate_pb2.DEVICE_TYPE_EARBUDS
+    reg.model = "Pixel Buds Pro"
+    reg.manufacturer = "Google"
+    device.fastPairInformation = record.SerializeToString()
+    device.userDefinedDeviceName = name
+    return device
+
+
+def test_fast_pair_entry_becomes_a_row_with_its_metadata():
+    details = _details_of(_fast_pair_device("fp-1", "Buds"))
+    assert details["canonic_id"] == "fp-1"
+    assert details["is_fast_pair"] is True
+    assert details["device_type"] == "DEVICE_TYPE_EARBUDS"
+    assert details["model"] == "Pixel Buds Pro" and details["manufacturer"] == "Google"
+
+
+def test_fast_pair_entry_falls_back_to_the_regular_id_field():
+    device = _fast_pair_device("ignored", "Buds")
+    device.identifierInformation.fastPairInformation = b""
+    device.identifierInformation.canonicIds.canonicId.add(id="fp-3")
+    assert _details_of(device)["canonic_id"] == "fp-3"
+
+
+def test_malformed_fast_pair_blocks_keep_the_list():
+    device = _fast_pair_device("fp-1", "Buds")
+    device.fastPairInformation = b"\xff\xff"
+    device_list = DeviceUpdate_pb2.DevicesList()
+    device_list.deviceMetadata.append(device)
+    device_list.deviceMetadata.append(_tag_device("tag-1", "Tag"))
+    details = get_device_details(device_list)
+    assert [d["canonic_id"] for d in details] == ["fp-1", "tag-1"]
+    assert details[0]["model"] is None
+
+
+def test_a_canonic_id_listed_twice_gives_one_row():
+    device_list = DeviceUpdate_pb2.DevicesList()
+    device_list.deviceMetadata.append(_tag_device("same", "Tag"))
+    device_list.deviceMetadata.append(_fast_pair_device("same", "Buds"))
+    assert [d["name"] for d in get_device_details(device_list)] == ["Tag"]
+
+
+def test_regular_trackers_are_not_fast_pair():
+    assert _details_of(_tag_device("tag-1", "Tag"))["is_fast_pair"] is False

@@ -38,6 +38,7 @@ class IdentifierInformationType(int, metaclass=_enum_type_wrapper.EnumTypeWrappe
     IDENTIFIER_UNKNOWN: _ClassVar[IdentifierInformationType]
     IDENTIFIER_ANDROID: _ClassVar[IdentifierInformationType]
     IDENTIFIER_SPOT: _ClassVar[IdentifierInformationType]
+    IDENTIFIER_FASTPAIR: _ClassVar[IdentifierInformationType]
 
 class SpotDeviceType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -87,6 +88,7 @@ DEVICE_COMPONENT_CASE: DeviceComponent
 IDENTIFIER_UNKNOWN: IdentifierInformationType
 IDENTIFIER_ANDROID: IdentifierInformationType
 IDENTIFIER_SPOT: IdentifierInformationType
+IDENTIFIER_FASTPAIR: IdentifierInformationType
 DEVICE_TYPE_UNKNOWN: SpotDeviceType
 DEVICE_TYPE_BEACON: SpotDeviceType
 DEVICE_TYPE_HEADPHONES: SpotDeviceType
@@ -248,20 +250,28 @@ class DeviceUpdate(_message.Message):
     def __init__(self, fcmMetadata: _Optional[_Union[ExecuteActionRequestMetadata, _Mapping[_Any, _Any]]] = ..., deviceMetadata: _Optional[_Union[DeviceMetadata, _Mapping[_Any, _Any]]] = ..., requestMetadata: _Optional[_Union[RequestMetadata, _Mapping[_Any, _Any]]] = ...) -> None: ...
 
 class DeviceMetadata(_message.Message):
-    __slots__ = ("identifierInformation", "supportedActions", "hardwareInfo", "information", "userDefinedDeviceName", "imageInformation")
+    __slots__ = ("identifierInformation", "supportedActions", "hardwareInfo", "information", "userDefinedDeviceName", "imageInformation", "fastPairInformation")
     IDENTIFIERINFORMATION_FIELD_NUMBER: _ClassVar[int]
     SUPPORTEDACTIONS_FIELD_NUMBER: _ClassVar[int]
     HARDWAREINFO_FIELD_NUMBER: _ClassVar[int]
     INFORMATION_FIELD_NUMBER: _ClassVar[int]
     USERDEFINEDDEVICENAME_FIELD_NUMBER: _ClassVar[int]
     IMAGEINFORMATION_FIELD_NUMBER: _ClassVar[int]
+    FASTPAIRINFORMATION_FIELD_NUMBER: _ClassVar[int]
     identifierInformation: IdentitfierInformation
     supportedActions: _containers.RepeatedScalarFieldContainer[bytes]
     hardwareInfo: DeviceHardwareInfo
     information: DeviceInformation
     userDefinedDeviceName: str
     imageInformation: ImageInformation
-    def __init__(self, identifierInformation: _Optional[_Union[IdentitfierInformation, _Mapping[_Any, _Any]]] = ..., supportedActions: _Optional[_Iterable[bytes]] = ..., hardwareInfo: _Optional[_Union[DeviceHardwareInfo, _Mapping[_Any, _Any]]] = ..., information: _Optional[_Union[DeviceInformation, _Mapping[_Any, _Any]]] = ..., userDefinedDeviceName: _Optional[str] = ..., imageInformation: _Optional[_Union[ImageInformation, _Mapping[_Any, _Any]]] = ...) -> None: ...
+    fastPairInformation: bytes
+    def __init__(self, identifierInformation: _Optional[_Union[IdentitfierInformation, _Mapping[_Any, _Any]]] = ..., supportedActions: _Optional[_Iterable[bytes]] = ..., hardwareInfo: _Optional[_Union[DeviceHardwareInfo, _Mapping[_Any, _Any]]] = ..., information: _Optional[_Union[DeviceInformation, _Mapping[_Any, _Any]]] = ..., userDefinedDeviceName: _Optional[str] = ..., imageInformation: _Optional[_Union[ImageInformation, _Mapping[_Any, _Any]]] = ..., fastPairInformation: _Optional[bytes] = ...) -> None: ...
+
+class FastPairRecord(_message.Message):
+    __slots__ = ("information",)
+    INFORMATION_FIELD_NUMBER: _ClassVar[int]
+    information: DeviceInformation
+    def __init__(self, information: _Optional[_Union[DeviceInformation, _Mapping[_Any, _Any]]] = ...) -> None: ...
 
 class SupportedAction(_message.Message):
     __slots__ = ("type",)
@@ -352,14 +362,22 @@ class ImageInformation(_message.Message):
     def __init__(self, imageUrl: _Optional[str] = ...) -> None: ...
 
 class IdentitfierInformation(_message.Message):
-    __slots__ = ("phoneInformation", "type", "canonicIds")
+    __slots__ = ("phoneInformation", "type", "canonicIds", "fastPairInformation")
     PHONEINFORMATION_FIELD_NUMBER: _ClassVar[int]
     TYPE_FIELD_NUMBER: _ClassVar[int]
     CANONICIDS_FIELD_NUMBER: _ClassVar[int]
+    FASTPAIRINFORMATION_FIELD_NUMBER: _ClassVar[int]
     phoneInformation: PhoneInformation
     type: IdentifierInformationType
     canonicIds: CanonicIds
-    def __init__(self, phoneInformation: _Optional[_Union[PhoneInformation, _Mapping[_Any, _Any]]] = ..., type: _Optional[_Union[IdentifierInformationType, str]] = ..., canonicIds: _Optional[_Union[CanonicIds, _Mapping[_Any, _Any]]] = ...) -> None: ...
+    fastPairInformation: bytes
+    def __init__(self, phoneInformation: _Optional[_Union[PhoneInformation, _Mapping[_Any, _Any]]] = ..., type: _Optional[_Union[IdentifierInformationType, str]] = ..., canonicIds: _Optional[_Union[CanonicIds, _Mapping[_Any, _Any]]] = ..., fastPairInformation: _Optional[bytes] = ...) -> None: ...
+
+class FastPairIdentifier(_message.Message):
+    __slots__ = ("canonicIds",)
+    CANONICIDS_FIELD_NUMBER: _ClassVar[int]
+    canonicIds: CanonicIds
+    def __init__(self, canonicIds: _Optional[_Union[CanonicIds, _Mapping[_Any, _Any]]] = ...) -> None: ...
 
 class PhoneInformation(_message.Message):
     __slots__ = ("androidId", "canonicIds")
