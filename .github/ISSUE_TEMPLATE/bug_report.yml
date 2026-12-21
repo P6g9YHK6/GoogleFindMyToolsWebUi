@@ -1,0 +1,67 @@
+name: Bug report
+description: Something doesn't work
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown at the bottom of the sidebar (commit and branch), or the image tag you run.
+      placeholder: "2.4.0, or :dev at 8d7cd3e"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Running it as
+      options:
+        - Docker image (docker run or compose)
+        - Unraid template
+        - Built from source (docker-compose.dev.yml)
+        - CLI (python main.py)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Google sign-in
+        - Locating devices
+        - Map
+        - Forwarding (HTTP)
+        - Forwarding (MQTT / Home Assistant)
+        - Apple Find My
+        - DIY trackers and firmware
+        - Notifications and alerts
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+      description: Only if it's about the web UI.
+      placeholder: Firefox 133 on Windows
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Devices
+        2. Click Locate on ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "Optional: the lines around the error from the Logs page or `docker logs`. Remove tokens, email addresses and locations first. A debug export (Config, Debug export, with Anonymize locations ticked) can be attached instead."
+      render: shell
