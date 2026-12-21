@@ -30,6 +30,7 @@
   <a class="brand" href="./"><img src="logo.svg" alt="" width="32" height="32">GoogleFindMyToolsWebUi</a>
   <nav aria-label="Site">
     <a href="#features">Features</a>
+    <a href="demo/">Demo</a>
     <a href="#install">Install</a>
     <a href="#privacy">Privacy</a>
     <a href="https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi">GitHub</a>
@@ -44,6 +45,7 @@
       <p class="lead">Polls your Google Find Hub trackers and Android phones and forwards every location to your own server: Traccar, Home Assistant, OwnTracks, PhoneTrack, or any HTTP or MQTT endpoint. One Docker container, a web UI, nothing else to run.</p>
       <div class="actions">
         <a class="button primary" href="#install">Install it</a>
+        <a class="button" href="demo/">Try the demo</a>
         <a class="button" href="https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi">See it on GitHub</a>
       </div>
     </div>
@@ -75,14 +77,14 @@
         <h3>Forward to your own server</h3>
         <p>As many endpoints per device as you like, each on its own schedule, over HTTP or MQTT, with templated bodies. Presets for Traccar, OwnTracks, PhoneTrack and Home Assistant, including MQTT discovery with Locate and Play sound buttons.</p>
       </div>
-      <img src="media/endpoint.webp" width="1440" height="1000" loading="lazy" alt="A device's forwarding settings: an endpoint with its URL, schedule, conditions and the variables it can use">
+      <img src="media/endpoint.webp" width="1440" height="1000" loading="lazy" alt="A forwarding endpoint: its URL template, a live preview of the request, and the variables it can use">
     </div>
     <div class="feature">
       <div>
         <h3>Build your own trackers</h3>
         <p>Register ESP32 and Zephyr trackers, then build and flash their firmware from the browser. Apple Find My tags and OpenHaystack-style tags join in, and reports from both are merged.</p>
       </div>
-      <img src="media/firmware.webp" width="1440" height="900" loading="lazy" alt="The firmware builder: pick a board and a tracker, build and flash it over USB from the browser">
+      <img src="media/firmware.webp" width="1440" height="900" loading="lazy" alt="The firmware builder's first step: register a tracker key and pick what the tracker is attached to">
     </div>
     <ul class="more">
       <li><strong>Locate and ring</strong> any device, with a confirmation that it rang</li>

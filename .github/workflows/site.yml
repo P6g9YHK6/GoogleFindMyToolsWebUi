@@ -79,6 +79,9 @@ jobs:
         id: compose
         run: node scripts/media/compose.mjs build/media/raw
 
+      - name: Save the demo
+        run: node scripts/media/demo.mjs http://127.0.0.1:4321
+
       - name: Check accessibility
         run: |
           mkdir -p "$RUNNER_TEMP/serve"

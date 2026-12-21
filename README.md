@@ -16,7 +16,7 @@
 
 Self-hosted web app that polls your Google Find Hub trackers and Android phones and forwards every location to your own server. One Docker container. Built on [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools).
 
-**[See it on the website](https://p6g9yhk6.github.io/GoogleFindMyToolsWebUi/)**
+**[See it on the website](https://p6g9yhk6.github.io/GoogleFindMyToolsWebUi/)**, or **[try the demo](https://p6g9yhk6.github.io/GoogleFindMyToolsWebUi/demo/)** in your browser
 
 <p align="center">
   <img src="graphics/hero.png" alt="The Devices page in a browser, with a card per tracker and phone, and the same page on a phone" />
@@ -100,7 +100,7 @@ Image tags: `:latest` is the newest [release](https://github.com/P6g9YHK6/Google
 | Devices, table view | Devices, card view |
 | ![The map with a pin per device and the device list beside it](docs/screenshots/map.jpg) | ![The map on satellite tiles with one device's popup open](docs/screenshots/map-popup.jpg) |
 | Map with device list | Satellite style, popup |
-| ![A device's forwarding endpoint: URL template, preview and the variables it can use](docs/screenshots/endpoint.png) | ![The Config page: Google and Apple accounts and the app settings](docs/screenshots/config.png) |
+| ![A device's forwarding endpoint: URL template, preview and the variables it can use](docs/screenshots/endpoint.png) | ![The Config page's Google and Apple account cards](docs/screenshots/config.png) |
 | Forwarding endpoint and variables | Config |
 | ![The Tools page: identify a tracker from its EID, add an Apple Find My tag](docs/screenshots/tools.png) | ![The firmware builder for ESP32 and Zephyr trackers](docs/screenshots/firmware.png) |
 | Tools | Firmware builder |
@@ -111,6 +111,7 @@ All pictures are real captures of the app in demo mode (`DEMO_MODE=1`). When a p
 npm ci && npm run build
 node scripts/media/capture.mjs      # writes build/media/raw
 node scripts/media/compose.mjs      # writes build/media/repo and build/site
+node scripts/media/demo.mjs         # saves the web UI as the website's demo, in build/site/demo
 ```
 
 ## Configuration
