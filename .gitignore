@@ -199,3 +199,4 @@ venv/
 
 # CI test reports
 reports/
+smoke/

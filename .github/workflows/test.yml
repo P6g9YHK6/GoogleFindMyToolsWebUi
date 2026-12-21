@@ -183,3 +183,45 @@ jobs:
         # attacks are out of scope and there's no planned fix - failing CI on
         # it forever wouldn't catch anything actionable. Revisit if ecdsa
         # ships a fix, or gets replaced (see FMDNCrypto/, Auth/firebase_messaging/).
+
+  smoke:
+    name: Docker image, end to end
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build -f docker/web/Dockerfile --build-arg "GFMT_BUILD_SHA=$GITHUB_SHA" -t gfmt:smoke .
+
+      # Demo data, no Google account; then the same with Basic Auth on
+      - name: Use it like a browser does
+        shell: bash
+        run: |
+          printf '### Docker image, end to end\n```\n' >> "$GITHUB_STEP_SUMMARY"
+          trap 'echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"' EXIT
+          docker run -d --name demo -p 4321:4321 -e DEMO_MODE=1 gfmt:smoke
+          docker run -d --name locked -p 4322:4321 -e DEMO_MODE=1 -e HTTP_USER=smoke -e HTTP_PASSWORD=smoke-test-only gfmt:smoke
+          python3 scripts/smoke-test.py http://127.0.0.1:4321 --sha "$GITHUB_SHA" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 scripts/smoke-test.py http://127.0.0.1:4322 --user smoke --password smoke-test-only 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          if grep -q Traceback <<< "$(docker logs demo 2>&1)"; then
+            echo "FAIL the demo container logged a traceback" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Keep the container logs
+        if: always()
+        run: |
+          mkdir -p smoke
+          docker logs demo > smoke/demo.log 2>&1 || true
+          docker logs locked > smoke/locked.log 2>&1 || true
+
+      - name: Upload the container logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: smoke-logs
+          path: smoke
+          retention-days: 14
