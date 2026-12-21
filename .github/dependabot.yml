@@ -1,31 +1,42 @@
 version: 2
 
-# PRs go to main, grouped per ecosystem so a week of bumps is one PR to
-# review instead of a dozen.
+# PRs go to main on Monday morning, minor and patch updates grouped per
+# ecosystem so a week of bumps is one PR; a major version comes on its own.
 updates:
   - package-ecosystem: pip
     directory: /
     target-branch: main
     schedule:
       interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: UTC
     groups:
       python:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: npm
     directory: /
     target-branch: main
     schedule:
       interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: UTC
     groups:
       webui-assets:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: docker
     directory: /docker/web
     target-branch: main
     schedule:
       interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: UTC
     ignore:
       # requirements.lock is compiled for 3.11 and Node only builds static
       # assets, so Python 3.x and Node major bumps stay a deliberate manual change.
@@ -39,6 +50,10 @@ updates:
     target-branch: main
     schedule:
       interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: UTC
     groups:
       actions:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
