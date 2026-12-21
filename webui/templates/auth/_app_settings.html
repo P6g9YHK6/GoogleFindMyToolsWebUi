@@ -67,17 +67,17 @@
       <div class="kv-section">
         <div class="kv-head"><h3>Mappings</h3><button type="button" class="btn-add" id="semantic-map-add">+ Add row</button></div>
         <table>
-          <thead><tr><th>Semantic name</th><th>Latitude</th><th>Longitude</th><th>Altitude</th><th>Accuracy</th><th>Match type</th><th></th></tr></thead>
+          <thead><tr><th>Semantic name</th><th>Latitude</th><th>Longitude</th><th>Altitude</th><th>Accuracy</th><th>Match type</th><th><span class="visually-hidden">Remove</span></th></tr></thead>
           <tbody class="kv-body" data-kv="semantic-map">
             {% for name, coords in app_settings.semantic_location_map.items() %}
               <tr>
-                <td><input type="text" class="kv-key" name="semantic_name" value="{{ name }}" placeholder="Nest Mini - Living Room"></td>
-                <td><input type="number" step="any" name="semantic_lat" value="{{ coords.latitude }}"></td>
-                <td><input type="number" step="any" name="semantic_lon" value="{{ coords.longitude }}"></td>
-                <td><input type="number" step="any" name="semantic_alt" value="{{ coords.altitude if coords.altitude is not none else '' }}" required></td>
-                <td><input type="number" step="any" min="0" name="semantic_accuracy" value="{{ coords.accuracy | default(0) }}"></td>
+                <td><input type="text" class="kv-key" aria-label="Semantic name" name="semantic_name" value="{{ name }}" placeholder="Nest Mini - Living Room"></td>
+                <td><input type="number" step="any" aria-label="Latitude" name="semantic_lat" value="{{ coords.latitude }}"></td>
+                <td><input type="number" step="any" aria-label="Longitude" name="semantic_lon" value="{{ coords.longitude }}"></td>
+                <td><input type="number" step="any" aria-label="Altitude" name="semantic_alt" value="{{ coords.altitude if coords.altitude is not none else '' }}" required></td>
+                <td><input type="number" step="any" min="0" aria-label="Accuracy" name="semantic_accuracy" value="{{ coords.accuracy | default(0) }}"></td>
                 <td>
-                  <select name="semantic_match_mode">
+                  <select aria-label="Match type" name="semantic_match_mode">
                     <option value="full" {% if coords.match_mode | default("full") == "full" %}selected{% endif %}>Full match</option>
                     <option value="partial" {% if coords.match_mode == "partial" %}selected{% endif %}>Partial match</option>
                   </select>
@@ -118,12 +118,12 @@
       document.getElementById("semantic-map-add").addEventListener("click", function () {
         var tr = document.createElement("tr");
         tr.innerHTML =
-          '<td><input type="text" class="kv-key" name="semantic_name" placeholder="Nest Mini - Living Room"></td>' +
-          '<td><input type="number" step="any" name="semantic_lat"></td>' +
-          '<td><input type="number" step="any" name="semantic_lon"></td>' +
-          '<td><input type="number" step="any" name="semantic_alt" required></td>' +
-          '<td><input type="number" step="any" min="0" name="semantic_accuracy" value="0"></td>' +
-          '<td><select name="semantic_match_mode"><option value="full" selected>Full match</option><option value="partial">Partial match</option></select></td>' +
+          '<td><input type="text" class="kv-key" aria-label="Semantic name" name="semantic_name" placeholder="Nest Mini - Living Room"></td>' +
+          '<td><input type="number" step="any" aria-label="Latitude" name="semantic_lat"></td>' +
+          '<td><input type="number" step="any" aria-label="Longitude" name="semantic_lon"></td>' +
+          '<td><input type="number" step="any" aria-label="Altitude" name="semantic_alt" required></td>' +
+          '<td><input type="number" step="any" min="0" aria-label="Accuracy" name="semantic_accuracy" value="0"></td>' +
+          '<td><select aria-label="Match type" name="semantic_match_mode"><option value="full" selected>Full match</option><option value="partial">Partial match</option></select></td>' +
           '<td class="kv-remove-cell"><button type="button" class="btn-remove-row" title="Remove row"><svg class="icon icon-sm"><use href="#i-x"/></svg></button></td>';
         body.appendChild(tr);
       });

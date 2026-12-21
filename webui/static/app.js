@@ -447,6 +447,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const marker = L.marker(latlng, {
           icon: pinIcon(color, alias || name, index === 0),
           zIndexOffset: index === 0 ? 1000 : 0,
+          // The pin's name for screen readers and the tooltip on hover
+          title: index === 0 ? alias || name : `${alias || name}, earlier ping`,
         }).bindPopup(label, { className: "map-popup-wrap", maxWidth: 260 });
         marker.on("mouseover", () => glowRows(key, true));
         marker.on("mouseout", () => glowRows(key, false));

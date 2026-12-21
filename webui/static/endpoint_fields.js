@@ -102,8 +102,8 @@
     const [kp, vp] = KV_PLACEHOLDERS[kind];
     const tr = document.createElement("tr");
     tr.innerHTML =
-      `<td><input type="text" class="kv-key" name="ep-${idx}-${keyName}" placeholder="${kp}"></td>` +
-      `<td><input type="text" class="kv-value templatable" name="ep-${idx}-${valueName}" placeholder="${vp}"></td>` +
+      `<td><input type="text" class="kv-key" aria-label="Header name" name="ep-${idx}-${keyName}" placeholder="${kp}"></td>` +
+      `<td><input type="text" class="kv-value templatable" aria-label="Header value" name="ep-${idx}-${valueName}" placeholder="${vp}"></td>` +
       `<td class="kv-remove-cell"><button type="button" class="btn-remove-row" title="Remove row"><svg class="icon icon-sm"><use href="#i-x"/></svg></button></td>`;
     tr.querySelector(".kv-key").value = key || "";
     tr.querySelector(".kv-value").value = value || "";

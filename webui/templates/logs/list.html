@@ -10,14 +10,14 @@
       hx-get="/logs/table" hx-target="#log-table" hx-swap="innerHTML"
       hx-trigger="input changed delay:400ms from:#log-search, change from:select[name='type'], change from:select[name='level']"
       hx-push-url="true">
-  <input type="text" id="log-search" name="q" value="{{ filters.q }}"
+  <input type="text" id="log-search" name="q" aria-label="Search the logs" value="{{ filters.q }}"
          placeholder="Search device, endpoint, message...">
-  <select name="type">
+  <select name="type" aria-label="Type">
     <option value="all" {% if filters.type == "all" %}selected{% endif %}>All types</option>
     <option value="forwarding" {% if filters.type == "forwarding" %}selected{% endif %}>Forwarding</option>
     <option value="system" {% if filters.type == "system" %}selected{% endif %}>System</option>
   </select>
-  <select name="level">
+  <select name="level" aria-label="Level">
     <option value="all" {% if filters.level == "all" %}selected{% endif %}>All levels</option>
     {% for level in level_choices %}
     <option value="{{ level }}" {% if filters.level == level %}selected{% endif %}>{{ level|capitalize }}</option>

@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="/static/dist/app.css">
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   {# Self-hosted icon sprite (stroke style, replacing the emoji glyphs this
      UI used to use) - one copy here, referenced everywhere else via
      <svg class="icon"><use href="#i-name"/></svg>. #}
@@ -92,7 +93,7 @@
   {% endmacro %}
 
   <div class="app-shell">
-    <aside class="sidebar">
+    <aside class="sidebar" aria-label="Sidebar">
       <a href="/" class="side-brand"><img src="/static/logo.svg" alt="GoogleFindMyToolsWebUi"><span>GFMT WebUi</span></a>
       <nav>{{ nav_links() }}</nav>
       {{ theme_switch() }}
@@ -125,13 +126,13 @@
     </aside>
 
     <div class="app-main">
-      <div class="mobile-topbar">
+      <header class="mobile-topbar">
         <button type="button" class="icon-btn hamburger" id="drawer-open" aria-label="Open menu"><svg class="icon"><use href="#i-menu"/></svg></button>
         <a href="/" class="side-brand"><img src="/static/logo.svg" alt="" height="24"><span>GFMT WebUi</span></a>
         {{ theme_switch(compact=True) }}
-      </div>
+      </header>
 
-      <main>
+      <main id="main" tabindex="-1">
         {# Inside the content column rather than above the whole shell, so the
            full-height sticky sidebar starts at the top of the window instead of
            being pushed down (and its footer off-screen) by this banner. #}

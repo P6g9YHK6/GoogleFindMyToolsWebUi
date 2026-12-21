@@ -2,7 +2,7 @@
 {{ columns_menu([
   ("time", "Time"), ("type", "Type"), ("level", "Level"), ("source", "Source"), ("detail", "Detail"),
 ]) }}
-<div class="table-scroll">
+<div class="table-scroll" tabindex="0" role="region" aria-label="Log entries">
 <table class="sortable-table" data-table-id="logs">
   <thead>
     <tr><th data-col="time">Time</th><th data-col="type">Type</th><th data-col="level">Level</th><th data-col="source">Source</th><th data-col="detail">Detail</th></tr>

@@ -101,7 +101,7 @@
              input below it is kept in sync and is what actually saves. #}
           <div class="url-field-wrap">
             <div class="url-input url-autosize templatable" contenteditable="true" spellcheck="false"
-                 autocapitalize="off" autocorrect="off" role="textbox" aria-multiline="true">{{ endpoint.url or '' }}</div>
+                 autocapitalize="off" autocorrect="off" role="textbox" aria-multiline="true" aria-label="URL">{{ endpoint.url or '' }}</div>
             <input type="hidden" name="ep-{{ idx }}-url" class="url-input-value" value="{{ endpoint.url or '' }}">
           </div>
         </label>
@@ -110,14 +110,14 @@
     </div>
 
     <div class="kv-section http-only">
-      <div class="kv-head"><h3>Headers</h3><button type="button" class="btn-add" data-target="header">+ Add row</button></div>
+      <div class="kv-head"><h2>Headers</h2><button type="button" class="btn-add" data-target="header">+ Add row</button></div>
       <table>
-        <thead><tr><th>Key</th><th>Value</th><th></th></tr></thead>
+        <thead><tr><th>Key</th><th>Value</th><th><span class="visually-hidden">Remove</span></th></tr></thead>
         <tbody class="kv-body" data-kv="header">
           {% for key, value in (endpoint.headers or {}).items() %}
             <tr>
-              <td><input type="text" class="kv-key" name="ep-{{ idx }}-header_key" value="{{ key }}"></td>
-              <td><input type="text" class="kv-value templatable" name="ep-{{ idx }}-header_value" value="{{ value }}"></td>
+              <td><input type="text" class="kv-key" aria-label="Header name" name="ep-{{ idx }}-header_key" value="{{ key }}"></td>
+              <td><input type="text" class="kv-value templatable" aria-label="Header value" name="ep-{{ idx }}-header_value" value="{{ value }}"></td>
               <td class="kv-remove-cell"><button type="button" class="btn-remove-row" title="Remove row"><svg class="icon icon-sm"><use href="#i-x"/></svg></button></td>
             </tr>
           {% endfor %}
@@ -127,8 +127,8 @@
 
     <div class="kv-section">
       <div class="body-type-row">
-        <h3><span class="http-only">Body</span><span class="mqtt-only">Payload</span></h3>
-        <select name="ep-{{ idx }}-body_type" class="body-type-select">
+        <h2><span class="http-only">Body</span><span class="mqtt-only">Payload</span></h2>
+        <select name="ep-{{ idx }}-body_type" class="body-type-select" aria-label="Body type">
           {% for bt, label in [("none", "None"), ("form", "Form (key/value)"), ("json", "JSON"), ("raw", "Raw text")] %}
             <option value="{{ bt }}" {% if bt in ("none", "form") %}class="http-only"{% endif %} {% if (endpoint.body_type or "none") == bt %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
