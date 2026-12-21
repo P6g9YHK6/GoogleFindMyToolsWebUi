@@ -1,100 +1,57 @@
 # Contributing
 
-Thanks for considering a contribution. This is a small project maintained
-on a best-effort basis - a few things that keep review fast for both of us.
+Bug reports, ideas and pull requests are welcome. For anything bigger than a small fix (a new feature, a behaviour change, a new setting), open an issue first so we can agree on the approach. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
-## Before you start
+## Building
 
-For anything beyond a small fix (a new feature, a behavior change, a new
-config option), open an issue first describing what you want to do and why.
-Saves you writing code that doesn't land because the approach didn't fit.
-
-## Setting up
-
-```
+```sh
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt -r requirements-web.txt -r requirements-dev.txt
+npm ci && npm run build      # the web UI's CSS, JS, fonts and vendored libraries
 ```
 
-Run the web app locally with `uvicorn webui.main:app --reload`, or build the
-whole Docker image with `docker compose -f docker-compose.dev.yml up --build`.
+Run the web app with `uvicorn webui.main:app --reload`, or the whole image with `docker compose -f docker-compose.dev.yml up --build`. `DEMO_MODE=1` starts it with made-up devices and no Google account. [ARCHITECTURE.md](ARCHITECTURE.md) explains how the pieces fit.
 
-## Updating dependencies
+## Before opening a pull request
 
-`requirements.txt`/`requirements-web.txt` are the source of truth (loose,
-human-edited version constraints) - CI installs from these directly, so
-they're what actually gets exercised against whatever's newest on PyPI.
-`requirements.lock` is a fully pinned, hash-checked resolution of both,
-regenerated with [uv](https://github.com/astral-sh/uv):
-
+```sh
+ruff check .     # must pass
+mypy webui       # must pass
+pytest           # must pass, coverage of webui/ stays at 80% or more
 ```
+
+CI runs all three, plus actionlint, the frontend build, a check that `requirements.lock` is current and pip-audit. There is a `.pre-commit-config.yaml` if you'd rather catch lint issues before committing (`pip install pre-commit && pre-commit install`).
+
+Add tests for new behaviour. `tests/conftest.py` explains the mocking patterns most tests use ("patch where it's looked up").
+
+## Dependencies
+
+`requirements.txt` and `requirements-web.txt` are the source of truth, with loose version ranges; CI tests against them as they resolve today. `requirements.lock` pins and hashes both for the Docker image, so a rebuild of the same commit gets the same versions. Regenerate it with [uv](https://docs.astral.sh/uv/) whenever a `requirements*.txt` changes, in the same pull request:
+
+```sh
 uv pip compile requirements.txt requirements-web.txt -o requirements.lock --python-version 3.11 --generate-hashes
 ```
 
-Only the Docker image build installs from `requirements.lock` (see
-`docker/web/Dockerfile`), so a rebuild of the same commit always gets the
-same dependency versions instead of whatever's newest that day. Regenerate
-it whenever you change either `requirements*.txt` file, and commit the
-result in the same PR.
+Dependabot's pull requests get the lock regenerated and are merged by a workflow once the tests pass.
 
-## Before opening a PR
+## Releases
 
-```
-ruff check .
-pytest
-```
+Everything lands on `main`, and every push there builds the `:dev` image. The next version and the changelog come from the commit types (`cliff.toml`): `feat:` bumps the minor version, `fix:`, `docs:` and the rest the patch, and `feat!:` or a `BREAKING CHANGE:` line the major. Breaking means someone upgrading has to change something: a renamed or removed environment variable, a config.yaml format change, a new volume path.
 
-Both run in CI (see `.github/workflows/test.yml`) and a PR that fails either
-won't get merged. There's also a `.pre-commit-config.yaml` if you'd rather
-catch lint issues before you commit than after you push:
+From an up to date `main` whose tests passed:
 
-```
-pip install pre-commit
-pre-commit install
-```
-
-## Code style
-
-- Match the surrounding code: this codebase favors longer explanatory
-  comments over terse ones, especially anywhere the "why" isn't obvious from
-  the diff alone (a past bug, a platform quirk, a deliberate tradeoff).
-  `ruff` enforces the mechanical stuff; it won't tell you to write those.
-- Add tests for new behavior. Look at the existing tests under `tests/` for
-  the mocking patterns already in use (`tests/conftest.py` explains the
-  "patch where it's looked up" rule that most of them rely on).
-- Keep commits focused - one logical change per commit, with a message that
-  explains why, not just what changed line-by-line.
-
-## Commits and releases
-
-Everything lands on `main`, and every push there builds the `:dev` image.
-Start commit messages with a type, since the changelog and the next version
-come from it (see `cliff.toml`): `feat:` bumps the minor version, `fix:`,
-`docs:` and the rest bump the patch, and `feat!:` (or a `BREAKING CHANGE:`
-line) bumps the major. Breaking means someone upgrading has to change
-something: a renamed or removed env var, a config.yaml format change, a new
-volume path.
-
-To release, from an up to date `main` whose tests have passed:
-
-```
+```sh
 scripts/release.sh          # version from the commits
-scripts/release.sh minor    # or force major/minor/patch
+scripts/release.sh minor    # or force major, minor or patch
 scripts/release.sh 2.0.0    # or an exact version
 ```
 
-It shows the changelog, then on `y` commits `CHANGELOG.md`, tags `vX.Y.Z`
-and pushes. The tag builds `:X.Y.Z`, `:X.Y`, `:X` and `:latest` and creates
-the GitHub Release.
+It shows the changelog, then on `y` commits `CHANGELOG.md`, tags `vX.Y.Z` and pushes. The tag builds the `:X.Y.Z`, `:X.Y`, `:X` and `:latest` images and creates the GitHub Release.
 
-Pushing a tag by hand (`git tag v2.4.0 && git push origin v2.4.0`) does the
-same release and images; the script only adds picking the version, the test
-check and the `CHANGELOG.md` commit.
+## Style
 
-## Reporting bugs
-
-Open an issue with what you did, what you expected, what happened instead,
-and (if it's a web UI issue) the relevant section of the System Log or
-Forwarding Log. For anything security-sensitive, see `SECURITY.md` instead
-of opening a public issue.
+- Match the surrounding code; `.editorconfig` covers the basics. Comments explain why, especially where a past bug, a platform quirk or a deliberate trade-off isn't obvious from the code
+- Commit messages: a type, then one sentence in sentence case (`fix: Keep the map position after a locate`), no body
+- Keep pull requests focused on one thing
+- Contributions are under the [GPL-3.0](LICENSE), same as the rest of the project

@@ -1,47 +1,27 @@
-# Security Policy
-
-## Reporting a vulnerability
-
-If you find a security issue in this project, please report it privately
-instead of opening a public issue or pull request:
-
-- Preferred: open a [GitHub Security Advisory](../../security/advisories/new)
-  for this repository (Security tab -> Report a vulnerability). This keeps
-  the report private until a fix is ready.
-- Alternative: email the maintainer listed on the GitHub profile that owns
-  this repository.
-
-Please include:
-
-- What you found and why it's a security issue (not just a bug).
-- Steps to reproduce, or a minimal proof of concept.
-- The version/commit you tested against.
-
-You should get an acknowledgement within a few days. This is a small
-self-hosted project maintained on a best-effort basis, not a funded
-security team - please be patient, and thank you for reporting responsibly
-instead of disclosing publicly first.
-
-## Scope
-
-This app holds long-lived Google account tokens and live device location
-data (see the README's Security section for the deployment model - it's
-meant for a trusted LAN, not the open internet). In scope:
-
-- Anything that lets an unauthenticated or unauthorized party read or
-  exfiltrate credentials, tokens, or location data.
-- Anything that bypasses `HTTP_USER`/`HTTP_PASSWORD` when both are set.
-- Anything that lets a party without filesystem/container access decrypt
-  `auth.yaml` when `SECRETS_ENCRYPTION_KEY` is set.
-- Remote code execution, path traversal, injection, or similar in the web
-  UI or its API.
-
-Out of scope: issues that require an attacker who already has shell/
-filesystem access to the container or host it runs on - that's already full
-compromise regardless of anything this app does.
+# Security policy
 
 ## Supported versions
 
-Only the latest code on `main` (and the most recently published Docker
-image built from it) is supported. There's no separate LTS branch - please
-update before reporting if you're on an older build.
+Only the latest release (the `:latest` image) and `main` (the `:dev` image) get fixes. Update before reporting.
+
+## Reporting a vulnerability
+
+Please don't open a public issue. Use **Report a vulnerability** on the [Security tab](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/security/advisories/new) instead, so it stays private until a fix is out.
+
+Include the version (bottom of the sidebar, or the image tag), how you run it, and steps to reproduce. I'll reply within a few days.
+
+## Scope
+
+The app holds long-lived Google and Apple account tokens and live locations. It is meant for a trusted LAN or behind a VPN or reverse proxy (see [Security](README.md#security) in the README). Things that matter most:
+
+- Anything that lets someone without access read or take tokens, credentials, keys or locations
+- Bypassing `HTTP_USER` and `HTTP_PASSWORD` when both are set
+- Decrypting the stored credentials without `SECRETS_ENCRYPTION_KEY` when it is set
+- Remote code execution, path traversal or injection through the web UI, its API, forwarding templates or the firmware builder
+- Forwarding endpoints: leaking an endpoint's password (MQTT, Basic Auth) into the preview, the logs or a debug export
+- MQTT: anything that lets a broker user do more than press the Locate and sound buttons the discovery publishes
+- Debug exports: anything personal left in an export with Anonymize locations ticked, or one with a password that opens without it
+
+Out of scope: an attacker who already has shell or file access to the container or host (that is full compromise whatever the app does), the web UI reached over plain HTTP with no auth (the default, warned about in the README and the app), and Google's or Apple's own services.
+
+🐤
