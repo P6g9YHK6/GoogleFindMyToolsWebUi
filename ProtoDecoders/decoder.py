@@ -114,6 +114,76 @@ def _components(type_info) -> list[dict]:
             for c, url in sorted(parts.items(), key=lambda item: _COMPONENT_ORDER.index(item[0]))]
 
 
+def _field_numbers(data: bytes) -> set[int]:
+    """Field numbers present in a serialized message, read straight off the
+    wire: an ExecuteActionType names its action by which field is set, and
+    most phone action numbers have no field in our schema to test for."""
+    numbers: set[int] = set()
+    pos = 0
+
+    def varint() -> int:
+        nonlocal pos
+        shift = value = 0
+        while True:
+            if pos >= len(data) or shift > 63:
+                raise ValueError("truncated varint")
+            byte = data[pos]
+            pos += 1
+            value |= (byte & 0x7F) << shift
+            if not byte & 0x80:
+                return value
+            shift += 7
+
+    while pos < len(data):
+        tag = varint()
+        number, wire_type = tag >> 3, tag & 7
+        if wire_type == 0:
+            varint()
+        elif wire_type == 1:
+            pos += 8
+        elif wire_type == 2:
+            length = varint()  # not `pos += varint()`: that reads pos before varint() moves it
+            pos += length
+        elif wire_type == 5:
+            pos += 4
+        else:
+            raise ValueError(f"unsupported wire type {wire_type}")
+        if pos > len(data):
+            raise ValueError("truncated field")
+        numbers.add(number)
+    return numbers
+
+
+def supported_actions(device) -> frozenset[int]:
+    """The action numbers Google lists for this device. An entry that
+    doesn't parse is skipped, never the device."""
+    actions: set[int] = set()
+    for raw in device.supportedActions:
+        try:
+            entry = DeviceUpdate_pb2.SupportedAction()
+            entry.ParseFromString(raw)
+            actions |= _field_numbers(entry.type)
+        except Exception:  # noqa: BLE001 - a malformed entry must not break the list
+            continue
+    return frozenset(actions)
+
+
+# A sound needs a start and a stop of the same kind: the phone pair (1 ring,
+# 5 stop ring) or the tracker pair (31 play, 32 stop). Half a pair would
+# start a sound nothing here can stop, so it counts as no sound at all.
+PHONE_SOUND_PAIR = frozenset({1, 5})
+TRACKER_SOUND_PAIR = frozenset({31, 32})
+
+
+def can_play_sound(actions: frozenset[int]) -> bool | None:
+    """True with a complete sound pair, False without one, None when Google
+    listed no actions at all (older answers, other device kinds): unknown,
+    so the UI keeps offering sound as it always did."""
+    if not actions:
+        return None
+    return PHONE_SOUND_PAIR <= actions or TRACKER_SOUND_PAIR <= actions
+
+
 def get_device_details(device_list) -> list[dict]:
     """Every field the Devices page wants to show, per canonic id - a richer
     view than get_canonic_ids' plain (name, canonic_id, last_seen) tuples,
@@ -189,6 +259,8 @@ def get_device_details(device_list) -> list[dict]:
             for a in device.information.accessInformation
         ]
 
+        actions = supported_actions(device)
+
         ids = [c.id for c in canonic_ids]
         if not ids and is_phone and android_id:
             # A phone Google lists without a canonic id - only phone actions
@@ -214,6 +286,8 @@ def get_device_details(device_list) -> list[dict]:
                 "lost_mode": lost_mode, "key_rotation_needed": key_rotation_needed, "is_shared": is_shared,
                 "ringing_volume": ringing_volume, "ringing_volume_supported": ringing_volume_supported,
                 "components": components,
+                "supported_actions": sorted(actions),
+                "can_sound": can_play_sound(actions),
             })
     return result
 

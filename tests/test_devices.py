@@ -497,3 +497,22 @@ def test_devices_table_shows_parts_and_ringing_volume(client, monkeypatch):
     assert "sound/start?component=2" in page and "sound/stop?component=3" in page
     assert "Ringing volume: high" in page
     assert 'hx-post="/devices/' in page and "/ringing-volume" in page
+
+
+def test_sound_buttons_hidden_without_a_sound_pair(client, monkeypatch):
+    from webui import deps
+    from webui.routers import devices
+
+    monkeypatch.setattr(devices, "get_device_details", lambda device_list: [_fake_detail(can_sound=False)])
+    deps.device_list_cache.invalidate()
+    page = client.get("/devices/table").text
+    assert "/sound/start" not in page and "/locate" in page
+
+
+def test_sound_buttons_kept_when_actions_are_unknown(client, monkeypatch):
+    from webui import deps
+    from webui.routers import devices
+
+    monkeypatch.setattr(devices, "get_device_details", lambda device_list: [_fake_detail(can_sound=None)])
+    deps.device_list_cache.invalidate()
+    assert "/sound/start" in client.get("/devices/table").text

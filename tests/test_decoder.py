@@ -247,3 +247,53 @@ def test_get_device_details_reads_parts_and_ringing_volume():
     assert [(p["component"], p["image_url"]) for p in buds["components"]] == [
         ("left", "https://left"), ("right", "https://right"), ("case", "https://case")]
     assert tag["components"] == [] and tag["ringing_volume"] is None
+
+
+def _action(number: int) -> bytes:
+    """One supportedActions entry: SupportedAction{type: ExecuteActionType
+    with just field `number` set to an empty message}."""
+    action_type = bytes([number << 3 | 2, 0]) if number < 16 else bytes([(number << 3 | 2) & 0x7F | 0x80, number >> 4, 0])
+    entry = DeviceUpdate_pb2.SupportedAction(type=action_type)
+    return entry.SerializeToString()
+
+
+def _with_actions(device, *numbers):
+    for n in numbers:
+        device.supportedActions.append(_action(n))
+    return device
+
+
+def _details_of(device):
+    device_list = DeviceUpdate_pb2.DevicesList()
+    device_list.deviceMetadata.append(device)
+    return get_device_details(device_list)[0]
+
+
+def test_supported_actions_are_read_from_the_set_field_numbers():
+    details = _details_of(_with_actions(_tag_device("tag-1", "Tag"), 30, 31, 32))
+    assert details["supported_actions"] == [30, 31, 32]
+    assert details["can_sound"] is True
+
+
+def test_phone_ring_pair_counts_as_sound():
+    details = _details_of(_with_actions(_phone_device("phone-1", "Phone", None), 1, 4, 5, 13))
+    assert details["can_sound"] is True
+
+
+def test_half_a_sound_pair_offers_no_sound():
+    assert _details_of(_with_actions(_tag_device("tag-1", "Tag"), 30, 31))["can_sound"] is False
+    assert _details_of(_with_actions(_phone_device("p", "Phone", None), 4, 5))["can_sound"] is False
+
+
+def test_no_listed_actions_leaves_sound_unknown():
+    details = _details_of(_tag_device("tag-1", "Tag"))
+    assert details["supported_actions"] == []
+    assert details["can_sound"] is None
+
+
+def test_a_malformed_action_entry_is_skipped_not_the_device():
+    device = _with_actions(_tag_device("tag-1", "Tag"), 31, 32)
+    device.supportedActions.append(b"\xff\xff\xff")
+    details = _details_of(device)
+    assert details["canonic_id"] == "tag-1"
+    assert details["supported_actions"] == [31, 32]

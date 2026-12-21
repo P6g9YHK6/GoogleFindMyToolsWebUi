@@ -97,6 +97,7 @@
                   hx-post="/devices/{{ device.canonic_id }}/locate?name={{ device.name | urlencode }}"
                   hx-target="#locate-result-{{ loop.index }}" hx-swap="innerHTML"
                   hx-indicator="#action-spinner-{{ device.canonic_id }}"><svg class="icon"><use href="#i-crosshair"/></svg></button>
+          {% if device.can_sound is not false %}
           <button type="button" class="btn-icon" title="Play a sound on this device"
                   hx-post="/devices/{{ device.canonic_id }}/sound/start"
                   hx-target="#sound-status-{{ device.canonic_id }}" hx-swap="innerHTML"
@@ -105,6 +106,7 @@
                   hx-post="/devices/{{ device.canonic_id }}/sound/stop"
                   hx-target="#sound-status-{{ device.canonic_id }}" hx-swap="innerHTML"
                   hx-indicator="#action-spinner-{{ device.canonic_id }}"><svg class="icon"><use href="#i-mute"/></svg></button>
+          {% endif %}
           <span id="action-spinner-{{ device.canonic_id }}" class="action-spinner htmx-indicator" aria-hidden="true"></span>
           <span id="sound-status-{{ device.canonic_id }}" class="action-status"></span>
         </div>

@@ -254,6 +254,9 @@ async def get_devices() -> list[dict]:
             "ringing_volume": detail.get("ringing_volume"),
             "ringing_volume_supported": bool(detail.get("ringing_volume_supported")),
             "components": detail.get("components") or [],
+            # False only when Google lists the device's actions without a
+            # complete sound pair (ProtoDecoders/decoder.py:can_play_sound).
+            "can_sound": detail.get("can_sound"),
         })
     return devices
 

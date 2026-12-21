@@ -122,6 +122,10 @@ message DeviceUpdate {
 
 message DeviceMetadata {
   IdentitfierInformation identifierInformation = 1;
+  // The actions this device accepts, one SupportedAction each (measured
+  // by the GoogleFindMy-HA integration). Kept as bytes so one odd entry
+  // can't fail the whole list parse; see decoder.supported_actions.
+  repeated bytes supportedActions = 2;
   // Phone-only hardware/status block (absent on Spot/BLE tags) - reverse
   // engineered from a live account capture, cross-checked against the
   // real Find My Device web app's own push-channel data for the same
@@ -131,6 +135,14 @@ message DeviceMetadata {
   DeviceInformation information = 4;
   string userDefinedDeviceName = 5;
   ImageInformation imageInformation = 6;
+}
+
+// One entry of DeviceMetadata.supportedActions: `type` is an
+// ExecuteActionType with only the field of the supported action set (empty
+// message), so its field number is the action number: 1 ring and 5 stop
+// ring on phones, 31 play and 32 stop on trackers.
+message SupportedAction {
+  bytes type = 1;
 }
 
 message DeviceHardwareInfo {

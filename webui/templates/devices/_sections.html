@@ -26,12 +26,14 @@
           <div class="device-part">
             {% if part.image_url %}<img src="{{ part.image_url }}" alt="" loading="lazy">{% endif %}
             <span>{{ part.component | capitalize }}</span>
+            {% if device.can_sound is not false %}
             <button type="button" class="btn-icon" title="Play a sound on the {{ part.component }} part"
                     hx-post="/devices/{{ device.canonic_id }}/sound/start?component={{ part.component_id }}"
                     hx-target="#sound-status-{{ device.canonic_id }}" hx-swap="innerHTML"><svg class="icon icon-sm"><use href="#i-volume"/></svg></button>
             <button type="button" class="btn-icon" title="Stop the sound on the {{ part.component }} part"
                     hx-post="/devices/{{ device.canonic_id }}/sound/stop?component={{ part.component_id }}"
                     hx-target="#sound-status-{{ device.canonic_id }}" hx-swap="innerHTML"><svg class="icon icon-sm"><use href="#i-mute"/></svg></button>
+            {% endif %}
           </div>
         {% endfor %}
       </div>
