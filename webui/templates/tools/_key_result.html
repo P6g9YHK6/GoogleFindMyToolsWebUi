@@ -39,7 +39,7 @@
         <dt>Firmware builds</dt>
         <dd>
           {% if r.firmware_builds %}
-            <span class="key-ok">{{ r.firmware_builds | length }} registration{{ "s" if r.firmware_builds | length != 1 }} here use this key</span>
+            <span class="key-ok">{% set n = r.firmware_builds | length %}{{ n }} registration{{ "s use" if n != 1 else " uses" }} this key here</span>
           {% else %}
             <span class="muted">no registration from this instance uses this key; flash the firmware built for this tracker</span>
           {% endif %}

@@ -108,7 +108,7 @@ def test_key_check_route_matches_firmware_builds(client, monkeypatch):
     monkeypatch.setattr(tools.firmware_store, "list_registered",
                         lambda: [{"eid_hex": generate_eid(EIK, 0).hex()}])
     page = client.post("/tools/key-check", data={"canonic_id": "tag-1"}).text
-    assert "decrypts" in page and "1 registration here use" in page
+    assert "decrypts" in page and "1 registration uses this key here" in page
     assert EIK.hex() not in page
 
 
