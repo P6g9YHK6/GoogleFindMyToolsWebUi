@@ -74,7 +74,8 @@ export async function openChrome() {
       const closed = new Promise(r => browser.on('exit', r));
       browser.kill();
       await closed;
-      rmSync(profile, {recursive: true, force: true, maxRetries: 5});
+      // Chrome's helpers can still be writing to the profile for a moment; a leftover temp folder is harmless
+      try { rmSync(profile, {recursive: true, force: true, maxRetries: 5, retryDelay: 200}); } catch {}
     },
   };
 }
