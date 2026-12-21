@@ -1,0 +1,15 @@
+{% if trackers %}
+<form hx-post="/tools/key-check" hx-target="#key-result" hx-swap="innerHTML" hx-indicator="#key-spinner">
+  <label>Tracker
+    <select name="canonic_id" required>
+      {% for t in trackers %}<option value="{{ t.canonic_id }}">{{ t.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <button type="submit">Check</button>
+  <span id="key-spinner" class="action-spinner htmx-indicator" aria-hidden="true"></span>
+</form>
+{% elif trackers is none %}
+<p class="form-error">Couldn't load your device list, see the System log.</p>
+{% else %}
+<p class="field-hint">No trackers with keys on this account.</p>
+{% endif %}

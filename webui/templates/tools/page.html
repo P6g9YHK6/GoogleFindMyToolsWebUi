@@ -20,6 +20,16 @@
 </section>
 
 <section class="tool-card">
+  <h2>Check a tracker's keys</h2>
+  <p>For one of your trackers that's heard nearby but never located. Fetches the device list again, decrypts the
+     tracker's identity key and checks that the keys Google stores with it agree. Nothing is changed.</p>
+  <div hx-get="/tools/key-check/form" hx-trigger="load" hx-swap="outerHTML">
+    <span class="action-spinner" aria-hidden="true"></span> Loading your trackers...
+  </div>
+  <div id="key-result"></div>
+</section>
+
+<section class="tool-card">
   <h2>Add an Apple Find My tag</h2>
   <p>A tag that only advertises on Apple's network (OpenHaystack, macless-haystack, a FindMy.py key...). Paste
      its private key; the tag then shows up on the Devices page and is located through the Apple account on

@@ -372,3 +372,44 @@ td button {
 .eid-result dd {
   margin: 0;
 }
+
+/* Key check result (tools/_key_result.html). */
+.key-report {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.3rem 0.9rem;
+  margin: 1rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.key-report dt {
+  color: var(--text-muted);
+}
+
+.key-report dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.key-report .mono {
+  font-family: var(--font-mono);
+}
+
+.key-report .muted {
+  color: var(--text-muted);
+}
+
+.key-ok {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.key-bad {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.tool-card + .tool-card {
+  margin-top: 1rem;
+}

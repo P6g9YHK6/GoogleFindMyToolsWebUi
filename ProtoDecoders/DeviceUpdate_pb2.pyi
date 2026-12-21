@@ -432,7 +432,7 @@ class DeviceComponentDetail(_message.Message):
     def __init__(self, component: _Optional[_Union[DeviceComponent, str]] = ..., detail: _Optional[_Union[DeviceComponentInformation, _Mapping[_Any, _Any]]] = ...) -> None: ...
 
 class DeviceRegistration(_message.Message):
-    __slots__ = ("deviceTypeInformation", "capabilities", "isShared", "encryptedUserSecrets", "manufacturer", "fastPairModelId", "pairDate", "keyRotationInformation", "lostModeInformation", "model")
+    __slots__ = ("deviceTypeInformation", "capabilities", "isShared", "encryptedUserSecrets", "manufacturer", "fastPairModelId", "pairDate", "ringKey", "recoveryKey", "unwantedTrackingKey", "keyRotationInformation", "lostModeInformation", "model")
     class KeyRotationInformation(_message.Message):
         __slots__ = ("rotatedEIKs", "keyRotationNeeded")
         class RotatedEIK(_message.Message):
@@ -461,6 +461,9 @@ class DeviceRegistration(_message.Message):
     MANUFACTURER_FIELD_NUMBER: _ClassVar[int]
     FASTPAIRMODELID_FIELD_NUMBER: _ClassVar[int]
     PAIRDATE_FIELD_NUMBER: _ClassVar[int]
+    RINGKEY_FIELD_NUMBER: _ClassVar[int]
+    RECOVERYKEY_FIELD_NUMBER: _ClassVar[int]
+    UNWANTEDTRACKINGKEY_FIELD_NUMBER: _ClassVar[int]
     KEYROTATIONINFORMATION_FIELD_NUMBER: _ClassVar[int]
     LOSTMODEINFORMATION_FIELD_NUMBER: _ClassVar[int]
     MODEL_FIELD_NUMBER: _ClassVar[int]
@@ -471,10 +474,13 @@ class DeviceRegistration(_message.Message):
     manufacturer: str
     fastPairModelId: str
     pairDate: int
+    ringKey: bytes
+    recoveryKey: bytes
+    unwantedTrackingKey: bytes
     keyRotationInformation: DeviceRegistration.KeyRotationInformation
     lostModeInformation: DeviceRegistration.LostModeInformation
     model: str
-    def __init__(self, deviceTypeInformation: _Optional[_Union[DeviceTypeInformation, _Mapping[_Any, _Any]]] = ..., capabilities: _Optional[_Union[DeviceCapabilities, _Mapping[_Any, _Any]]] = ..., isShared: _Optional[bool] = ..., encryptedUserSecrets: _Optional[_Union[EncryptedUserSecrets, _Mapping[_Any, _Any]]] = ..., manufacturer: _Optional[str] = ..., fastPairModelId: _Optional[str] = ..., pairDate: _Optional[int] = ..., keyRotationInformation: _Optional[_Union[DeviceRegistration.KeyRotationInformation, _Mapping[_Any, _Any]]] = ..., lostModeInformation: _Optional[_Union[DeviceRegistration.LostModeInformation, _Mapping[_Any, _Any]]] = ..., model: _Optional[str] = ...) -> None: ...
+    def __init__(self, deviceTypeInformation: _Optional[_Union[DeviceTypeInformation, _Mapping[_Any, _Any]]] = ..., capabilities: _Optional[_Union[DeviceCapabilities, _Mapping[_Any, _Any]]] = ..., isShared: _Optional[bool] = ..., encryptedUserSecrets: _Optional[_Union[EncryptedUserSecrets, _Mapping[_Any, _Any]]] = ..., manufacturer: _Optional[str] = ..., fastPairModelId: _Optional[str] = ..., pairDate: _Optional[int] = ..., ringKey: _Optional[bytes] = ..., recoveryKey: _Optional[bytes] = ..., unwantedTrackingKey: _Optional[bytes] = ..., keyRotationInformation: _Optional[_Union[DeviceRegistration.KeyRotationInformation, _Mapping[_Any, _Any]]] = ..., lostModeInformation: _Optional[_Union[DeviceRegistration.LostModeInformation, _Mapping[_Any, _Any]]] = ..., model: _Optional[str] = ...) -> None: ...
 
 class EncryptedUserSecrets(_message.Message):
     __slots__ = ("encryptedIdentityKey", "ownerKeyVersion", "encryptedAccountKey", "creationDate", "encryptedSha256AccountKeyPublicAddress")

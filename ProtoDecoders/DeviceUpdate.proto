@@ -279,6 +279,12 @@ message DeviceRegistration {
   string manufacturer = 20;
   string fastPairModelId = 21;
   int32 pairDate = 23;
+  // The ring, recovery and unwanted tracking keys Google keeps for the
+  // tracker (leonboe1/Spot names); FMDN derives all three from the
+  // identity key, which is what SpotApi/key_check.py checks them against.
+  bytes ringKey = 25;
+  bytes recoveryKey = 26;
+  bytes unwantedTrackingKey = 31;
   KeyRotationInformation keyRotationInformation = 29;
   LostModeInformation lostModeInformation = 32;
   string model = 34;

@@ -1,0 +1,50 @@
+{% macro yes_no(value, none_text="not sent") -%}
+  {%- if value is none -%}<span class="muted">{{ none_text }}</span>
+  {%- elif value -%}<span class="key-ok">matches</span>
+  {%- else -%}<span class="key-bad">doesn't match</span>{%- endif -%}
+{%- endmacro %}
+{% if error %}
+  <p class="form-error">{{ error }}</p>
+{% elif report %}
+  {% set r = report %}
+  {% if r.status == "not_found" %}
+    <p class="form-error">This tracker isn't in the device list anymore.</p>
+  {% elif r.status == "phone" %}
+    <p>That's a phone; phones have no tracker keys to check.</p>
+  {% elif r.status == "no_keys" %}
+    <p>Google lists this device without an identity key, so there's nothing to check.</p>
+  {% else %}
+    <dl class="key-report">
+      <dt>Identity key</dt>
+      <dd>
+        {% if r.status == "ok" %}
+          <span class="key-ok">decrypts</span> with the {{ r.opened_with }}
+          <span class="muted mono" title="First characters of the key's SHA-256, to compare keys without showing one">#{{ r.fingerprint }}</span>
+        {% else %}
+          <span class="key-bad">doesn't decrypt</span> with any owner key here (tried: {{ r.tried | join(", ") }}).
+          If you reset your end-to-end encrypted data on the phone, this tracker can't be decrypted anymore.
+        {% endif %}
+      </dd>
+      <dt>Owner key version</dt><dd>{{ r.owner_key_version }}</dd>
+      {% if r.status == "ok" %}
+        <dt>Ring key</dt><dd>{{ yes_no(r.stored_keys.ring) }}</dd>
+        <dt>Recovery key</dt><dd>{{ yes_no(r.stored_keys.recovery) }}</dd>
+        <dt>Unwanted tracking key</dt><dd>{{ yes_no(r.stored_keys.unwanted_tracking) }}</dd>
+        <dt>Key used by locates</dt><dd>{{ yes_no(r.cache_agrees, "no locate since the last restart") }}</dd>
+      {% endif %}
+      <dt>Rotated keys</dt>
+      <dd>{{ r.rotated_keys }}{% if r.key_rotation_needed %}, <span class="key-bad">rotation needed</span>{% endif %}</dd>
+      {% if r.static_eid %}
+        <dt>Advertised EID</dt><dd class="mono">{{ r.static_eid }}</dd>
+        <dt>Firmware builds</dt>
+        <dd>
+          {% if r.firmware_builds %}
+            <span class="key-ok">{{ r.firmware_builds | length }} registration{{ "s" if r.firmware_builds | length != 1 }} here use this key</span>
+          {% else %}
+            <span class="muted">no registration from this instance uses this key; flash the firmware built for this tracker</span>
+          {% endif %}
+        </dd>
+      {% endif %}
+    </dl>
+  {% endif %}
+{% endif %}
