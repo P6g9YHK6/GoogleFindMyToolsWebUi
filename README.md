@@ -11,21 +11,29 @@
 [![Release](https://img.shields.io/github/v/release/P6g9YHK6/GoogleFindMyToolsWebUi)](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/releases)
 [![GHCR](https://img.shields.io/badge/ghcr.io-googlefindmytools-blue?logo=docker)](https://github.com/users/P6g9YHK6/packages/container/package/googlefindmytools)
 [![Pulls](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgithub.com%2Fipitio%2Fbackage%2Fraw%2Findex%2FP6g9YHK6%2FGoogleFindMyToolsWebUi%2Fgooglefindmytools.json&query=%24.downloads&logo=docker&label=pulls)](https://github.com/users/P6g9YHK6/packages/container/package/googlefindmytools)
-[![Last commit](https://img.shields.io/github/last-commit/P6g9YHK6/GoogleFindMyToolsWebUi/main)](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/commits/main)
-[![Dependabot](https://img.shields.io/badge/dependabot-enabled-025e8c?logo=dependabot)](.github/dependabot.yml)
+
+*Find my keys, find my phone, find them all from my own home.*
 
 Self-hosted web app that polls your Google Find Hub trackers and Android phones and forwards every location to your own server. One Docker container. Built on [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools).
+
+**[See it on the website](https://p6g9yhk6.github.io/GoogleFindMyToolsWebUi/)**
+
+<p align="center">
+  <img src="graphics/hero.png" alt="The Devices page in a browser, with a card per tracker and phone, and the same page on a phone" />
+</p>
 
 > [!CAUTION]
 > Holds Google tokens and live locations. LAN use only, see [Security](#security).
 
+---
+
 ## Quick start
 
-```
-docker compose up -d
-```
+1. Start it: `docker compose up -d` with this repository's [docker-compose.yml](docker-compose.yml), or the Unraid template
+2. Open `http://localhost:4321`, go to **Config** and choose **Sign in with Google**
+3. Your devices appear on **Devices**. Add an endpoint to one under **Forwarding Settings** to send its locations to your server
 
-Open `http://localhost:4321` → **Config** → **Sign in with Google**. Source build: `docker compose -f docker-compose.dev.yml up --build`.
+To build from source instead: `docker compose -f docker-compose.dev.yml up --build`.
 
 Image tags: `:latest` is the newest [release](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/releases), `:1` or `:1.2` stay on that major or minor version, `:1.2.3` is pinned, `:dev` is the latest commit on `main`. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
@@ -88,14 +96,22 @@ Image tags: `:latest` is the newest [release](https://github.com/P6g9YHK6/Google
 
 | | |
 |---|---|
-| ![Devices, table view](docs/screenshots/devices-table.png) | ![Devices, card view](docs/screenshots/devices-cards.png) |
+| ![The Devices page as a table: name, status, location, last seen and next poll for each device](docs/screenshots/devices-table.png) | ![The Devices page as cards, with locate and sound buttons on each](docs/screenshots/devices-cards.png) |
 | Devices, table view | Devices, card view |
-| ![Map](docs/screenshots/map.jpg) | ![Map popup, satellite](docs/screenshots/map-popup.jpg) |
+| ![The map with a pin per device and the device list beside it](docs/screenshots/map.jpg) | ![The map on satellite tiles with one device's popup open](docs/screenshots/map-popup.jpg) |
 | Map with device list | Satellite style, popup |
-| ![Endpoint settings](docs/screenshots/endpoint.png) | ![Config page](docs/screenshots/config.png) |
+| ![A device's forwarding endpoint: URL template, preview and the variables it can use](docs/screenshots/endpoint.png) | ![The Config page: Google and Apple accounts and the app settings](docs/screenshots/config.png) |
 | Forwarding endpoint and variables | Config |
-| ![Tools page](docs/screenshots/tools.png) | ![Firmware builder](docs/screenshots/firmware.png) |
+| ![The Tools page: identify a tracker from its EID, add an Apple Find My tag](docs/screenshots/tools.png) | ![The firmware builder for ESP32 and Zephyr trackers](docs/screenshots/firmware.png) |
 | Tools | Firmware builder |
+
+All pictures are real captures of the app in demo mode (`DEMO_MODE=1`). When a push to `main` changes how it looks, CI takes new ones and commits them, and every release gets fresh ones on the website. To make them yourself, with the app running in demo mode on port 4321:
+
+```bash
+npm ci && npm run build
+node scripts/media/capture.mjs      # writes build/media/raw
+node scripts/media/compose.mjs      # writes build/media/repo and build/site
+```
 
 ## Configuration
 
@@ -200,6 +216,14 @@ Anyone allowed to publish to `gfmt/#` on the broker can press those buttons, so 
 - `SECRETS_ENCRYPTION_KEY` encrypts credentials. Back it up, it isn't stored anywhere.
 - Everything worth backing up is in `GFMT_DATA_DIR`. Nothing phones home except Google, Apple (if used) and your Apprise targets.
 
+## Good to know
+
+- Keep it on your network or behind a VPN or reverse proxy: it holds account tokens and live locations
+- The first Google sign-in runs in the page, in a browser inside the container. On the CLI it needs an up-to-date Chrome
+- Requests to Google are throttled for the whole account (20 a minute by default, `QUERY_THROTTLE_*`), so many devices on short schedules wait their turn
+- With MQTT, anyone who can publish to `gfmt/#` can press the Locate and Play sound buttons: give the broker users an ACL
+- Back up the data directory, and `SECRETS_ENCRYPTION_KEY` if you set it: without the key, you sign in again
+
 ## Running it as a CLI tool
 
 ```
@@ -212,9 +236,10 @@ Needs an up-to-date Chrome for the first sign-in (`GFMT_CHROME_BINARY` points at
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, [ARCHITECTURE.md](ARCHITECTURE.md) for how the pieces fit, and [SECURITY.md](SECURITY.md) to report a vulnerability privately.
+See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, [ARCHITECTURE.md](ARCHITECTURE.md) for how the pieces fit, and [SECURITY.md](SECURITY.md) to report a vulnerability privately. There is also a [code of conduct](CODE_OF_CONDUCT.md), and [ACCESSIBILITY.md](ACCESSIBILITY.md) says how the web UI and the website work for people with disabilities.
 
-## TODO
+## To do
+
 - Add a new Bluetooth tracker via browser api
 - Esp32 proximity trackers feature
 - Share a tracker with another Google account
@@ -224,3 +249,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, [ARCHITECT
 ## License
 
 [GPL-3.0](LICENSE), same as upstream [leonboe1/GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools).
+
+<p align="center"><i>Find my keys, find my phone, and the other sock? Still unknown.</i></p>
