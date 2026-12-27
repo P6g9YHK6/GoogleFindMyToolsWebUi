@@ -42,6 +42,8 @@ commit_parsers = [
   # Main-only copy of a dev commit, already listed under v1.5.4. Without this it
   # shows up again in v2.1.0, since v2.0.0 was tagged on the dev side.
   { sha = "f015f58e14b9fa1e135969b8ec1992bc01be5211", skip = true },
+  # Easter egg commit, not a change worth listing.
+  { sha = "c715b37e171efc98395c91c636a3ad27c62087a0", skip = true },
   { message = "^Merge ", skip = true },
   { message = "^feat", group = "<!-- 0 -->Features" },
   { message = "^fix", group = "<!-- 1 -->Fixes" },

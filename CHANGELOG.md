@@ -37,10 +37,6 @@
 - update pyyaml requirement from >=6.0.4 to >=6.0.5 (#48)
 - bump the python group across 1 directory with 5 updates (#50)
 
-### Changes
-
-- egg
-
 ## v2.4.0 (2026-12-14)
 
 ### Features
