@@ -36,7 +36,7 @@ git rev-parse -q --verify "refs/tags/$version" >/dev/null && die "$version alrea
 sha=$(git rev-parse HEAD)
 run_for_sha() {
     gh run list -R "$repo" --workflow test.yml --commit "$sha" --json databaseId,status,conclusion \
-        -q '.[0] | "\(.databaseId) \(.status) \(.conclusion)"'
+        -q '.[0] // empty | "\(.databaseId) \(.status) \(.conclusion)"'
 }
 ci=$(run_for_sha)
 # A commit that only touched docs has no run of its own (test.yml filters on
