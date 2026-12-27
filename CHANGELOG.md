@@ -1,5 +1,46 @@
 # Changelog
 
+## v2.5.0 (2026-12-27)
+
+### Features
+
+- Only offer sound when Google lists a full sound pair
+- List Fast Pair accessories like earbuds as devices
+- Name unnamed devices after their model or type
+- Check a tracker's keys from the Tools page
+
+### Fixes
+
+- Don't fail when Chrome's temp profile can't be removed yet
+- Key check plural wording
+- Raise text contrast to 4.5:1 in both themes
+- Name every control, add a skip link and keyboard scrolling for logs
+
+### Docs
+
+- Add a code of conduct
+- Add issue forms and a pull request template
+- Rewrite the contributing guide and security policy
+- Add a website with real screenshots
+- Add an accessibility statement
+- Follow the README layout
+- Refresh screenshots
+- Crop the screenshots so they stay readable
+- Add a demo of the web UI to the website
+
+### Dependencies
+
+- bump astral-sh/setup-uv from 7.6.0 to 10.4.2 (#43)
+- update ruff requirement from >=0.17.7 to >=0.17.8 (#44)
+- update mypy requirement from >=2.4.1 to >=2.5.0 (#47)
+- update uvicorn requirement from >=0.56.0 to >=0.58.0 (#45)
+- update pyyaml requirement from >=6.0.4 to >=6.0.5 (#48)
+- bump the python group across 1 directory with 5 updates (#50)
+
+### Changes
+
+- egg
+
 ## v2.4.0 (2026-12-14)
 
 ### Features
