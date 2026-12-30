@@ -1,6 +1,7 @@
 name: Dependabot auto-merge
 
-# Merges Dependabot PRs into main once "Lint and test" passes on them. Runs off
+# Merges Dependabot PRs into main once "Lint and test" passes on them, except a
+# major version, which stays open for someone to look at. Runs off
 # workflow_run instead of pull_request because a pull_request run triggered by
 # Dependabot only gets a read-only token and can't merge anything.
 on:
@@ -23,6 +24,7 @@ jobs:
   # merge job below would never see it.
   refresh-lock:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'failure' &&
@@ -46,7 +48,7 @@ jobs:
           uv pip compile \
             requirements.txt requirements-web.txt \
             -o requirements.lock \
-            --python-version 3.11 \
+            --python-version 3.11.5 \
             --generate-hashes
 
       - name: Commit and retest
@@ -80,6 +82,11 @@ jobs:
             echo "No open Dependabot PR into main for this branch, nothing to do"
             exit 0
           fi
+          major=$(gh pr diff "$pr" | python3 scripts/major-bumps.py)
+          if [ -n "$major" ]; then
+            printf 'Left for a review, major version: %s\n' "$major" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           # Run outside the checkout: inside a git repo, --delete-branch also
           # tries to switch the local clone to main, which this shallow
           # single-branch checkout doesn't have, and the step dies after the
@@ -87,11 +94,13 @@ jobs:
           cd "$RUNNER_TEMP"
           # Only the commit just tested, not something pushed since
           gh pr merge "$pr" --squash --delete-branch --match-head-commit "$sha"
-          gh workflow run docker-publish.yml --ref main
+          # The image waits for these tests
           gh workflow run test.yml --ref main
+          gh workflow run docker-publish.yml --ref main
 
   merge:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
@@ -102,20 +111,37 @@ jobs:
       GH_REPO: ${{ github.repository }}
       SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
+      # main's copy of the script, not the pull request's
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
       - name: Merge PR
+        id: merge
         run: |
           pr=$(gh pr list --head '${{ github.event.workflow_run.head_branch }}' --base main --state open --json number -q '.[0].number')
           if [ -z "$pr" ]; then
             echo "No open Dependabot PR into main for this branch, nothing to do"
             exit 0
           fi
+          major=$(gh pr diff "$pr" | python3 scripts/major-bumps.py)
+          if [ -n "$major" ]; then
+            printf 'Left for a review, major version: %s\n' "$major" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Outside the checkout, see the same step above
+          cd "$RUNNER_TEMP"
           # Only the commit CI tested, not something pushed since
           gh pr merge "$pr" --squash --delete-branch --match-head-commit "$SHA"
+          echo "merged=true" >> "$GITHUB_OUTPUT"
 
       # A merge done with GITHUB_TOKEN doesn't fire push workflows, so neither
       # the :dev image nor the tests on the merged main would run on their own.
       # The PR was tested on its branch, but main may have moved since.
       - name: Rebuild :dev image and test main
+        if: steps.merge.outputs.merged == 'true'
         run: |
-          gh workflow run docker-publish.yml --ref main
+          # The image waits for these tests
           gh workflow run test.yml --ref main
+          gh workflow run docker-publish.yml --ref main

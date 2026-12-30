@@ -29,13 +29,15 @@ Add tests for new behaviour. `tests/conftest.py` explains the mocking patterns m
 
 ## Dependencies
 
-`requirements.txt` and `requirements-web.txt` are the source of truth, with loose version ranges; CI tests against them as they resolve today. `requirements.lock` pins and hashes both for the Docker image, so a rebuild of the same commit gets the same versions. Regenerate it with [uv](https://docs.astral.sh/uv/) whenever a `requirements*.txt` changes, in the same pull request:
+`requirements.txt` and `requirements-web.txt` are the source of truth, with loose version ranges. `requirements.lock` pins and hashes both for the Docker image, so a rebuild of the same commit gets the same versions. CI tests the lock on Python 3.11, like the image, and the ranges as they resolve today on the newest Python. Regenerate it with [uv](https://docs.astral.sh/uv/) whenever a `requirements*.txt` changes, in the same pull request:
 
 ```sh
-uv pip compile requirements.txt requirements-web.txt -o requirements.lock --python-version 3.11 --generate-hashes
+uv pip compile requirements.txt requirements-web.txt -o requirements.lock --python-version 3.11.5 --generate-hashes
 ```
 
-Dependabot's pull requests get the lock regenerated and are merged by a workflow once the tests pass.
+Dependabot's pull requests get the lock regenerated and are merged by a workflow once the tests pass, except major versions, which wait for a review.
+
+Images and releases are only published once Lint and test has passed on their commit. A weekly run repeats the tests and also builds the firmware and installs the sign-in browser, since those download whatever is current that day.
 
 ## Releases
 
