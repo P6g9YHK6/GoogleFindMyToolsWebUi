@@ -101,6 +101,7 @@ services:
       # Basic Auth user.
       # - HTTP_USER=admin
       # Basic Auth password. Both set: the whole UI asks for them.
+      # Write a $ in it as $$, Docker replaces it otherwise.
       # - HTTP_PASSWORD=change-me
       # Serve HTTPS (self-signed cert).
       # - HTTPS_ENABLED=1
