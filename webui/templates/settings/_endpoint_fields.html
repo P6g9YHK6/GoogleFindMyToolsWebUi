@@ -209,7 +209,7 @@
       <label>Cron expression
         <input type="text" name="ep-{{ idx }}-cron" class="cron-raw" value="{{ cron_value }}"
                hx-post="/settings/cron-preview" hx-trigger="input changed delay:400ms"
-               hx-params="ep-{{ idx }}-cron" hx-target="#cron-preview-{{ idx }}" hx-swap="innerHTML">
+               hx-params="ep-{{ idx }}-cron" hx-target="next .cron-preview-slot" hx-swap="innerHTML">
       </label>
       <p class="field-hint">Standard 5-field cron syntax: minute hour day-of-month month day-of-week - each is <code>*</code>, a number, or a comma/dash/slash combination. A few examples beyond what "How often" covers above:</p>
       <ul class="cron-examples">
@@ -218,14 +218,10 @@
         <li><code>0 0 1 * *</code> - once a month, on the 1st at midnight</li>
         <li><code>0 */6 * * *</code> - every 6 hours, on the hour</li>
       </ul>
-      {# id-based, not "next .cron-preview-slot" - the raw input's only
-         sibling within its own <label> is the label text, so a "next"
-         search starting from the input never reaches this div at all.
-         idx keeps it unique per block; relabelNewEndpointBlocks (see
-         endpoint_fields.js) renames this id (and the hx-target above)
-         together with the field names when a "+ Add endpoint" block gets
-         its real id. #}
-      <div class="cron-preview-slot" id="cron-preview-{{ idx }}">
+      {# Found with "next", not an id: idx is only unique within one device,
+         and the settings page shows them all, so an id sent every device's
+         preview to the first one on the page. #}
+      <div class="cron-preview-slot">
         {% set preview = cron_preview(cron_value) %}
         {% include "settings/_cron_preview.html" %}
       </div>
