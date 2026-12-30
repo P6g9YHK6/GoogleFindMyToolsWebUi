@@ -8,6 +8,7 @@ Dockerfile's comment on keeping apt packages minimal) and Python already is.
 import pathlib
 import ssl
 import sys
+import urllib.error
 import urllib.request
 
 # Docker execs this as `python3 docker/web/healthcheck.py`, which puts this
@@ -20,13 +21,13 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
 from webui import config  # noqa: E402
 
 
-def _scheme_and_context() -> tuple[str, ssl.SSLContext | None]:
+def _scheme_and_context(https: bool) -> tuple[str, ssl.SSLContext | None]:
     """A local liveness check against a cert this same container may have
     just generated itself, not a real trust decision - same reasoning as
     /health already being exempted from Basic Auth
     (webui/auth_middleware.py). check_hostname must be set False before
     verify_mode=CERT_NONE, or this raises ValueError."""
-    if not config.HTTPS_ENABLED:
+    if not https:
         return "http", None
     context = ssl.create_default_context()
     context.check_hostname = False
@@ -35,12 +36,18 @@ def _scheme_and_context() -> tuple[str, ssl.SSLContext | None]:
 
 
 def _check() -> bool:
-    scheme, context = _scheme_and_context()
-    try:
-        with urllib.request.urlopen(f"{scheme}://localhost:4321/health", timeout=3, context=context) as resp:
-            return resp.status == 200
-    except Exception:
-        return False
+    # HTTPS saved on the Config page only applies after a restart, so the
+    # server can still be on the other scheme than the settings say.
+    for https in (config.HTTPS_ENABLED, not config.HTTPS_ENABLED):
+        scheme, context = _scheme_and_context(https)
+        try:
+            with urllib.request.urlopen(f"{scheme}://localhost:4321/health", timeout=2, context=context) as resp:
+                return resp.status == 200
+        except urllib.error.HTTPError:
+            return False  # it answered, and said it's unhealthy
+        except Exception:
+            continue
+    return False
 
 
 if __name__ == "__main__":
