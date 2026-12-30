@@ -1,0 +1,27 @@
+{# The settings that belong to one account, folded away in its card on the
+   Config page (webui/routers/auth.py's ACCOUNT_SECTIONS). Its own form: it
+   saves these and nothing else. #}
+{% from "auth/_setting_field.html" import field %}
+<details class="config-help account-settings" id="{{ account.name }}-settings"
+         {% if account.saved or account.error %}open{% endif %} {% if oob %}hx-swap-oob="true"{% endif %}>
+  <summary>Settings</summary>
+  <form hx-post="/auth/settings/account/{{ account.name }}" hx-target="#{{ account.name }}-settings" hx-swap="outerHTML">
+    {% for name, rows in account.sections %}
+      {% if account.sections | length > 1 %}<h3>{{ name }}</h3>{% endif %}
+      <div class="setting-grid">
+        {% for row in rows %}<div class="setting-cell">{{ field(row) }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+    <div class="config-inline">
+      <button type="submit" class="btn-secondary">Save</button>
+      {% if account.error %}
+        <span class="form-error setting-status">{{ account.error }}</span>
+      {% elif account.restart_needed %}
+        <span class="endpoint-status endpoint-status--skipped setting-status"><svg class="icon icon-sm"><use href="#i-alert"/></svg>
+          Saved. Restart the container to apply: {{ account.restart_needed | join(", ") }}</span>
+      {% elif account.saved %}
+        <span class="endpoint-status endpoint-status--ok setting-status"><svg class="icon icon-sm"><use href="#i-check"/></svg> Saved.</span>
+      {% endif %}
+    </div>
+  </form>
+</details>

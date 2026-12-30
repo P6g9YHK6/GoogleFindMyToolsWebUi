@@ -139,4 +139,23 @@ export default [
     await page.click('[hx-get="/auth/settings"]');
     await page.until('!!document.querySelector(".settings-form")', 'the form');
   }),
+  test('config: each account card saves its own settings', '/auth', async page => {
+    for (const [card, field] of [['google', 'gfmt_browser_idle_timeout_s'], ['apple', 'apple_anisette_url']]) {
+      equal(await page.visible(`#${card}-settings [name=${field}]`), false, card + ' settings open at first');
+      await page.click(`#${card}-settings summary`);
+      equal(await page.visible(`#${card}-settings [name=${field}]`), true, card + ' settings');
+      await page.click(`#${card}-settings button[type=submit]`);
+      await page.until(`!!document.querySelector("#${card}-settings .setting-status")`, 'an answer');
+      truthy((await page.text(`#${card}-settings .setting-status`)).startsWith('Saved'), 'not saved');
+      equal(await page.visible(`#${card}-settings [name=${field}]`), true, card + ' settings still open');
+    }
+    equal(await page.js('[...document.querySelectorAll(".settings-nav a")].map(a=>a.textContent).filter(t=>/Google|Apple|browser/.test(t))'), [], 'left under App settings');
+  }),
+  test('config: saving YAML keeps the account cards', '/auth', async page => {
+    await page.click('[hx-get="/auth/settings/yaml"]');
+    await page.until('!!document.querySelector(".yaml-editor")', 'the YAML');
+    await page.click('.app-settings-editor button[type=submit]');
+    await page.until('!!document.querySelector(".settings-form")', 'the form');
+    equal([await page.count('#google-settings'), await page.count('#apple-settings'), await page.count('.app-settings-editor .account-settings')], [1, 1, 0], 'cards');
+  }),
 ];

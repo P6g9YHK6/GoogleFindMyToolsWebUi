@@ -87,6 +87,16 @@ ENDPOINTS = {
 }
 
 
+@pytest.fixture(autouse=True)
+def no_endpoints_left_behind():
+    """The data dir is shared by the whole run."""
+    from webui.forwarders import config_store
+
+    before = config_store.load()
+    yield
+    config_store.save(before)
+
+
 def _saved():
     from webui.forwarders import config_store
 
@@ -238,3 +248,58 @@ def test_filtering_the_logs_keeps_a_page_in_the_address_bar(client):
     assert "<title>Logs" in page.text
     assert 'value="a&amp;b"' in page.text
     assert '<option value="system" selected' in page.text
+
+
+def test_every_setting_is_on_the_config_page_once(client):
+    from webui import settings_registry
+
+    names = re.findall(r'<(?:input|select|textarea)[^>]* name="(\w+)"', client.get("/auth").text)
+    keys = [s.key for s in settings_registry.SETTINGS if s.key != "semantic_location_map"]
+    assert {key: names.count(key) for key in keys if names.count(key) != 1} == {}
+
+
+def test_each_config_form_saves_only_what_it_shows(client):
+    """A box missing from a form must not be saved as unticked."""
+    from webui import settings_store
+
+    before = settings_store.load()
+    place = {"Home": {"latitude": 1.0, "longitude": 2.0, "altitude": 3.0, "accuracy": 0.0, "match_mode": "full"}}
+    try:
+        settings_store.save({"https_enabled": True, "semantic_location_map": place})
+        _post(client, "/auth/settings/account/google", [("gfmt_browser_idle_timeout_s", "77")])
+        _post(client, "/auth/settings/account/apple", [("apple_anisette_url", "http://anisette.invalid")])
+        now = settings_store.load()
+        assert (now["gfmt_browser_idle_timeout_s"], now["apple_anisette_url"]) == (77, "http://anisette.invalid")
+        assert (now["https_enabled"], now["phone_status"], now["semantic_location_map"]) == (True, True, place)
+        _post(client, "/auth/settings", _Form(client.get("/auth/settings").text).fields)
+        assert settings_store.load() == now
+        # Not a Google setting, so not for that form to change
+        _post(client, "/auth/settings/account/google", [("https_enabled", ""), ("apple_anisette_url", "")])
+        assert settings_store.load() == now
+    finally:
+        settings_store.save(before)
+
+
+def test_a_wrong_account_setting_is_refused(client):
+    from webui import settings_store
+
+    before = settings_store.load()
+    resp = client.post("/auth/settings/account/google", data={"gfmt_browser_idle_timeout_s": "many"})
+    assert "form-error" in resp.text
+    assert settings_store.load() == before
+    assert client.post("/auth/settings/account/nobody").status_code == 404
+
+
+def test_saving_yaml_refreshes_the_account_cards(client):
+    from webui import settings_store
+
+    before = settings_store.load()
+    try:
+        yaml_text = dict(_Form(client.get("/auth/settings/yaml").text).fields)["yaml_text"]
+        yaml_text = re.sub(r"gfmt_browser_idle_timeout_s: \d+", "gfmt_browser_idle_timeout_s: 99", yaml_text)
+        html = _post(client, "/auth/settings/yaml", [("yaml_text", yaml_text)]).text
+        assert re.search(r'name="gfmt_browser_idle_timeout_s"[^>]*value="99"', html)
+        for card in ("google-settings", "apple-settings"):
+            assert re.search(rf'id="{card}"[^>]*hx-swap-oob="true"', html)
+    finally:
+        settings_store.save(before)

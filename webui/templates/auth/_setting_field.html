@@ -1,0 +1,37 @@
+{# One generated settings field, shared by the App settings form and the
+   account cards. #}
+{% macro field(row, section_restart=false) %}
+  {% set s = row.setting %}{% set locked = row.source == "env" %}
+  {% set badges %}
+    {% if locked %}<span class="setting-badge setting-badge--env" title="Set by the {{ s.env }} environment variable, which always wins over this page">{{ s.env }}</span>{% endif %}
+    {% if s.apply == "restart" and not section_restart %}<span class="setting-badge" title="Read at startup: applies after the container restarts">restart</span>{% endif %}
+  {% endset %}
+  {% if s.type == "bool" %}
+    <label class="checkbox-label setting-field">
+      <input type="checkbox" name="{{ s.key }}" value="1" {% if row.value %}checked{% endif %} {% if locked %}disabled{% endif %}>
+      {{ s.label }} {{ badges }}
+    </label>
+  {% else %}
+    <label class="setting-field{% if s.key == 'apprise_urls' %} setting-field--wide{% endif %}">
+      <span class="setting-label">{{ s.label }} {{ badges }}</span>
+      {% if s.type == "choice" %}
+        <select name="{{ s.key }}" {% if locked %}disabled{% endif %}>
+          {% for choice in s.choices %}<option value="{{ choice }}" {% if row.value == choice %}selected{% endif %}>{{ choice }}</option>{% endfor %}
+        </select>
+      {% elif s.key == "apprise_urls" %}
+        <textarea name="{{ s.key }}" rows="3" class="url-input" {% if locked %}disabled{% endif %}>{{ row.value }}</textarea>
+      {% elif s.secret %}
+        <input type="password" name="{{ s.key }}" autocomplete="new-password" {% if locked %}disabled{% endif %}
+               placeholder="{{ 'Set, leave empty to keep' if row.has_value else 'Not set' }}">
+      {% else %}
+        <input type="{{ 'number' if s.type in ('int', 'float') else 'text' }}" name="{{ s.key }}"
+               {% if s.type == 'int' %}step="1"{% elif s.type == 'float' %}step="any"{% endif %}
+               value="{{ row.value if row.value is not none else '' }}" {% if locked %}disabled{% endif %}>
+      {% endif %}
+    </label>
+    {% if s.secret and row.has_value and not locked %}
+      <label class="checkbox-label setting-clear"><input type="checkbox" name="clear_{{ s.key }}" value="1"> Clear {{ s.label | lower }}</label>
+    {% endif %}
+  {% endif %}
+  {% if s.help %}<p class="field-hint setting-help">{{ s.help }}</p>{% endif %}
+{% endmacro %}

@@ -224,6 +224,15 @@ details ul {
   max-width: none;
 }
 
+.account-settings h3 {
+  margin: 0.8rem 0 0.2rem;
+  font-size: var(--font-size-md);
+}
+
+.account-settings form .config-inline {
+  margin-top: 0.9rem;
+}
+
 .config-help-note {
   margin-left: 0.4rem;
   color: var(--text-muted);
@@ -402,6 +411,8 @@ details ul {
 .settings-group input:not([type="checkbox"]),
 .settings-group select,
 .settings-group textarea,
+.account-settings input:not([type="checkbox"]),
+.account-settings select,
 .config-form input,
 .config-form select {
   width: 100%;
@@ -470,7 +481,9 @@ details ul {
 
 .settings-group input:disabled,
 .settings-group select:disabled,
-.settings-group textarea:disabled {
+.settings-group textarea:disabled,
+.account-settings input:disabled,
+.account-settings select:disabled {
   opacity: 0.65;
   cursor: not-allowed;
 }

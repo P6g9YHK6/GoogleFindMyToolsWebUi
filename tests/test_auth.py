@@ -86,17 +86,22 @@ def test_app_settings_round_trip(client, tmp_path, monkeypatch):
     monkeypatch.setattr(notify.apprise, "Apprise", FakeApprise)
 
     try:
-        resp = client.post("/auth/settings", data={
+        resp = client.post("/auth/settings/account/google", data={
             "query_throttle_max": "5",
             "query_throttle_window_s": "30",
             "query_min_spread_s": "0.5",
+        })
+        assert resp.status_code == 200
+        assert "Saved." in resp.text
+        assert 'value="5"' in resp.text
+
+        resp = client.post("/auth/settings", data={
             "apprise_urls": "json://example.com/hook",
             "apprise_notify_level": "ERROR",
             "general_outage_hours": "24",
         })
         assert resp.status_code == 200
         assert "Saved." in resp.text
-        assert 'value="5"' in resp.text
 
         saved = settings_store.load()
         assert saved["query_throttle_max"] == 5
@@ -133,7 +138,6 @@ def test_app_settings_semantic_location_map_round_trips(client, tmp_path, monkey
 
     try:
         resp = client.post("/auth/settings", data={
-            "query_throttle_max": "5", "query_throttle_window_s": "30", "query_min_spread_s": "0.5",
             "apprise_urls": "", "apprise_notify_level": "WARNING",
             "semantic_name": ["Nest Mini - Living Room", ""],
             "semantic_lat": ["45.0", ""],
@@ -170,7 +174,6 @@ def test_app_settings_semantic_location_map_defaults_match_mode_to_full(client, 
 
     try:
         resp = client.post("/auth/settings", data={
-            "query_throttle_max": "5", "query_throttle_window_s": "30", "query_min_spread_s": "0.5",
             "apprise_urls": "", "apprise_notify_level": "WARNING",
             "semantic_name": ["Home"],
             "semantic_lat": ["1.0"],
@@ -196,7 +199,6 @@ def test_app_settings_semantic_location_map_saves_accuracy_and_falls_back_to_0(c
 
     try:
         resp = client.post("/auth/settings", data={
-            "query_throttle_max": "5", "query_throttle_window_s": "30", "query_min_spread_s": "0.5",
             "apprise_urls": "", "apprise_notify_level": "WARNING",
             "semantic_name": ["Set", "Blank", "Negative"],
             "semantic_lat": ["1.0", "1.0", "1.0"],
@@ -238,7 +240,6 @@ def test_app_settings_semantic_location_map_requires_altitude(client, tmp_path, 
 
     try:
         resp = client.post("/auth/settings", data={
-            "query_throttle_max": "5", "query_throttle_window_s": "30", "query_min_spread_s": "0.5",
             "apprise_urls": "", "apprise_notify_level": "WARNING",
             "semantic_name": ["Home", "Office"],
             "semantic_lat": ["1.0", "3.0"],
@@ -260,7 +261,6 @@ def test_app_settings_semantic_location_map_drops_a_row_with_non_numeric_coordin
 
     try:
         resp = client.post("/auth/settings", data={
-            "query_throttle_max": "5", "query_throttle_window_s": "30", "query_min_spread_s": "0.5",
             "apprise_urls": "", "apprise_notify_level": "WARNING",
             "semantic_name": ["Bad Row"], "semantic_lat": ["not-a-number"], "semantic_lon": ["9.0"],
         })
@@ -306,7 +306,7 @@ def test_app_settings_form_route_switches_back_from_yaml_view(client):
     resp = client.get("/auth/settings")
     assert resp.status_code == 200
     assert "Edit as YAML" in resp.text
-    assert 'name="query_throttle_max"' in resp.text
+    assert 'name="general_outage_hours"' in resp.text
 
 
 def test_save_app_settings_yaml_persists_and_switches_back_to_form(client, tmp_path, monkeypatch):

@@ -1,7 +1,7 @@
 from itertools import zip_longest
 
 import yaml
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, Form, HTTPException, Request
 
 from Auth.fcm_receiver import FcmReceiver
 from Auth.token_cache import clear_all_cached_values, get_cached_value
@@ -140,28 +140,51 @@ async def auth_page(request: Request):
     })
 
 
+# Shown on that account's card instead of under App settings.
+ACCOUNT_SECTIONS = {
+    "google": ("Google API limits", "Sign-in browser"),
+    "apple": ("Apple",),
+}
+_ACCOUNT_KEYS = {account: {s.key for s in settings_registry.SETTINGS if s.section in sections}
+                 for account, sections in ACCOUNT_SECTIONS.items()}
+_APP_KEYS = set(settings_registry.BY_KEY).difference(*_ACCOUNT_KEYS.values())
+
+
+def _by_section(rows: list[dict], names) -> list[tuple]:
+    return [(name, [r for r in rows if r["setting"].section == name]) for name in names]
+
+
+def _account_settings(account: str, rows: list[dict], **outcome) -> dict:
+    """What auth/_account_settings.html renders."""
+    return {"name": account, "sections": _by_section(rows, ACCOUNT_SECTIONS[account]), **outcome}
+
+
 def _settings_context(saved: bool = False, restart_needed: list[str] | None = None,
                       error: str | None = None) -> dict:
-    """What auth/_app_settings.html renders: every setting by section, with
-    its value and where it comes from (settings_registry.describe)."""
+    """What auth/_app_settings.html and the account cards render: every
+    setting by section, with its value and where it comes from
+    (settings_registry.describe)."""
     rows = settings_registry.describe()
-    sections = [(name, [r for r in rows if r["setting"].section == name]) for name in settings_registry.SECTIONS]
+    on_cards = {name for sections in ACCOUNT_SECTIONS.values() for name in sections}
     return {
-        "settings_sections": sections, "app_settings": settings_store.load(),
+        "settings_sections": _by_section(rows, [n for n in settings_registry.SECTIONS if n not in on_cards]),
+        "account_settings": [_account_settings(account, rows) for account in ACCOUNT_SECTIONS], "app_settings": settings_store.load(),
         "secret_mask": settings_registry.SECRET_MASK,
         "saved": saved, "restart_needed": restart_needed or [], "settings_error": error,
     }
 
 
-def _values_from_form(form) -> tuple[dict, list[str]]:
-    """The posted Config page form as typed values, env-set settings left
-    out (their fields are disabled anyway). An empty secret field keeps the
+def _values_from_form(form, keys: set[str]) -> tuple[dict, list[str]]:
+    """One posted Config page form as typed values: only the given keys, the
+    ones that form shows, since a box missing from it would read as
+    unticked. Env-set settings are left out (their fields are disabled
+    anyway). An empty secret field keeps the
     stored secret unless its Clear box is ticked."""
     values: dict = {}
     errors = []
     for setting in settings_registry.SETTINGS:
         key = setting.key
-        if settings_registry.env_locked(key):
+        if key not in keys or settings_registry.env_locked(key):
             continue
         if key == "semantic_location_map":
             values[key] = _parse_semantic_map_form(form)
@@ -194,13 +217,25 @@ def _apply_app_settings(values: dict) -> list[str]:
 @router.post("/auth/settings")
 async def save_app_settings(request: Request):
     form = await request.form()
-    values, errors = _values_from_form(form)
+    values, errors = _values_from_form(form, _APP_KEYS)
     if errors:
         return templates.TemplateResponse(request, "auth/_app_settings.html",
                                           _settings_context(error="; ".join(errors)))
     restart_needed = _apply_app_settings(values)
     return templates.TemplateResponse(request, "auth/_app_settings.html",
                                       _settings_context(saved=True, restart_needed=restart_needed))
+
+
+@router.post("/auth/settings/account/{account}")
+async def save_account_settings(request: Request, account: str):
+    """The settings on one account's card."""
+    if account not in ACCOUNT_SECTIONS:
+        raise HTTPException(status_code=404, detail="No such account")
+    values, errors = _values_from_form(await request.form(), _ACCOUNT_KEYS[account])
+    outcome = ({"error": "; ".join(errors)} if errors
+               else {"saved": True, "restart_needed": _apply_app_settings(values)})
+    return templates.TemplateResponse(request, "auth/_account_settings.html", {
+        "account": _account_settings(account, settings_registry.describe(), **outcome)})
 
 
 def _yaml_text() -> str:
@@ -267,7 +302,8 @@ async def save_app_settings_yaml_route(request: Request, yaml_text: str = Form(.
         })
     restart_needed = _apply_app_settings(values)
     return templates.TemplateResponse(request, "auth/_app_settings.html",
-                                      _settings_context(saved=True, restart_needed=restart_needed))
+                                      {**_settings_context(saved=True, restart_needed=restart_needed),
+                                       "refresh_accounts": True})
 
 
 @router.get("/auth/queue")

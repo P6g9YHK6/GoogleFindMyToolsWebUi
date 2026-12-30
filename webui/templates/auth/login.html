@@ -34,6 +34,7 @@
          to decrypt end-to-end encrypted location reports, also with 5 minutes. If a step times out, click
          "Sign in with Google" again.</p>
     </details>
+    {% with account = account_settings[0] %}{% include "auth/_account_settings.html" %}{% endwith %}
   </article>
 
   <article class="config-card">
@@ -44,6 +45,7 @@
     <div id="apple-account" class="config-card-body" hx-get="/apple/account" hx-trigger="load" hx-swap="innerHTML">
       <p class="field-hint">Loading…</p>
     </div>
+    {% with account = account_settings[1] %}{% include "auth/_account_settings.html" %}{% endwith %}
   </article>
 </section>
 
