@@ -35,7 +35,11 @@ def login_required(handler):
     @functools.wraps(handler)
     async def wrapper(request: Request, **kwargs):
         if not is_logged_in():
-            from webui.templating import templates
+            from webui.templating import NAV_TITLES, templates
+            title = NAV_TITLES.get(request.url.path)
+            if title and request.method == "GET":
+                # A page of its own, with the menu and the account banner
+                return templates.TemplateResponse(request, "_not_signed_in_page.html", {"page_title": title})
             return templates.TemplateResponse(request, "_not_signed_in.html", {})
         return await handler(request, **kwargs)
     return wrapper

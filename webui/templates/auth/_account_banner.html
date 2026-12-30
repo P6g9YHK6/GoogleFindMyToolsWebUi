@@ -1,0 +1,12 @@
+{# On every page until a Google account is set up. Refreshes itself on
+   "account-changed": sent by provision.js after a sign-in and by
+   /auth/clear. #}
+<div id="account-banner" hx-get="/auth/banner" hx-trigger="account-changed from:body" hx-swap="outerHTML">
+  {% if account_missing() %}
+    <div class="auth-banner" role="status">
+      <svg class="icon"><use href="#i-alert"/></svg>
+      <span>No Google account is set up yet, so there are no trackers to show or locate.</span>
+      <a class="btn-link" href="/auth">Set up an account</a>
+    </div>
+  {% endif %}
+</div>

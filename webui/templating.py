@@ -5,7 +5,7 @@ from datetime import datetime
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
 
-from webui import config, demo_mode, plus_code, scheduler, staleness, update_check
+from webui import auth_state, config, demo_mode, plus_code, scheduler, staleness, update_check
 from webui.colors import location_color
 
 BASE_DIR = pathlib.Path(__file__).parent
@@ -116,6 +116,17 @@ _NAV_PAGES = {
 }
 
 
+NAV_TITLES = {
+    "/": "Devices", "/firmware": "Firmware", "/settings": "Forwarding Settings", "/logs": "Logs", "/tools": "Tools",
+    "/auth": "Config",
+}
+
+
+def _account_missing() -> bool:
+    """No Google account yet - the banner in auth/_account_banner.html."""
+    return not demo_mode.is_demo_mode() and not auth_state.is_logged_in()
+
+
 def _active_page(request: Request) -> dict:
     return {"active_page": _NAV_PAGES.get(request.url.path)}
 
@@ -155,6 +166,7 @@ templates.env.globals["cron_preview"] = scheduler.cron_preview
 # Lets devices/_locate_cell.html color each location's swatch the same as
 # its map pin (see webui/colors.py) without every caller threading the
 # color through by hand.
+templates.env.globals["account_missing"] = _account_missing
 templates.env.globals["location_color"] = location_color
 templates.env.globals["ping_time"] = ping_time
 templates.env.globals["short_time"] = short_time

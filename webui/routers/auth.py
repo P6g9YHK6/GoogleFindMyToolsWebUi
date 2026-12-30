@@ -316,6 +316,11 @@ async def auth_queue_status(request: Request):
     })
 
 
+@router.get("/auth/banner")
+async def account_banner(request: Request):
+    return templates.TemplateResponse(request, "auth/_account_banner.html", {})
+
+
 @router.get("/auth/status")
 async def auth_status(request: Request):
     # Returns the same HTML fragment used on /auth (not raw JSON) - its only
@@ -359,7 +364,7 @@ async def auth_clear(request: Request):
     clear_identity_key_cache()
     return templates.TemplateResponse(request, "auth/_status.html", {
         "status": _auth_status(),
-    })
+    }, headers={"HX-Trigger": "account-changed"})
 
 
 _DEMO_LOGIN_DISABLED_STATE = {

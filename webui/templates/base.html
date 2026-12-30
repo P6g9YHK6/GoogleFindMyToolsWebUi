@@ -136,6 +136,7 @@
         {# Inside the content column rather than above the whole shell, so the
            full-height sticky sidebar starts at the top of the window instead of
            being pushed down (and its footer off-screen) by this banner. #}
+        {% include "auth/_account_banner.html" %}
         {% if not http_auth_configured %}
           <div class="auth-banner" id="auth-banner">
             <svg class="icon"><use href="#i-alert"/></svg>
