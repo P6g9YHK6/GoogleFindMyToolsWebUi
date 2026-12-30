@@ -2,8 +2,9 @@ name: Release
 
 # Turns a vX.Y.Z tag into a GitHub Release, with that version's section of the
 # changelog as the notes. Runs on a tag push from scripts/release.sh, or is
-# started on the tag by release-pr.yml, whose own tag push doesn't trigger it.
-# The image for the tag is built separately by docker-publish.yml.
+# started by hand on the tag.
+# Waits for the tests, and for docker-publish.yml to have the image ready, so a
+# release never points at an image that doesn't exist.
 on:
   push:
     tags: ["v*.*.*"]
@@ -11,10 +12,13 @@ on:
 
 permissions:
   contents: write
+  # Starts the tests for a commit that has none
+  actions: write
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -22,6 +26,20 @@ jobs:
           # git-cliff needs the full history and tags to find the previous release.
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Wait for the tests and the image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          bash scripts/wait-for-tests.sh "$GITHUB_SHA" "$GITHUB_REF_NAME"
+          owner=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          for _ in $(seq 60); do
+            bash scripts/check-image-platforms.sh "ghcr.io/$owner/googlefindmytools:${GITHUB_REF_NAME#v}" && exit 0
+            sleep 30
+          done
+          echo "::error::The image for $GITHUB_REF_NAME never showed up, look at Publish Docker image"
+          exit 1
 
       - name: Release notes
         run: |

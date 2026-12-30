@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 # Two runs of this workflow building at the same time (e.g. a push landing
 # while an earlier push's build is still running) used to both read from and
@@ -23,13 +22,43 @@ permissions:
 # concurrent-write case entirely; switching the cache itself to the
 # registry backend below removes the other half - a registry cache push is
 # one atomic tag replace, not an incrementally-mutated shared index.
+#
+# One queue per ref, not one for all: GitHub keeps a single waiting run per
+# group, so a push to main right after a release would cancel the release's
+# build. Two refs can now build at the same time, but only main writes the
+# cache (see cache-to below), so there is still never more than one writer.
 concurrency:
-  group: docker-publish
+  group: docker-publish-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  build-and-push:
+  tests:
+    name: Lint and test passed
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      # Starts the tests for a commit that has none, see the script
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Wait for the tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash scripts/wait-for-tests.sh "$GITHUB_SHA" "$GITHUB_REF_NAME"
+
+  build-and-push:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -94,4 +123,9 @@ jobs:
           # can leave in an inconsistent state. See the concurrency block
           # above for the other half of this fix.
           cache-from: type=registry,ref=ghcr.io/${{ steps.owner.outputs.lower }}/googlefindmytools:buildcache
-          cache-to: type=registry,ref=ghcr.io/${{ steps.owner.outputs.lower }}/googlefindmytools:buildcache,mode=max
+          cache-to: ${{ github.ref == 'refs/heads/main' && format('type=registry,ref=ghcr.io/{0}/googlefindmytools:buildcache,mode=max', steps.owner.outputs.lower) || '' }}
+
+      - name: Both architectures are there
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: xargs bash scripts/check-image-platforms.sh <<< "$TAGS"
