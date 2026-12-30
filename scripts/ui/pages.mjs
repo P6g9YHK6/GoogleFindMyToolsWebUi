@@ -158,4 +158,13 @@ export default [
     await page.until('!!document.querySelector(".settings-form")', 'the form');
     equal([await page.count('#google-settings'), await page.count('#apple-settings'), await page.count('.app-settings-editor .account-settings')], [1, 1, 0], 'cards');
   }),
+  // The demo refuses to sign in, so its poll answers are made up here: one still busy, then an error
+  test('config: the demo buttons stay off whatever the sign-in state says', '/auth', async page => {
+    await page.until('document.getElementById("provision-message").textContent==="Stopped"', 'the last state', 12000);
+    equal(await page.js('["signin-btn","clear-btn"].map(id=>document.getElementById(id).disabled)'), [true, true], 'disabled');
+  }, {before: `(() => {
+    const real = window.fetch, states = [{phase: "starting", percent: 5, message: "Starting"}, {phase: "error", percent: 0, message: "Stopped"}];
+    window.fetch = (url, ...rest) => String(url) !== "/auth/login/poll" ? real(url, ...rest) :
+      Promise.resolve(new Response(JSON.stringify(states.length > 1 ? states.shift() : states[0]), {headers: {"content-type": "application/json"}}));
+  })()`}),
 ];
