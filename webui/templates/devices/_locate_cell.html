@@ -1,6 +1,9 @@
 {% if error %}
   <span class="form-error">Locate failed: {{ error }}</span>
-{% elif locations %}
+{% elif nothing_new and locations %}
+  <p class="field-hint locate-note">Nothing new, this is the last known location.</p>
+{% endif %}
+{% if locations %}
   {# locations is already newest-first (webui/routers/devices.py and
      webui/routers/locate.py sort via device_location_store.sort_newest_first).
      Only the newest stays inline; the rest collapse behind "+N more
@@ -43,7 +46,7 @@
   {% endfor %}
   </ul>
   {% if overflow_count > 0 %}</details>{% endif %}
-{% else %}
+{% elif not error %}
   <span>No location received yet.</span>
 {% endif %}
 

@@ -778,7 +778,8 @@ document.addEventListener("DOMContentLoaded", () => {
         showSoundStatus(msg.canonic_id, msg.state);
         return;
       }
-      if (msg.type !== "locate_result") return;
+      // Nothing found (or a timeout) says nothing new: keep the last pin.
+      if (msg.type !== "locate_result" || !msg.locations?.length) return;
 
       const known = deviceLocationsByCanonicId.get(msg.canonic_id);
       deviceLocationsByCanonicId.set(msg.canonic_id, {
@@ -789,7 +790,7 @@ document.addEventListener("DOMContentLoaded", () => {
       renderMapPanel();
       if (latlngs.length) map.panTo(latlngs[0]);
 
-      const times = (msg.locations || [])
+      const times = msg.locations
         .filter((loc) => !loc.is_semantic && loc.time)
         .map((loc) => loc.time);
       if (times.length) _updateStalenessRow(msg.canonic_id, Math.max(...times));
