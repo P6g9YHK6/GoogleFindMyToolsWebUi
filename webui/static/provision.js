@@ -3,6 +3,9 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!signinBtn) return;
 
   const clearBtn = document.getElementById("clear-btn");
+  // Disabled by the server (demo mode): stays that way whatever the state says.
+  const disabledForGood = new Set([signinBtn, clearBtn].filter((btn) => btn?.disabled));
+  const setBusy = (btn, busy) => { if (btn) btn.disabled = busy || disabledForGood.has(btn); };
 
   const panel = document.getElementById("provision-panel");
   const barFill = document.getElementById("provision-bar-fill");
@@ -59,11 +62,11 @@ document.addEventListener("DOMContentLoaded", () => {
     panel.hidden = false;
     barFill.style.width = `${msg.percent}%`;
     messageEl.textContent = msg.message;
-    signinBtn.disabled = ACTIVE_PHASES.includes(msg.phase);
+    setBusy(signinBtn, ACTIVE_PHASES.includes(msg.phase));
     // Clearing credentials mid-flow wipes state out from under an in-progress
     // sign-in (the server rejects it too, see webui/routers/auth.py, but
     // disabling it here means the button doesn't even offer the footgun).
-    if (clearBtn) clearBtn.disabled = ACTIVE_PHASES.includes(msg.phase);
+    setBusy(clearBtn, ACTIVE_PHASES.includes(msg.phase));
 
     if (msg.phase !== lastPhase) {
       const li = document.createElement("li");
@@ -99,9 +102,11 @@ document.addEventListener("DOMContentLoaded", () => {
       // otherwise sit on screen forever since nothing else ever clears it.
       panel.hidden = true;
       fetch("/auth/status")
-        .then(resp => resp.text())
-        .then(html => { loginStatus.innerHTML = html; })
+        .then(resp => { if (!resp.ok) throw new Error(resp.status); return resp.text(); })
+        // htmx only knows about what it swapped in itself, and the queue line in here loads through it.
+        .then(html => { loginStatus.innerHTML = html; htmx.process(loginStatus); })
         .catch(() => { loginStatus.innerHTML = "<p>Signed in.</p>"; });
+      htmx.trigger(document.body, "account-changed");
     } else if (msg.phase === "error" || msg.phase === "timeout") {
       vncContainer.innerHTML = "";
       delete vncContainer.dataset.shown;
