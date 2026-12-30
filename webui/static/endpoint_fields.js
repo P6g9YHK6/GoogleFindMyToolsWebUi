@@ -566,11 +566,13 @@
   let newBlockCounter = 0;
 
   // Every one of these can carry a literal "__NEW__" that needs swapping to
-  // the block's real id: field names (form submission), and the cron
-  // preview's id/hx-target/hx-params trio (see _endpoint_fields.html) -
-  // without this, the live preview would keep posting to (and asking for)
-  // an id that no longer matches anything once relabeled.
-  const RELABELED_ATTRS = ["name", "id", "hx-target", "hx-params"];
+  // the block's real id: field names (form submission), the hidden ep_order
+  // input's value (the server looks the fields up by it, and drops the whole
+  // block when they don't match), and the cron preview's
+  // id/hx-target/hx-params trio (see _endpoint_fields.html) - without this,
+  // the live preview would keep posting to (and asking for) an id that no
+  // longer matches anything once relabeled.
+  const RELABELED_ATTRS = ["name", "value", "id", "hx-target", "hx-params"];
 
   function relabelNewEndpointBlocks(scope) {
     scope.querySelectorAll('.endpoint-block[data-ep-idx="__NEW__"]').forEach((block) => {
