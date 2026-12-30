@@ -41,7 +41,7 @@ Images and releases are only published once Lint and test has passed on their co
 
 ## Releases
 
-Everything lands on `main`, and every push there builds the `:dev` image. The next version and the changelog come from the commit types (`cliff.toml`): `feat:` bumps the minor version, `fix:`, `docs:` and the rest the patch, and `feat!:` or a `BREAKING CHANGE:` line the major. Breaking means someone upgrading has to change something: a renamed or removed environment variable, a config.yaml format change, a new volume path.
+Everything lands on `main`, and every push there builds the `:dev` image once "Lint and test" has passed. The next version and the changelog come from the commit types (`cliff.toml`): `feat:` bumps the minor version, `fix:`, `docs:` and the rest the patch, and `feat!:` or a `BREAKING CHANGE:` line the major. Breaking means someone upgrading has to change something: a renamed or removed environment variable, a config.yaml format change, a new volume path.
 
 From an up to date `main` whose tests passed:
 

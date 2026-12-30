@@ -35,7 +35,7 @@ Self-hosted web app that polls your Google Find Hub trackers and Android phones 
 
 To build from source instead: `docker compose -f docker-compose.dev.yml up --build`.
 
-Image tags: `:latest` is the newest [release](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/releases), `:1` or `:1.2` stay on that major or minor version, `:1.2.3` is pinned, `:dev` is the latest commit on `main`. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Image tags: `:latest` is the newest [release](https://github.com/P6g9YHK6/GoogleFindMyToolsWebUi/releases), `:1` or `:1.2` stay on that major or minor version, `:1.2.3` is pinned, `:dev` is the latest commit on `main` that passed the tests. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 
@@ -216,7 +216,24 @@ Anyone allowed to publish to `gfmt/#` on the broker can press those buttons, so 
 - `HTTP_USER` / `HTTP_PASSWORD` gate everything, `/docs` included.
 - `HTTPS_ENABLED=1` encrypts traffic; self-signed is no substitute for a real proxy.
 - `SECRETS_ENCRYPTION_KEY` encrypts credentials. Back it up, it isn't stored anywhere.
-- Everything worth backing up is in `GFMT_DATA_DIR`. Nothing phones home except Google, Apple (if used) and your Apprise targets.
+- Changes and live connections coming from another website open in the same browser are refused. If saving answers "Refused" behind a reverse proxy, the proxy replaces the host name: set `TRUSTED_ORIGINS` to the name in the address bar, e.g. `gfmt.example.com` (comma-separated for several). Not needed otherwise.
+- Everything worth backing up is in `GFMT_DATA_DIR`.
+
+There is no telemetry. These are the only outside connections:
+
+| Who | What for | When |
+|---|---|---|
+| Google | Sign-in, device list, locations, sounds, EID upload | Once an account is set up |
+| GitHub | Update check | Every 6 hours, `UPDATE_CHECK=0` turns it off |
+| Forwarding endpoints | Locations | Once one is set up |
+| Apprise targets | Notifications | If `APPRISE_URLS` is set |
+| Apple | Sign-in, Find My reports | If an Apple account is used |
+| `anisette.dl.mikealmel.ooo` | Library files for the Apple sign-in | First Apple sign-in, not with `APPLE_ANISETTE_URL`, which is contacted instead |
+| Debian and Google downloads | The browser for the Google sign-in | When it gets installed |
+| GitHub, Espressif, PyPI | ESP-IDF toolchain | First ESP32 build |
+| OpenStreetMap, Esri (satellite style) | Map tiles, loaded by the browser showing the page | When the map is open |
+| Hosts of the device pictures | Pictures, loaded by the same browser | On the Devices page |
+| unpkg.com | esptool-js, loaded by the same browser | When flashing over USB |
 
 ## Good to know
 
