@@ -699,7 +699,8 @@
       return;
     }
 
-    if (event.target.matches(".btn-remove-row")) {
+    // closest, not matches: the click usually lands on the icon inside it.
+    if (event.target.closest(".btn-remove-row")) {
       const block = event.target.closest(".endpoint-block");
       const row = event.target.closest(".device-row");
       event.target.closest("tr").remove();

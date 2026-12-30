@@ -128,7 +128,8 @@
         body.appendChild(tr);
       });
       fieldset.addEventListener("click", function (e) {
-        if (e.target.classList.contains("btn-remove-row")) {
+        // The click usually lands on the icon inside the button
+        if (e.target.closest(".btn-remove-row")) {
           e.target.closest("tr").remove();
         }
       });
