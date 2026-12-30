@@ -784,11 +784,9 @@
     const row = target.closest(".device-row") || (target.matches(".device-row") ? target : null);
     if (!row) return;
 
-    // "Send now" - a server-driven status update to one endpoint block, not
-    // a user edit; leave the dirty flag exactly as it was. detail.elt (the
-    // button that made the request) is used rather than detail.target here,
-    // since an outerHTML swap's target can end up pointing at either the
-    // old or the new element depending on htmx version.
+    // "Send now" only fills in the endpoint's status line, the form and its
+    // unsaved flag stay as they were. It sends what's on disk, so say so
+    // when that isn't what the form shows.
     if (triggerElt && triggerElt.matches(".btn-send-now")) {
       const block = target.matches(".endpoint-block") ? target : target.querySelector(".endpoint-block");
       if (block) {

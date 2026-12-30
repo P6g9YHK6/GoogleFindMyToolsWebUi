@@ -94,22 +94,6 @@ def test_blank_endpoint_route_reflects_this_devices_label_chips(client, monkeypa
     assert 'data-var="label_carrier"' in resp.text
 
 
-def test_send_now_route_reflects_this_devices_label_chips(client, monkeypatch):
-    from webui import scheduler
-
-    _sync_device_meta(client, monkeypatch, is_phone=True, carrier="T-Mobile")  # sets up endpoint 0 too
-
-    async def fake_locate_device(canonic_id, name, timeout=None, phone_status=False):
-        return [{"is_semantic": False, "latitude": 1.0, "longitude": 2.0, "time": 1}]
-
-    monkeypatch.setattr(scheduler, "locate_device", fake_locate_device)
-    monkeypatch.setattr(scheduler, "_dispatch_forward", lambda cfg, loc, name="", alias=None, tracker_id="", device_meta=None, response_out=None: "ok")
-
-    resp = client.post(f"/settings/devices/{FAKE_CANONIC_ID}/endpoints/0/send-now")
-    assert resp.status_code == 200
-    assert 'data-var="label_carrier"' in resp.text
-
-
 def test_yaml_view_reflects_this_devices_label_chips(client, monkeypatch):
     _sync_device_meta(client, monkeypatch, is_phone=True, carrier="T-Mobile")
 
@@ -858,7 +842,6 @@ def test_send_now_forwards_immediately_bypassing_schedule_and_skip(client, monke
     resp = client.post(f"/settings/devices/{FAKE_CANONIC_ID}/endpoints/0/send-now")
     assert resp.status_code == 200
     assert "Last forward: ok" in resp.text
-    assert "Send now" in resp.text  # the button survives its own swapped-in response
 
     assert "last_forward_status" not in config_store.get_device_config(FAKE_CANONIC_ID)["endpoints"][0]
 

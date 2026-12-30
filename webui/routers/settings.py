@@ -201,19 +201,40 @@ async def cron_preview_route(request: Request):
 @login_required
 async def blank_endpoint_route(request: Request, canonic_id: str):
     blank = new_blank_endpoint(scheduler.DEFAULT_CRON)
-    # Rendered outside the per-device-row loop, so `row` is a bare stub
-    # carrying just label_variables for the "From the location fix" chips.
-    device_meta = (config_store.get_device_config(canonic_id) or {}).get("device_meta")
     return templates.TemplateResponse(request, "settings/_endpoint_fields.html", {
         "endpoint": blank, "idx": "__NEW__", "is_new": True,
-        "row": {"label_variables": device_label_variables(device_meta), "variable_groups": variable_groups(device_meta)},
+        "row": await settings_service.row(canonic_id),
         **_TEMPLATE_CONTEXT,
     })
+
+
+def _saved_index(canonic_id: str, index: int, url: str) -> int:
+    """Where the endpoint with this URL is on disk, the given position first,
+    or -1 when it isn't there (or is there more than once elsewhere)."""
+    endpoints = (config_store.get_device_config(canonic_id) or {}).get("endpoints", [])
+    if 0 <= index < len(endpoints) and (endpoints[index].get("url") or "") == url:
+        return index
+    matches = [i for i, ep in enumerate(endpoints) if (ep.get("url") or "") == url]
+    return matches[0] if len(matches) == 1 else -1
 
 
 @router.post("/settings/devices/{canonic_id}/endpoints/{index}/send-now")
 @login_required
 async def send_now_route(request: Request, canonic_id: str, index: int):
+    """Sends one saved endpoint and answers with just its status line, so
+    nothing typed in the form is replaced."""
+    def _status(endpoint: dict, send_error: str | None = None):
+        return templates.TemplateResponse(request, "settings/_endpoint_status.html", {
+            "endpoint": endpoint, "send_error": send_error,
+        })
+
+    form = await request.form()
+    if "saved_url" in form:
+        # The position on the page isn't always the one on disk: a form that
+        # came back from YAML or from a refused save can hold other endpoints.
+        index = _saved_index(canonic_id, index, str(form["saved_url"]))
+        if index < 0:
+            return _status({}, "This endpoint isn't saved like this yet: save the device first, then send.")
     send_error = None
     try:
         endpoint = await scheduler.forward_now(canonic_id, index)
@@ -233,15 +254,7 @@ async def send_now_route(request: Request, canonic_id: str, index: int):
             raise HTTPException(status_code=404, detail="No such device or endpoint")
         endpoint = endpoints[index]
 
-    # Rendered outside the per-device-row loop, so `row`/`idx` aren't in
-    # scope the normal way - pass them explicitly instead.
-    device_meta = (config_store.get_device_config(canonic_id) or {}).get("device_meta")
-    return templates.TemplateResponse(request, "settings/_endpoint_fields.html", {
-        "endpoint": endpoint,
-        "row": {"canonic_id": canonic_id, "label_variables": device_label_variables(device_meta),
-                "variable_groups": variable_groups(device_meta)},
-        "idx": str(index), "send_error": send_error, **_TEMPLATE_CONTEXT,
-    })
+    return _status(endpoint, send_error)
 
 
 @router.post("/settings/devices/{canonic_id}")

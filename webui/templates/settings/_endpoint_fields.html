@@ -1,10 +1,8 @@
-{# This partial is rendered three ways: inline in the per-device-row loop
+{# This partial is rendered two ways: inline in the per-device-row loop
    (where `row`, `endpoint` and `loop.index0` come from that loop and `idx`
-   is passed explicitly as that same position, stringified), standalone by
-   the "send now" route (which passes `row`/`idx` for one saved endpoint,
-   and optionally `send_error` if the send couldn't be persisted), and
-   standalone by the "+ Add endpoint" route (`idx="__NEW__"`, `is_new=True`
-   - endpoint_fields.js relabels it to a real unique id right after
+   is passed explicitly as that same position, stringified), and standalone by
+   the "+ Add endpoint" route (`idx="__NEW__"`, `is_new=True` -
+   endpoint_fields.js relabels it to a real unique id right after
    inserting it, see relabelNewEndpointBlocks). Every field below is
    namespaced "ep-{{ idx }}-..." so one endpoint's variable-length headers
    rows never get mixed up with another's - see routers/settings.py's
@@ -27,13 +25,10 @@
     {% if row is defined and not is_new %}
       <button type="button" class="btn-secondary btn-send-now"
               hx-post="/settings/devices/{{ row.canonic_id }}/endpoints/{{ idx }}/send-now"
-              hx-target="closest .endpoint-block" hx-swap="outerHTML">Send now</button>
+              hx-vals='{{ {"saved_url": endpoint.url or ""} | tojson }}'
+              hx-target="next .endpoint-status-slot" hx-swap="innerHTML">Send now</button>
     {% endif %}
     <button type="button" class="btn-remove">Remove</button></legend>
-
-  {% if send_error is defined and send_error %}
-    <p class="form-error">{{ send_error }}</p>
-  {% endif %}
 
   <div class="top-row">
     <label>Endpoint alias
@@ -345,8 +340,5 @@
   </div>
   </div>
 
-  {% if endpoint.last_forward_status %}
-    {% set status_kind = 'ok' if endpoint.last_forward_status == 'ok' else ('error' if endpoint.last_forward_status.startswith('error') else 'skipped') %}
-    <p class="endpoint-status endpoint-status--{{ status_kind }}">Last forward: {{ endpoint.last_forward_status }}</p>
-  {% endif %}
+  <div class="endpoint-status-slot" role="status">{% include "settings/_endpoint_status.html" %}</div>
 </fieldset>

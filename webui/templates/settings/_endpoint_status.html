@@ -1,0 +1,8 @@
+{# One endpoint's last result: part of its block, and all that Send now answers. #}
+{% if send_error is defined and send_error %}
+  <p class="form-error">{{ send_error }}</p>
+{% endif %}
+{% if endpoint.last_forward_status %}
+  {% set status_kind = 'ok' if endpoint.last_forward_status == 'ok' else ('error' if endpoint.last_forward_status.startswith('error') else 'skipped') %}
+  <p class="endpoint-status endpoint-status--{{ status_kind }}">Last forward: {{ endpoint.last_forward_status }}</p>
+{% endif %}
