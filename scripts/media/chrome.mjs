@@ -7,12 +7,12 @@ import {join} from 'node:path';
 
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-export async function openChrome() {
+export async function openChrome(options = []) {
   const binary = process.env.CHROME || ['google-chrome', 'chromium', 'chromium-browser'].find(c => spawnSync(c, ['--version']).status === 0);
   if (!binary) throw new Error('no Chrome found, set CHROME=/path/to/chrome');
   const profile = mkdtempSync(join(tmpdir(), 'media-'));
   const browser = spawn(binary, ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--no-first-run',
-    '--allow-file-access-from-files', '--remote-debugging-pipe', '--user-data-dir=' + profile, 'about:blank'],
+    '--allow-file-access-from-files', '--remote-debugging-pipe', '--user-data-dir=' + profile, ...options, 'about:blank'],
     {stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe']});
   let last = 0, rest = '', turn = Promise.resolve();
   const waiting = {};

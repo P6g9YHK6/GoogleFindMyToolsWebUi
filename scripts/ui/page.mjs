@@ -29,10 +29,28 @@ export async function pageFor(browser, app, width, height) {
     async until(expression, what = expression, ms = 8000) {
       await tab.until(expression, ms).catch(() => { throw new Error('gave up waiting for ' + what); });
     },
-    async goto(path) {
+    // Runs this in every page before the app's own scripts
+    before: source => tab.send('Page.addScriptToEvaluateOnNewDocument', {source}),
+    // Talks to scripts/ui/fake_app.py: an object is posted, nothing reads
+    async fake(route, body = route === 'reset' ? {} : undefined) {
+      const answer = await fetch(`${app}/__fake/${route}`, body && {method: 'POST', body: JSON.stringify(body)});
+      if (!answer.ok) throw new Error(`fake app, ${route}: ${await answer.text()}`);
+      return answer.json();
+    },
+    async offline(offline) {
+      await tab.send('Network.enable');
+      await tab.send('Network.emulateNetworkConditions', {offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1});
+    },
+    // This error was meant to happen: waits for it and takes it off the list, with what htmx logs about it
+    async failed(part) {
+      await page.until(`__errors.some(e=>e.includes(${JSON.stringify(part)}))`, 'the error ' + part);
+      await tab.js(`__errors=__errors.filter(e=>!e.includes(${JSON.stringify(part)})&&!e.startsWith("htmx:"))`);
+    },
+    // ready: a selector to wait for, on "/" the devices when not given
+    async goto(path, ready = new URL(path, app).pathname === '/' ? '#device-table [data-canonic-id]' : '') {
       await tab.send('Page.navigate', {url: new URL(path, app).href});
       await page.until(`location.href!=="about:blank"&&document.readyState==="complete"&&!!window.htmx`, path + ' to load');
-      if (new URL(path, app).pathname === '/') await page.until(`!!${q('#device-table [data-canonic-id]')}`, 'the devices');
+      if (ready) await page.until(`!!${q(ready)}`, ready);
     },
     async reload() {
       await tab.js('window.__old=true');

@@ -273,6 +273,13 @@ jobs:
         if: always()
         run: node scripts/media/a11y.mjs http://127.0.0.1:4321 none
 
+      - name: Click through it with an account
+        if: always()
+        run: |
+          nohup python scripts/ui/fake_app.py 4322 > "$RUNNER_TEMP/fake-app.log" 2>&1 &
+          for _ in $(seq 60); do curl -fs http://127.0.0.1:4322/health > /dev/null && break; sleep 1; done
+          node scripts/ui/run.mjs --real http://127.0.0.1:4322 || { tail -100 "$RUNNER_TEMP/fake-app.log"; exit 1; }
+
       - name: No errors in the app's log
         if: always()
         run: |
