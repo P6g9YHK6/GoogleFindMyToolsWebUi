@@ -312,6 +312,9 @@
      this scrolls only as much as the inputs' own natural minimum width
      actually needs. */
   overflow-x: auto;
+  /* Or the visually hidden "Remove" heading, positioned absolutely, sits
+     outside the scrolling box and makes the whole page scroll sideways */
+  position: relative;
 }
 
 .kv-head {

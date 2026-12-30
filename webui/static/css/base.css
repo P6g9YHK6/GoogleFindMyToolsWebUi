@@ -205,7 +205,7 @@ h1 {
 
 .device-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 1rem;
 }
 
@@ -223,6 +223,8 @@ h1 {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  /* Several chips next to a name are wider than a phone */
+  flex-wrap: wrap;
   gap: 0.6rem;
 }
 
@@ -235,7 +237,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  flex: none;
+  flex-wrap: wrap;
 }
 
 .card-drag-handle {

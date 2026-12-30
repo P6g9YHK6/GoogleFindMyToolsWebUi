@@ -33,6 +33,12 @@
   .app-main {
     padding-left: 0;
   }
+
+  /* Opens to the left: the button sits too far right for it to fit */
+  .map-menu {
+    left: auto;
+    right: 0;
+  }
 }
 
 @media (min-width: 769px) {
