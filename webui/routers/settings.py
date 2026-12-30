@@ -1,4 +1,5 @@
 import json
+import logging
 
 import yaml
 from croniter import croniter
@@ -20,6 +21,8 @@ from webui.forwarders import (
 from webui.forwarders import blank_endpoint as new_blank_endpoint
 from webui.templating import templates
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
 
 # "</" escaped so a preset value containing "</script" can't end the
@@ -39,8 +42,13 @@ _TEMPLATE_CONTEXT = {
 @router.get("/settings")
 @login_required
 async def settings_page(request: Request):
+    try:
+        rows, load_error = await settings_service.rows(), None
+    except Exception as e:
+        logger.warning("Couldn't load the device list: %s", e)
+        rows, load_error = [], str(e) or type(e).__name__
     return templates.TemplateResponse(request, "settings/forwarding.html", {
-        "rows": await settings_service.rows(), **_TEMPLATE_CONTEXT,
+        "rows": rows, "load_error": load_error, **_TEMPLATE_CONTEXT,
     })
 
 

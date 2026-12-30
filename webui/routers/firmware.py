@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 
 from fastapi import APIRouter, Form, HTTPException, Request
@@ -16,6 +17,8 @@ from webui.auth_state import login_required
 from webui.firmware_build import REPO_ROOT
 from webui.routers.devices import device_type_plain_label, get_devices
 from webui.templating import templates
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -101,7 +104,11 @@ async def firmware_tracked(request: Request):
     entries = [entry for entry in firmware_store.list_registered() if entry["keep_track"]]
     tracked = []
     if entries:
-        devices = await get_devices()
+        try:
+            devices = await get_devices()
+        except Exception as e:
+            logger.warning("Couldn't load the device list: %s", e)
+            return templates.TemplateResponse(request, "firmware/_tracked_registrations.html", {"error": str(e)})
         tracked = [
             {**entry, "pair_date_str": datetime.fromtimestamp(entry["pair_date"]).strftime("%Y-%m-%d %H:%M:%S")}
             for entry in tracked_registrations.resolve_tracked_status(entries, devices)

@@ -2,7 +2,9 @@
    see the "Your trackers" section in firmware/page.html, which loads this on
    page view via hx-trigger="load" (same pattern as devices/_table.html),
    again after each registration, and after "Stop tracking" below. #}
-{% if tracked %}
+{% if error %}
+<p class="form-error">Couldn't load the device list: {{ error }}</p>
+{% elif tracked %}
 <div class="table-scroll">
 <table>
   <thead>

@@ -6,7 +6,7 @@
      these forms per row; endpoint_fields.js looks this up relative to the
      endpoint block's own enclosing form, not by a page-wide id (contrast
      forwarding.html's single, page-wide #presets-data). #}
-  <script type="application/json" class="device-preview-values">{{ row.preview_values_json | safe }}</script>
+  <script type="application/json" class="device-preview-values">{{ row.preview_values_json | replace("<", "\\u003c") | safe }}</script>
   <fieldset>
     {# Always the fixed Google account name, never the alias - the alias
        has its own field right below (with the Google name as its

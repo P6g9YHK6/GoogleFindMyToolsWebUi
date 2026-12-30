@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import datetime
 
 from fastapi import APIRouter, Request
@@ -21,6 +22,8 @@ from webui.deps import run_blocking
 from webui.device_list_cache import device_list_cache
 from webui.forwarders import config_store, latest_values_store
 from webui.templating import templates
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -298,7 +301,9 @@ def _map_devices_json(devices: list[dict]) -> str:
         }
         for d in devices
     ]
-    return json.dumps(payload, default=str).replace("</", "<\\/")
+    # Every "<", not just "</": a name with "<!--<script>" in it would keep the
+    # page's own </script> from ending the block.
+    return json.dumps(payload, default=str).replace("<", "\\u003c")
 
 
 @router.get("/devices/table")
@@ -315,7 +320,15 @@ async def render_devices_table(request: Request, flash: dict | None = None):
     # the is_logged_in() gate alone.
     if not is_logged_in() and not demo_mode.devices_placeholder_active():
         return templates.TemplateResponse(request, "_not_signed_in.html", {})
-    devices = await get_devices()
+    try:
+        devices = await get_devices()
+    except Exception as e:
+        # A bare 500 never gets swapped in, so the page would say "Loading"
+        # forever with the reason only in the server's log.
+        logger.warning("Couldn't load the device list: %s", e)
+        return templates.TemplateResponse(request, "devices/_load_error.html", {
+            "error": str(e) or type(e).__name__, "flash": flash,
+        })
     return templates.TemplateResponse(
         request, "devices/_table.html", {
             "devices": devices,

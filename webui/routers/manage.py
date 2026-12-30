@@ -33,7 +33,11 @@ async def _run(request: Request, canonic_id: str, action, done: str):
         return templates.TemplateResponse(request, "_not_signed_in.html", {})
     if demo_mode.is_demo_mode():
         return await render_devices_table(request, {"ok": False, "message": "Not available in the demo."})
-    detail = await _detail(canonic_id)
+    try:
+        detail = await _detail(canonic_id)
+    except Exception as e:
+        logger.warning("%s: couldn't read the device list: %s", done, e)
+        return await render_devices_table(request, {"ok": False, "message": f"{done}: {e}"})
     if detail is None or detail.get("is_phone"):
         return await render_devices_table(request, {"ok": False, "message": "Only trackers can be changed here."})
     try:
@@ -116,7 +120,11 @@ async def owner_location(canonic_id: str, latitude: float = Form(...), longitude
         return {"ok": False, "message": "Not available in the demo."}
     if not auth_state.is_logged_in():
         return {"ok": False, "message": "Not signed in."}
-    detail = await _detail(canonic_id)
+    try:
+        detail = await _detail(canonic_id)
+    except Exception as e:
+        logger.warning("Owner location: couldn't read the device list: %s", e)
+        return {"ok": False, "message": f"Couldn't read the device list: {e}"}
     if detail is None or detail.get("is_phone"):
         return {"ok": False, "message": "Only trackers can be reported."}
     try:

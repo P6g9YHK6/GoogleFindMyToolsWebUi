@@ -6,6 +6,9 @@
    endpoints per device, each on its own cron schedule, or remove all endpoints to disable
    forwarding for that device.</p>
 
+{% if load_error %}
+  <div class="flash flash--error" role="alert"><svg class="icon icon-sm"><use href="#i-alert"/></svg>Couldn't load the device list: {{ load_error }}</div>
+{% endif %}
 {% for row in rows %}
   {% include "settings/_device_row.html" %}
 {% endfor %}

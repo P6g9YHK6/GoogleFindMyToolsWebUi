@@ -1,0 +1,5 @@
+{% if flash %}
+  <div class="flash {{ 'flash--ok' if flash.ok else 'flash--error' }}" role="status">
+    <svg class="icon icon-sm"><use href="#{{ 'i-check' if flash.ok else 'i-alert' }}"/></svg>{{ flash.message }}
+  </div>
+{% endif %}

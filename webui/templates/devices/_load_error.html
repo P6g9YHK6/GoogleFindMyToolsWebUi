@@ -1,0 +1,11 @@
+{# Instead of the devices when Google's list can't be read. #}
+{% include "devices/_flash.html" %}
+<div class="flash flash--error" role="alert">
+  <svg class="icon icon-sm"><use href="#i-alert"/></svg>
+  <span>Couldn't load the device list: {{ error }}</span>
+  <button type="button" class="btn-secondary btn-small" hx-post="/devices/refresh"
+          hx-target="#device-table" hx-swap="innerHTML">Try again</button>
+</div>
+<script>
+  if (window.hideMapLoading) window.hideMapLoading();
+</script>
