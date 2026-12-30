@@ -19,10 +19,14 @@ on:
       - "package.json"
       - "package-lock.json"
       - "pyproject.toml"
+      - ".dockerignore"
+      - "eslint.config.mjs"
       - ".github/workflows/**"
   pull_request:
     paths: *checked
   workflow_dispatch:
+  # weekly.yml
+  workflow_call:
 
 permissions:
   contents: read
@@ -30,6 +34,7 @@ permissions:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -67,13 +72,19 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
-      # 3.11 is what the Docker image ships, the newest one is what people
-      # running the CLI scripts locally tend to have. A failure on one
-      # shouldn't hide the other's result.
+      # 3.11 with the locked versions is what the Docker image ships. The
+      # newest Python with today's versions is what people running the CLI
+      # scripts locally tend to have, and what the next lock will bring. A
+      # failure on one shouldn't hide the other's result.
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.14"]
+        include:
+          - python-version: "3.11"
+            requirements: -r requirements.lock
+          - python-version: "3.14"
+            requirements: -r requirements.txt -r requirements-web.txt
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -86,10 +97,25 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
 
+      # Two steps: the lock carries hashes, and pip then wants them for everything
       - name: Install dependencies
-        run: pip install -r requirements.txt -r requirements-web.txt -r requirements-dev.txt
+        run: |
+          pip install ${{ matrix.requirements }}
+          pip install -r requirements-dev.txt
+          sudo apt-get update -q && sudo apt-get install -yq mosquitto
+          # Ubuntu only lets it read /etc/mosquitto, the tests bring their own config
+          sudo apparmor_parser -R /etc/apparmor.d/mosquitto
+
+      - name: The locked versions are the ones being tested
+        if: matrix.python-version == '3.11'
+        run: |
+          pip install --dry-run --no-deps -r requirements.lock > "$RUNNER_TEMP/lock.txt"
+          if grep "Would install" "$RUNNER_TEMP/lock.txt"; then exit 1; fi
 
       - name: Run tests
+        env:
+          # A missing broker fails the MQTT tests instead of skipping them
+          GFMT_REQUIRE_MOSQUITTO: "1"
         run: pytest -v --cov=webui --cov-report=term-missing --cov-report=xml:reports/coverage.xml --junitxml=reports/junit.xml
 
       - name: Summarize tests and coverage
@@ -109,6 +135,7 @@ jobs:
 
   frontend-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -124,11 +151,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: ESLint
+        run: npm run lint
+
       - name: Build frontend assets
         run: npm run build
 
   lock-freshness:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -143,19 +174,20 @@ jobs:
           uv pip compile \
             requirements.txt requirements-web.txt \
             -o requirements.lock \
-            --python-version 3.11 \
+            --python-version 3.11.5 \
             --generate-hashes
 
       - name: Check for drift
         run: |
           if ! git diff --exit-code requirements.lock; then
             echo "::error::requirements.lock is out of date. Regenerate with:"
-            echo "::error::  uv pip compile requirements.txt requirements-web.txt -o requirements.lock --python-version 3.11 --generate-hashes"
+            echo "::error::  uv pip compile requirements.txt requirements-web.txt -o requirements.lock --python-version 3.11.5 --generate-hashes"
             exit 1
           fi
 
   dependency-audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -176,7 +208,8 @@ jobs:
         run: |
           printf '### pip-audit\n```\n' >> "$GITHUB_STEP_SUMMARY"
           trap 'echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"' EXIT
-          pip-audit -r requirements.txt -r requirements-web.txt \
+          # The lock, because that's what the image installs
+          pip-audit -r requirements.lock --disable-pip \
             --ignore-vuln PYSEC-2026-1325 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
         # PYSEC-2026-1325: the Minerva timing side-channel in python-ecdsa's
         # sign_digest()/ECDH path. Upstream has explicitly said side-channel
@@ -185,8 +218,17 @@ jobs:
         # ships a fix, or gets replaced (see FMDNCrypto/, Auth/firebase_messaging/).
 
   smoke:
-    name: Docker image, end to end
-    runs-on: ubuntu-latest
+    name: Docker image, end to end (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -226,13 +268,47 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: smoke-logs
+          name: smoke-logs-${{ matrix.arch }}
           path: smoke
           retention-days: 14
+
+  container:
+    name: Docker image, HTTPS, updates and failures
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # None of these may end up in the image, see .dockerignore
+      - name: Plant private files
+        run: |
+          mkdir -p webui/data webui/firmware node_modules/x
+          for f in .env webui/data/auth.yaml webui/firmware/x Auth/auth.yaml Auth/secrets.json node_modules/x/x; do
+            echo gfmt-canary-value > "$f"
+          done
+
+      - name: Build the image
+        run: docker build -f docker/web/Dockerfile --build-arg "GFMT_BUILD_SHA=$GITHUB_SHA" -t gfmt:smoke .
+
+      - name: Run it every way people do
+        shell: bash
+        run: |
+          rm .env
+          printf '### Docker image, HTTPS, updates and failures\n```\n' >> "$GITHUB_STEP_SUMMARY"
+          trap 'echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"' EXIT
+          python3 -u scripts/container-test.py gfmt:smoke 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Every release goes through this script, it shouldn't fail there first
+      - name: The released image has both architectures
+        run: bash scripts/check-image-platforms.sh ghcr.io/p6g9yhk6/googlefindmytools:latest
 
   browser:
     name: Web UI in a browser
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

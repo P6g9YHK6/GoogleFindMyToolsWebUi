@@ -319,7 +319,7 @@ def broker(tmp_path):
         pytest.skip("needs mosquitto")
     with socket.create_server(("127.0.0.1", 0)) as free:
         port = free.getsockname()[1]
-    passwords, conf = tmp_path / "passwords", tmp_path / "mosquitto.conf"
+    passwords, conf, output = tmp_path / "passwords", tmp_path / "mosquitto.conf", tmp_path / "mosquitto.log"
     passwd = shutil.which("mosquitto_passwd") or "/usr/bin/mosquitto_passwd"
     subprocess.run([passwd, "-b", "-c", str(passwords), "gfmt", "p@ss:word"], check=True, capture_output=True)
     conf.write_text(f"listener {port} 127.0.0.1\nallow_anonymous false\npassword_file {passwords}\nuser root\n")
@@ -329,14 +329,15 @@ def broker(tmp_path):
         process = None
 
         def start(self):
-            self.process = subprocess.Popen([binary, "-c", str(conf)], stdout=subprocess.DEVNULL,
-                                            stderr=subprocess.DEVNULL)
+            with output.open("w") as f:
+                self.process = subprocess.Popen([binary, "-c", str(conf)], stdout=f, stderr=subprocess.STDOUT)
             for _ in range(100):
                 with socket.socket() as s:
                     if s.connect_ex(("127.0.0.1", port)) == 0:
                         return
                 time.sleep(0.05)
-            raise AssertionError("mosquitto didn't start")
+            self.process.kill()
+            raise AssertionError(f"mosquitto didn't start: {output.read_text()}")
 
         def stop(self):
             self.process.terminate()
