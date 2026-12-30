@@ -1,0 +1,33 @@
+name: Weekly check
+
+# What changes without a commit here: new dependency versions and advisories,
+# Debian packages, Chrome, ESP-IDF. Shows up on a Monday instead of at the next
+# release.
+on:
+  schedule:
+    - cron: "30 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+  signin-browser:
+    uses: ./.github/workflows/signin-browser.yml
+  firmware-esp32:
+    uses: ./.github/workflows/build-firmware-esp32.yml
+  firmware-zephyr:
+    uses: ./.github/workflows/build-firmware-zephyr.yml
+
+  published-image:
+    name: Scan the released image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Scan it
+        run: |
+          docker run --rm aquasec/trivy:0.77.0 image --scanners vuln --severity HIGH,CRITICAL \
+            --ignore-unfixed --exit-code 1 --skip-files '**/_frida.abi3.so' \
+            --timeout 10m --no-progress ghcr.io/p6g9yhk6/googlefindmytools:latest

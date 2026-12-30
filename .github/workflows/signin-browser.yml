@@ -1,0 +1,49 @@
+name: Sign-in browser
+
+# The browser for the Google sign-in is installed on demand, from Debian's and
+# Google's servers as they are that day. Installs it for real, on both
+# architectures, and opens a page in it. No account involved.
+on:
+  push:
+    paths: &checked
+      - webui/browser_stack.py
+      - chrome_driver.py
+      - scripts/signin-stack-test.py
+      - docker/web/Dockerfile
+      - .github/workflows/signin-browser.yml
+  pull_request:
+    paths: *checked
+  workflow_dispatch:
+  # weekly.yml
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Install and start (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build -f docker/web/Dockerfile -t gfmt:signin .
+
+      # The same options as docker-compose.yml
+      - name: Install and start it
+        run: |
+          docker run --rm --shm-size=1g --tmpfs /run/gfmt-browser:rw,exec,nosuid,size=1g \
+            -v "$PWD/scripts:/checks:ro" gfmt:signin python3 /checks/signin-stack-test.py
