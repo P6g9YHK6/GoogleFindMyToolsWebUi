@@ -54,15 +54,18 @@ async def test_release_channel(monkeypatch, latest, available):
     assert update_check.status()["url"] == (f"https://example/{latest}" if available else "")
 
 
+# A merged Dependabot PR starts its image build with workflow_dispatch
+@pytest.mark.parametrize("event", ["push", "workflow_dispatch"])
 @pytest.mark.parametrize("head, available", [(NEW_SHA, True), (OLD_SHA, False)])
-async def test_dev_channel(monkeypatch, head, available):
+async def test_dev_channel(monkeypatch, head, available, event):
     _build(monkeypatch, OLD_SHA, "main")
 
     def handler(request):
         assert request.url.path.endswith("/actions/workflows/docker-publish.yml/runs")
         assert request.url.params["status"] == "success"
         assert request.url.params["branch"] == "main"
-        return httpx.Response(200, json={"workflow_runs": [{"head_sha": head}]})
+        return httpx.Response(200, json={"workflow_runs": [
+            {"head_sha": "c" * 40, "event": "schedule"}, {"head_sha": head, "event": event}]})
 
     async with _client(handler) as client:
         await update_check.check_once(client)

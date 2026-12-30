@@ -71,8 +71,10 @@ async def check_once(client: httpx.AsyncClient | None = None) -> None:
             _state.update(available=available, url=data.get("html_url", "") if available else "", latest=latest)
         else:
             data = await _fetch(client, "/actions/workflows/docker-publish.yml/runs",
-                                branch="main", event="push", status="success", per_page=1)
-            runs = data.get("workflow_runs") or []
+                                branch="main", status="success", per_page=20)
+            # Not every image comes from a push: a merged Dependabot PR starts
+            # its build by hand (dependabot-automerge.yml).
+            runs = [r for r in data.get("workflow_runs") or [] if r.get("event") in ("push", "workflow_dispatch")]
             if not runs:
                 return
             head = runs[0].get("head_sha", "")
