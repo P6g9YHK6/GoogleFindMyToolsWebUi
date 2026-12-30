@@ -3,8 +3,12 @@ Chrome/Xvfb/x11vnc/noVNC stack itself, independent of the sign-in state
 machine built on top of it (see tests/test_browser_provisioning.py)."""
 
 import asyncio
+import io
+import json
+import os
 import time
 import urllib.request
+import zipfile
 
 import pytest
 
@@ -107,6 +111,7 @@ async def test_download_chrome_times_out_with_a_clear_message(monkeypatch, tmp_p
 
     monkeypatch.setattr(config, "GFMT_BROWSER_DOWNLOAD_TIMEOUT_S", 0.05)
     monkeypatch.setattr(browser_stack, "_runtime_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(browser_stack.platform, "machine", lambda: "x86_64")
 
     class _FakeResponse:
         def __enter__(self):
@@ -306,3 +311,26 @@ async def test_start_x_stack_raises_when_a_process_dies_immediately(monkeypatch)
         # app-shutdown teardown (if it ever runs with a stale "active" phase
         # left over from some other test) doesn't trip over them.
         browser_stack._processes.clear()
+
+
+@pytest.mark.parametrize("machine, name", [("x86_64", "linux64"), ("aarch64", "linux-arm64")])
+async def test_download_chrome_picks_the_build_for_this_machine(monkeypatch, tmp_path, machine, name):
+    monkeypatch.setattr(config, "GFMT_BROWSER_RUNTIME_DIR", str(tmp_path))
+    monkeypatch.setattr(browser_stack.platform, "machine", lambda: machine)
+    listing = {"channels": {"Stable": {"version": "159.0.0.0", "downloads": {"chrome": [
+        {"platform": p, "url": f"http://example.invalid/chrome-{p}.zip"} for p in ("linux-arm64", "linux64", "win64")
+    ]}}}}
+    monkeypatch.setattr(browser_stack.urllib.request, "urlopen", lambda *a, **kw: io.BytesIO(json.dumps(listing).encode()))
+
+    def urlretrieve(url, path):
+        assert url.endswith(f"/chrome-{name}.zip")
+        with zipfile.ZipFile(path, "w") as zf:
+            for program in ("chrome", "chrome_crashpad_handler"):
+                member = zipfile.ZipInfo(f"chrome-{name}/{program}")
+                member.external_attr = 0o100755 << 16
+                zf.writestr(member, "")
+
+    monkeypatch.setattr(browser_stack.urllib.request, "urlretrieve", urlretrieve)
+    assert await browser_stack.download_chrome() == str(tmp_path / f"chrome-{name}" / "chrome")
+    # Chrome 159 doesn't start when this one can't be run
+    assert os.access(tmp_path / f"chrome-{name}" / "chrome_crashpad_handler", os.X_OK)

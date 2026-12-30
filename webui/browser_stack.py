@@ -11,6 +11,7 @@ import asyncio
 import json
 import logging
 import os
+import platform
 import time
 import urllib.request
 import zipfile
@@ -40,6 +41,11 @@ _SUBPROCESS_TIMEOUT_S = 180
 
 _processes: dict[str, asyncio.subprocess.Process] = {}
 _chrome_bin: str | None = None
+
+
+def _chrome_platform() -> str:
+    """The Chrome for Testing build for this machine, by its download name."""
+    return "linux-arm64" if platform.machine() in ("aarch64", "arm64") else "linux64"
 
 
 def _runtime_dir() -> str:
@@ -212,9 +218,10 @@ async def install_x_stack(on_progress: ProgressCallback = _no_progress):
 async def download_chrome(on_progress: ProgressCallback = _no_progress) -> str:
     global _chrome_bin
 
-    # teardown() doesn't delete chrome-linux64 between attempts - reuse a
+    platform_name = _chrome_platform()
+    # teardown() doesn't delete the extracted folder between attempts - reuse a
     # previous fetch instead of re-downloading/re-extracting.
-    cached_bin = os.path.join(_runtime_dir(), "chrome-linux64", "chrome")
+    cached_bin = os.path.join(_runtime_dir(), f"chrome-{platform_name}", "chrome")
     if os.path.exists(cached_bin) and os.access(cached_bin, os.X_OK):
         await on_progress("extracting", "Chrome already downloaded.", 70)
         _chrome_bin = cached_bin
@@ -229,11 +236,12 @@ async def download_chrome(on_progress: ProgressCallback = _no_progress) -> str:
     data = await asyncio.to_thread(_fetch_json)
     stable = data["channels"]["Stable"]
     version = stable["version"]
-    entry = next(d for d in stable["downloads"]["chrome"] if d["platform"] == "linux64")
-    url = entry["url"]
+    url = next((d["url"] for d in stable["downloads"]["chrome"] if d["platform"] == platform_name), None)
+    if url is None:
+        raise RuntimeError(f"Google has no Chrome {version} build for this machine ({platform_name}).")
 
     runtime_dir = _runtime_dir()
-    zip_path = os.path.join(runtime_dir, "chrome-linux64.zip")
+    zip_path = os.path.join(runtime_dir, f"chrome-{platform_name}.zip")
 
     await on_progress("downloading", f"Downloading Chrome for Testing {version}...", 45)
     try:
@@ -256,11 +264,16 @@ async def download_chrome(on_progress: ProgressCallback = _no_progress) -> str:
     def _extract():
         with zipfile.ZipFile(zip_path) as zf:
             zf.extractall(runtime_dir)
+            # Python drops the executable bits, and Chrome is several programs:
+            # it doesn't start without its crash handler
+            for member in zf.infolist():
+                if (member.external_attr >> 16) & 0o111 and not member.is_dir():
+                    os.chmod(os.path.join(runtime_dir, member.filename), 0o755)
         os.remove(zip_path)
 
     await asyncio.to_thread(_extract)
 
-    chrome_bin = os.path.join(runtime_dir, "chrome-linux64", "chrome")
+    chrome_bin = os.path.join(runtime_dir, f"chrome-{platform_name}", "chrome")
     os.chmod(chrome_bin, 0o755)
 
     await on_progress("extracting", "Chrome ready.", 70)

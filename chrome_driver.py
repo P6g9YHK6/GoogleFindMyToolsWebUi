@@ -11,6 +11,17 @@ import undetected_chromedriver as uc
 
 logger = logging.getLogger(__name__)
 
+if platform.system() == "Linux" and platform.machine() in ("aarch64", "arm64"):
+    # undetected_chromedriver always fetches the Intel driver on Linux, which
+    # can't run here. Google has an ARM build under its own name.
+    _set_platform_name = uc.Patcher._set_platform_name
+
+    def _set_arm_platform_name(self):
+        _set_platform_name(self)
+        self.platform_name = "linux-arm64"
+
+    uc.Patcher._set_platform_name = _set_arm_platform_name
+
 _VERSION_MISMATCH_SIGNATURES = ("only supports Chrome version", "session not created")
 
 
