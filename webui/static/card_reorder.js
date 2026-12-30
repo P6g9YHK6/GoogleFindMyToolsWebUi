@@ -37,6 +37,17 @@
   function wireHandle(grid, key, handle) {
     const card = handle.closest(".device-card");
 
+    handle.addEventListener("keydown", (e) => {
+      const back = e.key === "ArrowLeft" || e.key === "ArrowUp";
+      if (!back && e.key !== "ArrowRight" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      const neighbour = back ? card.previousElementSibling : card.nextElementSibling;
+      if (!neighbour) return;
+      grid.insertBefore(card, back ? neighbour : neighbour.nextSibling);
+      handle.focus(); // moving an element drops its focus
+      saveOrder(key, cardIds(grid));
+    });
+
     handle.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       card.classList.add("card-dragging");

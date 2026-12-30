@@ -134,6 +134,12 @@
     indicator.className = "sort-indicator";
     th.appendChild(indicator);
 
+    th.tabIndex = 0;
+    th.addEventListener("keydown", (e) => {
+      if (e.target !== th || (e.key !== "Enter" && e.key !== " ")) return;
+      e.preventDefault(); // Space would scroll the page
+      th.click();
+    });
     th.addEventListener("click", (e) => {
       if (e.target.closest(".col-resize-handle, .col-drag-handle")) return; // a resize/reorder drag, not a sort click
       // Computed at click time, not captured at setup - dragging a column
@@ -154,9 +160,11 @@
     const nextDir = th.dataset.sortDir === "asc" ? "desc" : "asc";
     table.querySelectorAll(":scope > thead > tr > th").forEach((h) => {
       delete h.dataset.sortDir;
+      h.removeAttribute("aria-sort");
       h.querySelector(".sort-indicator").textContent = "";
     });
     th.dataset.sortDir = nextDir;
+    th.setAttribute("aria-sort", nextDir === "asc" ? "ascending" : "descending");
     th.querySelector(".sort-indicator").textContent = nextDir === "asc" ? " ▲" : " ▼";
 
     // data-sort-value, when a cell has one, beats its visible text - e.g.
