@@ -1,8 +1,11 @@
 """Tests for webui/routers/vnc_proxy.py - VNC proxy endpoints."""
 
+import threading
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from webui import config, demo_mode
 from webui.main import app
@@ -65,43 +68,60 @@ def test_proxy_websocket_demo_mode():
             pass  # WebSocketDisconnect is expected
 
 
-async def test_proxy_websocket_connects(monkeypatch):
-    """WebSocket proxy connects to backend."""
-    # This test needs a real WebSocket server, skip for now
-    pass
+@pytest.fixture
+def backend(monkeypatch):
+    """A real websocket server in place of websockify: answers what it gets,
+    with "re:" in front. Yields what it received and which connections ended."""
+    from websockets.sync.server import serve
+
+    from webui import config
+
+    seen = {"messages": [], "closed": threading.Event()}
+
+    def handle(connection):
+        try:
+            for message in connection:
+                if message == b"bye":
+                    return
+                seen["messages"].append(message)
+                connection.send(b"re:" + message)
+        finally:
+            seen["closed"].set()
+
+    server = serve(handle, "127.0.0.1", 0, subprotocols=["binary"])
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    monkeypatch.setattr(config, "BROWSER_NOVNC_URL", f"http://127.0.0.1:{server.socket.getsockname()[1]}")
+    yield seen
+    server.shutdown()
+    thread.join(5)
 
 
-async def test_proxy_websocket_bidirectional(monkeypatch):
-    """WebSocket proxy forwards data both directions."""
-    # This test needs a real WebSocket server, skip for now
-    pass
+def test_the_relay_carries_both_directions(client, backend):
+    with client.websocket_connect("/vnc/websockify", subprotocols=["binary"]) as ws:
+        assert ws.accepted_subprotocol == "binary"
+        for message in (b"one", bytes(range(256))):
+            ws.send_bytes(message)
+            assert ws.receive_bytes() == b"re:" + message
+    assert backend["messages"] == [b"one", bytes(range(256))]
 
 
-async def test_proxy_websocket_cancels_pending(monkeypatch):
-    """When one direction ends, the other is cancelled."""
-    pass
+def test_the_relay_hangs_up_on_the_sign_in_browser_when_the_page_closes(client, backend):
+    with client.websocket_connect("/vnc/websockify", subprotocols=["binary"]) as ws:
+        ws.send_bytes(b"one")
+        ws.receive_bytes()
+    assert backend["closed"].wait(5)
 
 
-async def test_proxy_websocket_handles_disconnect(monkeypatch):
-    """WebSocketDisconnect is handled gracefully."""
-    pass
+def test_the_relay_closes_the_page_side_when_the_sign_in_browser_goes_away(client, backend):
+    with client.websocket_connect("/vnc/websockify", subprotocols=["binary"]) as ws:
+        ws.send_bytes(b"bye")
+        with pytest.raises(WebSocketDisconnect):
+            ws.receive_bytes()
 
 
-async def test_proxy_websocket_handles_connection_closed(monkeypatch):
-    """ConnectionClosed from backend is handled gracefully."""
-    pass
-
-
-async def test_proxy_websocket_logs_debug(monkeypatch):
-    """Exceptions are logged at debug level."""
-    pass
-
-
-async def test_proxy_websocket_closes_on_exit(monkeypatch):
-    """WebSocket is closed in finally block."""
-    pass
-
-
-async def test_proxy_websocket_closes_handles_exception(monkeypatch):
-    """WebSocket close exception is caught and logged."""
-    pass
+def test_the_relay_refuses_when_there_is_no_sign_in_browser(client, monkeypatch):
+    from webui import config
+    monkeypatch.setattr(config, "BROWSER_NOVNC_URL", "http://127.0.0.1:9")
+    with pytest.raises(WebSocketDisconnect), client.websocket_connect("/vnc/websockify"):
+        pass

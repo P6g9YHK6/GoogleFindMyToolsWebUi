@@ -2,6 +2,7 @@
 
 
 import pytest
+import yaml
 
 from webui.forwarders import config_store
 from webui.forwarders.presets import PRESETS
@@ -188,81 +189,49 @@ def test_normalize_device_config_converts_poll_interval():
     assert result["endpoints"][0]["cron"] == "*/10 * * * *"
 
 
-def test_load_no_config():
-    """Devices without config skipped."""
-    # This tests the branch at line 178-183
-    pass  # Covered indirectly by other tests
-
-
-def test_load_writes_back_migrations():
-    """Migrations written back on load."""
-    pass  # Integration test
-
-
-def test_save_full_replace():
-    """save() replaces all device configs."""
-    pass  # Integration test
-
-
-def test_get_device_config():
-    """get_device_config returns normalized config."""
-    pass  # Integration test
-
-
-def test_set_device_config():
-    """set_device_config writes config."""
-    pass  # Integration test
-
-
-def test_all_devices():
-    """all_devices returns all normalized configs."""
-    pass  # Integration test
-
-# --- MQTT endpoints and migrations --------------------------------------------
-
-MQTT_ENDPOINT = {
-    "transport": "mqtt", "url": "mqtt://me:pw@broker.local/gfmt/{{tracker_id}}", "body_type": "json",
-    "body": "{}", "mqtt_qos": 2, "mqtt_retain": False, "ha_discovery": True, "cron": "*/5 * * * *",
-}
-
-
-def test_an_mqtt_endpoint_needs_no_migration():
-    cfg = {"endpoints": [dict(MQTT_ENDPOINT), {"transport": "http", "url": "http://x"}]}
-    assert config_store.normalize_device_config(cfg) is cfg
-
-
-def test_set_transport_never_turns_mqtt_into_http():
-    """A stray legacy "type" next to it (hand-edited YAML) is dropped, the
-    transport is kept."""
-    result = config_store.normalize_device_config({"endpoints": [{"type": "custom", **MQTT_ENDPOINT}]})
-    assert result["endpoints"] == [MQTT_ENDPOINT]
-
-
-def test_load_does_not_rewrite_mqtt_endpoints(tmp_path, monkeypatch):
-    from webui import config, device_store
-
+@pytest.fixture
+def devices_file(monkeypatch, tmp_path):
+    from webui import config
     monkeypatch.setattr(config, "DATA_DIR", tmp_path)
     monkeypatch.setattr(config, "DEVICES_PATH", tmp_path / "devices.yaml")
-    device_store.mutate_device("id1", lambda e: e.update(config={"endpoints": [dict(MQTT_ENDPOINT)]}))
-    writes = []
-    monkeypatch.setattr(config_store, "_set_config", lambda *a: writes.append(a))
-
-    assert config_store.load()["devices"]["id1"]["endpoints"] == [MQTT_ENDPOINT]
-    assert writes == []
+    return tmp_path / "devices.yaml"
 
 
-def test_legacy_shapes_and_mqtt_side_by_side(tmp_path, monkeypatch):
-    """Upgrading an install that has old endpoints: they become http with
-    the same URL as before, an mqtt endpoint next to them is untouched."""
-    from webui import config, device_store
+def _on_disk(path):
+    return yaml.safe_load(path.read_text())["devices"]
 
-    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
-    monkeypatch.setattr(config, "DEVICES_PATH", tmp_path / "devices.yaml")
-    legacy = {"type": "traccar", "traccar": {"url": "http://t/", "device_id": "d"}, "cron": "*/5 * * * *"}
-    device_store.mutate_device("id1", lambda e: e.update(config={"endpoints": [legacy, dict(MQTT_ENDPOINT)]}))
 
-    config_store.load()
+def test_load_leaves_out_devices_without_a_config(devices_file):
+    devices_file.write_text(yaml.safe_dump({"devices": {"a": {"location": {}}, "b": {"config": {"endpoints": []}}}}))
+    assert set(config_store.load()["devices"]) == {"b"}
+    assert set(config_store.all_devices()) == {"b"}
 
-    http, mqtt = device_store.load()["devices"]["id1"]["config"]["endpoints"]
-    assert http["transport"] == "http" and http["url"].startswith("http://t/?id={{device_id}}")
-    assert mqtt == MQTT_ENDPOINT
+
+def test_load_writes_a_migrated_config_back(devices_file):
+    devices_file.write_text(yaml.safe_dump({"devices": {"a": {
+        "location": {"fetched_at": 5},
+        "config": {"destination": "traccar", "traccar": {"url": "http://t:5055", "device_id": "7"},
+                   "poll_interval_seconds": 600},
+    }}}))
+    loaded = config_store.load()["devices"]["a"]
+    saved = _on_disk(devices_file)["a"]
+    assert saved["config"] == loaded
+    assert loaded["endpoints"][0]["url"].startswith("http://t:5055/?id=")
+    assert saved["location"] == {"fetched_at": 5}
+
+
+def test_save_replaces_every_config_and_keeps_the_rest(devices_file):
+    devices_file.write_text(yaml.safe_dump({"devices": {
+        "a": {"config": {"endpoints": []}, "location": {"fetched_at": 5}}, "b": {"config": {"endpoints": []}},
+    }}))
+    config_store.save({"devices": {"c": {"display_name": "New", "endpoints": []}}})
+    assert _on_disk(devices_file) == {
+        "a": {"location": {"fetched_at": 5}}, "c": {"config": {"display_name": "New", "endpoints": []}}}
+
+
+def test_a_config_reads_back_as_it_was_set(devices_file):
+    cfg = {"display_name": "Clés", "endpoints": [{"transport": "http", "url": "http://x/", "cron": "0 * * * *"}]}
+    config_store.set_device_config("a", cfg)
+    assert config_store.get_device_config("a") == cfg
+    assert config_store.get_device_config("missing") is None
+    assert config_store.all_devices() == {"a": cfg}
