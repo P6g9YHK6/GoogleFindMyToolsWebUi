@@ -12,7 +12,7 @@ import time
 from webui.forwarders.custom import forward_to_custom
 from webui.forwarders.mqtt import forward_to_mqtt, parse_broker
 from webui.geo import haversine_distance_m
-from webui.url_redact import url_origin
+from webui.url_redact import redact_urls, url_origin
 
 logger = logging.getLogger("webui.forwarders.policy")
 
@@ -60,8 +60,9 @@ FORWARD_FAILURE_ESCALATION_THRESHOLD = 3
 
 
 def _skip_already_seen(endpoint_cfg: dict, already_seen: bool) -> bool:
-    """This reading was already reported by Google in an earlier fetch (see
-    device_location_store.py's first_seen tracking), not a new observation."""
+    """This endpoint already dealt with this reading in an earlier poll (see
+    webui/scheduler.py's _already_handled). A reading that failed to send
+    doesn't count, it gets another try."""
     return already_seen and endpoint_cfg.get("skip_if_already_seen", True)
 
 
@@ -152,8 +153,10 @@ def _dispatch_forward(
         ok = forward(endpoint_cfg, location, device_name, device_alias, tracker_id, device_meta, response_out)
         return "ok" if ok else "skipped"
     except Exception as e:
-        logger.warning("Forwarding failed: %s", e)
-        return f"error: {e}"
+        # httpx puts the whole URL in its message, token included
+        reason = redact_urls(str(e)) or type(e).__name__
+        logger.warning("Forwarding failed: %s", reason)
+        return f"error: {reason}"
 
 
 def _forward_one(

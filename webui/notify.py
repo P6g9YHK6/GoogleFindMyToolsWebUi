@@ -22,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 import apprise
 
 from webui import demo_mode
+from webui.url_redact import redact_urls
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +32,8 @@ _DEFAULT_LEVEL = "WARNING"
 # A handful of reusable workers instead of one throwaway OS thread per log
 # record - a burst of WARNING+ lines (e.g. every device in a fleet failing to
 # forward at once) used to spawn one thread per line with no cap.
-_notify_executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="apprise-notify")
+_WORKER_PREFIX = "apprise-notify"
+_notify_executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix=_WORKER_PREFIX)
 
 
 class _AppriseLogHandler(logging.Handler):
@@ -48,6 +50,10 @@ class _AppriseLogHandler(logging.Handler):
         self._apprise = apprise_obj
 
     def emit(self, record: logging.LogRecord):
+        if record.name.split(".")[0] == "apprise" or (record.threadName or "").startswith(_WORKER_PREFIX):
+            # About a notification itself: sending that one too would fail
+            # the same way and never end.
+            return
         try:
             title = f"GoogleFindMyToolsWebUi: {record.levelname}"
             body = self.format(record)
@@ -91,7 +97,7 @@ def configure_apprise_logging(env: Mapping[str, str] | None = None) -> logging.H
     for url in re.split(r"[,\n]+", urls_raw):
         url = url.strip()
         if url and not apprise_obj.add(url):
-            logger.warning("Apprise rejected this URL (check its format against the apprise docs): %s", url)
+            logger.warning("Apprise rejected this URL (check its format against the apprise docs): %s", redact_urls(url))
 
     level_name = (env.get("APPRISE_NOTIFY_LEVEL") or _DEFAULT_LEVEL).strip().upper()
     level = getattr(logging, level_name, None)

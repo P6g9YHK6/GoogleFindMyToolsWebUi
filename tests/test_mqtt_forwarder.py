@@ -225,9 +225,9 @@ def test_url_origin_drops_credentials():
 
 
 def test_debug_export_redacts_mqtt_urls():
-    from webui.routers.debug_export import _redact_urls
+    from webui.routers.debug_export import redact_urls
 
-    assert _redact_urls("sent to mqtt://me:pw@broker.local/gfmt/x") == "sent to mqtt://broker.local/...(redacted)"
+    assert redact_urls("sent to mqtt://me:pw@broker.local/gfmt/x") == "sent to mqtt://broker.local/...(redacted)"
 
 
 # --- the freshness variable -------------------------------------------------

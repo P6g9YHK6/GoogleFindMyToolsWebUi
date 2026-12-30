@@ -38,12 +38,13 @@ from google.protobuf import text_format
 from NovaApi.ExecuteAction.LocateTracker.decrypt_locations import create_map_links
 from NovaApi.ListDevices.nbe_list_devices import request_device_list
 from ProtoDecoders.decoder import custom_message_formatter, get_device_details, parse_device_list_protobuf
-from webui import config, demo_mode, settings_registry, system_log_store
+from webui import config, demo_mode, settings_registry, settings_store, system_log_store
 from webui.auth_state import is_logged_in
 from webui.deps import locate_device_with_capture, run_blocking
 from webui.device_list_cache import device_list_cache
+from webui.forwarders import config_store
 from webui.forwarders import log_store as forward_log_store
-from webui.url_redact import url_origin
+from webui.url_redact import redact_urls
 
 router = APIRouter()
 
@@ -52,17 +53,68 @@ router = APIRouter()
 # ballooning the download into the store's full multi-thousand-entry cap.
 _LOG_LINES_LIMIT = 500
 
-_URL_RE = re.compile(r"(?:https?|mqtts?)://[^\s)]+")
+_EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# Four decimals is about 10 m, nothing else in a log line looks like that
+_COORDINATE_RE = re.compile(r"-?\b\d{1,3}\.\d{4,}\b")
+# What stays readable about a device when anonymizing: what kind of thing it
+# is, and what a bug report is usually about.
+_DEVICE_FIELDS_KEPT = {
+    "canonic_id", "name_is_fallback", "last_seen", "is_phone", "is_fast_pair", "device_type", "type_id",
+    "manufacturer", "model", "registered_at", "lost_mode", "key_rotation_needed", "is_shared", "ringing_volume",
+    "ringing_volume_supported", "components", "supported_actions", "can_sound",
+}
+_PERSONAL_SETTINGS = {
+    "semantic_location_map", "lost_contact_phone_number", "lost_contact_email", "lost_contact_message", "http_user",
+    "gfmt_tls_san", "trusted_origins",
+}
 
 
-def _redact_urls(text: str) -> str:
-    """Redacts every URL in text down to scheme+host - forward_log_store's
-    stored entries aren't already redacted, and a token could in principle
-    end up in any of the string fields, not just `target`."""
-    def _strip(match: re.Match) -> str:
-        origin = url_origin(match.group(0))
-        return f"{origin}/...(redacted)" if origin else "(redacted-url)"
-    return _URL_RE.sub(_strip, text or "")
+class _Scrubber:
+    """Takes what identifies a person out of free text: device names (always
+    the same stand-in for the same device), emails, coordinates, the saved
+    contact details and place names."""
+
+    def __init__(self, devices: list[dict]):
+        settings = settings_store.load()
+        self.names: dict[str, str] = {}
+        stored = config_store.all_devices()
+        for number, canonic_id in enumerate(dict.fromkeys([*(d["canonic_id"] for d in devices), *stored]), 1):
+            saved = stored.get(canonic_id) or {}
+            listed: dict = next((d for d in devices if d["canonic_id"] == canonic_id), {})
+            for name in (listed.get("name"), saved.get("display_name"), saved.get("google_name")):
+                if name and name != canonic_id:
+                    self.names.setdefault(name, f"device-{number}")
+        for place in settings.get("semantic_location_map") or {}:
+            self.names.setdefault(place, "(place)")
+        for key in ("lost_contact_phone_number", "lost_contact_email", "lost_contact_message"):
+            if settings.get(key):
+                self.names.setdefault(settings[key], "(contact)")
+        # Longest first, "Bike" must not eat half of "Bike 2"
+        ordered = sorted(self.names, key=len, reverse=True)
+        self._names_re = re.compile("|".join(rf"(?<!\w){re.escape(n)}(?!\w)" for n in ordered)) if ordered else None
+
+    def text(self, value: str) -> str:
+        value = redact_urls(value)
+        if self._names_re is not None:
+            value = self._names_re.sub(lambda m: self.names[m.group(0)], value)
+        return _COORDINATE_RE.sub("(coordinate)", _EMAIL_RE.sub("(email)", value))
+
+    def device(self, details: dict) -> dict:
+        kept = {k: (v if k in _DEVICE_FIELDS_KEPT or v in (None, "", [], {}) else "(removed)")
+                for k, v in details.items()}
+        kept["name"] = self.names.get(details.get("name") or "", details.get("name") and "(removed)")
+        return kept
+
+    def payload(self, value: str) -> str:
+        """A forwarding log entry's location, still in the same shape."""
+        try:
+            location = json.loads(value)
+        except ValueError:
+            return "(removed)" if value else ""
+        if not isinstance(location, dict):
+            return "(removed)"
+        location = _anonymize_location(location)
+        return json.dumps(location, default=str)
 
 
 async def _fetch_device_list_debug() -> dict:
@@ -113,18 +165,19 @@ async def _locate_all(devices: list[dict]) -> dict[str, dict]:
     return dict(results)
 
 
-def _non_secret_settings_summary() -> dict:
+def _non_secret_settings_summary(anonymize: bool) -> dict:
     """Every setting with where it came from (env / file / default), minus
     secrets and the raw apprise_urls string, which can carry tokens in
     apprise's own non-http URL schemes (discord://, telegram://, ntfy://,
-    ...) that _redact_urls's http(s)-only regex wouldn't catch."""
+    ...). Anonymized, the personal ones only say whether they're set."""
     summary = {}
     for row in settings_registry.describe():
         setting = row["setting"]
-        if setting.secret or setting.key == "apprise_urls":
+        if setting.secret or setting.key == "apprise_urls" or (anonymize and setting.key in _PERSONAL_SETTINGS):
             summary[setting.key] = {"configured": row["has_value"], "source": row["source"]}
         else:
-            summary[setting.key] = {"value": row["value"], "source": row["source"]}
+            summary[setting.key] = {"value": redact_urls(row["value"]) if isinstance(row["value"], str) else row["value"],
+                                    "source": row["source"]}
     return summary
 
 
@@ -153,6 +206,9 @@ def _anonymize_location(location: dict) -> dict:
         anon["accuracy"] = round(random.uniform(1, 500), 1)
     if anon.get("semantic_name"):
         anon["semantic_name"] = _random_text_like(anon["semantic_name"])
+    for key in ("wifi_ssid", "sim_name"):
+        if anon.get(key):
+            anon[key] = "(removed)"
     if anon.get("map_links") and anon.get("latitude") is not None and anon.get("longitude") is not None:
         # Regenerated from the now-scrambled coordinates - the real ones
         # were baked into these URLs by the same create_map_links() call
@@ -162,14 +218,12 @@ def _anonymize_location(location: dict) -> dict:
 
 
 _ANONYMIZATION_NOTICE = (
-    "Location data in this export was anonymized: each device's decoded_locations.json has its real "
-    "coordinates/accuracy/altitude replaced with random numbers and any semantic place name replaced with "
-    "random characters.\n\n"
-    "Because of that, this export deliberately leaves out locate/<device>/raw_hex.txt and "
-    "protobuf_text.txt: they are the wire-format response the anonymization step doesn't touch, so "
-    "including them anyway would defeat the point of anonymizing in the first place. Only the "
-    "anonymized decoded_locations.json and status.json are included per device.\n\n"
-    "Re-run the export with Anonymize location data turned off if you need the raw dumps too."
+    "This export was anonymized. Coordinates, accuracy and altitude are random numbers, place names random "
+    "characters. Device names are replaced by device-1, device-2, ... everywhere, logs included. Emails, contact "
+    "details, IMEI, carrier, Wi-Fi and SIM names are removed, and so is what destinations answered.\n\n"
+    "The raw dumps (raw_hex.txt and protobuf_text.txt, of the device list and of each locate) are left out: they "
+    "hold all of the above and can't be cleaned.\n\n"
+    "Re-run the export with Anonymize turned off if the raw dumps are needed."
 )
 
 
@@ -177,6 +231,7 @@ def _build_archive(
     device_list_debug: dict | None, locate_results: dict, include_logs: bool,
     anonymize_locations: bool, password: str,
 ) -> bytes:
+    scrub = _Scrubber(device_list_debug["details"] if device_list_debug else []) if anonymize_locations else None
     manifest = {
         "exported_at": time.strftime("%Y-%m-%d %H:%M:%S %z"),
         "live_query_included": device_list_debug is not None,
@@ -185,7 +240,7 @@ def _build_archive(
         "logs_included": include_logs,
         "locations_anonymized": anonymize_locations,
         "raw_location_dumps_omitted": anonymize_locations,
-        "settings": _non_secret_settings_summary(),
+        "settings": _non_secret_settings_summary(anonymize_locations),
     }
 
     buf = io.BytesIO()
@@ -204,17 +259,20 @@ def _build_archive(
             archive.writestr(_ANONYMIZATION_NOTICE, "ANONYMIZATION_NOTICE.txt")
 
         if device_list_debug is not None:
-            archive.writestr(device_list_debug["raw_hex"], "device_list/raw_hex.txt")
-            archive.writestr(device_list_debug["text_dump"], "device_list/protobuf_text.txt")
-            archive.writestr(
-                json.dumps(device_list_debug["details"], indent=2, default=str), "device_list/decoded.json",
-            )
+            details = device_list_debug["details"]
+            if scrub is None:
+                archive.writestr(device_list_debug["raw_hex"], "device_list/raw_hex.txt")
+                archive.writestr(device_list_debug["text_dump"], "device_list/protobuf_text.txt")
+            else:
+                details = [scrub.device(d) for d in details]
+            archive.writestr(json.dumps(details, indent=2, default=str), "device_list/decoded.json")
 
             for canonic_id, r in locate_results.items():
                 base = f"locate/{canonic_id}"
-                archive.writestr(
-                    json.dumps({"outcome": r["outcome"], "error": r.get("error")}, indent=2), f"{base}/status.json",
-                )
+                error = redact_urls(r["error"]) if r.get("error") else None
+                if scrub is not None and error:
+                    error = scrub.text(error)
+                archive.writestr(json.dumps({"outcome": r["outcome"], "error": error}, indent=2), f"{base}/status.json")
                 # The raw hex/protobuf text dumps carry the location as
                 # still-encrypted E2EE ciphertext, not plaintext coordinates -
                 # normally harmless to include. But anonymize_locations
@@ -237,15 +295,17 @@ def _build_archive(
             system_lines = system_log_store.recent_entries(limit=_LOG_LINES_LIMIT)
             forward_lines = forward_log_store.recent_entries(limit=_LOG_LINES_LIMIT)
 
+            clean = scrub.text if scrub is not None else redact_urls
             system_text = "\n".join(
-                f"{e['time']}\t{e['level']}\t{e['logger']}\t{e['message']}" for e in system_lines
+                f"{e['time']}\t{e['level']}\t{e['logger']}\t{clean(e['message'])}" for e in system_lines
             )
-            forward_text = "\n".join(
-                f"{e['time']}\t{e['canonic_id']}\t{e['device_name']}\t{e['endpoint_type']}\t"
-                f"{_redact_urls(e['target'])}\t{e['status']}\t{_redact_urls(e.get('payload', ''))}\t"
-                f"{_redact_urls(e.get('response', ''))}"
-                for e in forward_lines
-            )
+            forward_text = "\n".join("\t".join([
+                str(e["time"]), e["canonic_id"], clean(e["device_name"]), e["endpoint_type"], clean(e["target"]),
+                clean(e["status"]),
+                scrub.payload(e.get("payload", "")) if scrub is not None else redact_urls(e.get("payload", "")),
+                # Whatever the destination answered, often the position again
+                "(removed)" if scrub is not None and e.get("response") else redact_urls(e.get("response", "")),
+            ]) for e in forward_lines)
             archive.writestr(system_text, "logs/system_log.txt")
             archive.writestr(forward_text, "logs/forward_log.txt")
 
