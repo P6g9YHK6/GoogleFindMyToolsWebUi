@@ -97,17 +97,29 @@ def _generate(cert_path: str, key_path: str) -> None:
     )
 
 
-def _is_still_valid(cert_path: str) -> bool:
-    with open(cert_path, "rb") as f:
-        cert = x509.load_pem_x509_certificate(f.read())
-    return datetime.datetime.now(datetime.UTC) < (cert.not_valid_after_utc - _RENEWAL_GRACE)
+def _why_replace(cert_path: str) -> str | None:
+    """Why the stored certificate can't be used any longer, None if it can."""
+    try:
+        with open(cert_path, "rb") as f:
+            cert = x509.load_pem_x509_certificate(f.read())
+        names = set(cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value)
+    except (ValueError, x509.ExtensionNotFound):
+        return "can't be read"
+    # A certificate asked to last less than the grace would never be good for
+    # one, and get replaced at every start.
+    lifetime = cert.not_valid_after_utc - cert.not_valid_before_utc
+    if datetime.datetime.now(datetime.UTC) >= cert.not_valid_after_utc - min(_RENEWAL_GRACE, lifetime / 3):
+        return "is expired (or expiring soon)"
+    if names != set(_san_entries(_parse_san(config.GFMT_TLS_SAN))):
+        return "is for other hostnames than GFMT_TLS_SAN has now"
+    return None
 
 
 def ensure_cert() -> tuple[str, str]:
     """Returns (cert_path, key_path) as strings, ready to hand straight to
     uvicorn's ssl_certfile/ssl_keyfile. Generates and persists a self-signed
     cert on first call; later calls reuse it until it's within
-    _RENEWAL_GRACE of expiring, then transparently regenerate it (logging a
+    _RENEWAL_GRACE of expiring or GFMT_TLS_SAN changes, then transparently regenerate it (logging a
     warning, since that invalidates any trust exception a browser already
     has for the old one)."""
     override_cert, override_key = config.GFMT_TLS_CERT_PATH, config.GFMT_TLS_KEY_PATH
@@ -126,12 +138,13 @@ def ensure_cert() -> tuple[str, str]:
 
     cert_path, key_path = str(config.TLS_CERT_PATH), str(config.TLS_KEY_PATH)
     if os.path.exists(cert_path) and os.path.exists(key_path):
-        if _is_still_valid(cert_path):
+        reason = _why_replace(cert_path)
+        if reason is None:
             return cert_path, key_path
         logger.warning(
-            "Existing self-signed TLS certificate at %s is expired (or expiring soon) - regenerating it. "
+            "Existing self-signed TLS certificate at %s %s - regenerating it. "
             "Any browser trust exception for the old one will need to be re-added.",
-            cert_path,
+            cert_path, reason,
         )
 
     _generate(cert_path, key_path)

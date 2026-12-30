@@ -150,3 +150,35 @@ def test_ensure_cert_includes_extra_sans_from_config(monkeypatch, tmp_path):
 
     assert "my-nas.local" in san.get_values_for_type(x509.DNSName)
     assert ipaddress.ip_address("192.168.1.50") in san.get_values_for_type(x509.IPAddress)
+
+
+def test_ensure_cert_follows_changed_hostnames(monkeypatch, tmp_path):
+    _isolate(monkeypatch, tmp_path)
+    tls.ensure_cert()
+    before = config.TLS_CERT_PATH.read_bytes()
+
+    monkeypatch.setattr(config, "GFMT_TLS_SAN", "nas.local")
+    tls.ensure_cert()
+    changed = config.TLS_CERT_PATH.read_bytes()
+    assert changed != before
+
+    tls.ensure_cert()
+    assert config.TLS_CERT_PATH.read_bytes() == changed
+
+
+@pytest.mark.parametrize("days", [1, 30, 45])
+def test_ensure_cert_keeps_a_short_lived_cert_between_starts(monkeypatch, tmp_path, days):
+    _isolate(monkeypatch, tmp_path)
+    monkeypatch.setattr(config, "GFMT_TLS_VALIDITY_DAYS", days)
+    tls.ensure_cert()
+    before = config.TLS_CERT_PATH.read_bytes()
+    tls.ensure_cert()
+    assert config.TLS_CERT_PATH.read_bytes() == before
+
+
+def test_ensure_cert_replaces_an_unreadable_cert(monkeypatch, tmp_path):
+    _isolate(monkeypatch, tmp_path)
+    tls.ensure_cert()
+    config.TLS_CERT_PATH.write_bytes(b"")
+    tls.ensure_cert()
+    assert x509.load_pem_x509_certificate(config.TLS_CERT_PATH.read_bytes())
