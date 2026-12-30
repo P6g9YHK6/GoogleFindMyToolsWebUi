@@ -409,16 +409,29 @@ document.addEventListener("DOMContentLoaded", () => {
     lastPhase = null;
     ensureSocket();
 
-    const resp = await fetch("/firmware/build/start", {
-      method: "POST",
-      body: new FormData(form),
-    });
-    const data = await resp.json();
-    if (data.state) {
-      handleUpdate({ type: "firmware", ...data.state });
-    } else if (data.error) {
+    let error = "";
+    try {
+      const resp = await fetch("/firmware/build/start", {
+        method: "POST",
+        body: new FormData(form),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (data.state) {
+        handleUpdate({ type: "firmware", ...data.state });
+      } else if (data.error) {
+        error = data.error;
+      } else if (Array.isArray(data.detail)) {
+        // A refused field, as FastAPI words it: {loc: ["body", "tx_power_dbm"], msg: "..."}
+        error = data.detail.map((d) => `${d.loc?.at(-1)}: ${d.msg}`).join(", ");
+      } else if (!resp.ok) {
+        error = `The app answered with an error (${resp.status}), see its log.`;
+      }
+    } catch (e) {
+      error = `No answer from the app: ${e.message || e}`;
+    }
+    if (error) {
       panel.hidden = false;
-      messageEl.textContent = data.error;
+      messageEl.textContent = `Couldn't start the build. ${error}`;
       messageEl.classList.add("form-error");
     }
   });
@@ -703,7 +716,15 @@ document.addEventListener("DOMContentLoaded", () => {
       flashNote.textContent = detectedChip
         ? `Detected ${detectedChip} - matches built firmware. Downloading...`
         : "Downloading built firmware...";
-      const buf = await (await fetch("/firmware/build/download")).arrayBuffer();
+      const resp = await fetch("/firmware/build/download");
+      const type = resp.headers.get("content-type") || "";
+      // Whatever comes back is written to the board, so an error page must never get that far.
+      if (!resp.ok || !type.startsWith("application/octet-stream")) {
+        throw new Error("the built firmware isn't on the server anymore (it goes away when the app restarts). " +
+          "Build it again in step 2. Nothing was written to the board.");
+      }
+      const buf = await resp.arrayBuffer();
+      if (!buf.byteLength) throw new Error("the built firmware is empty. Build it again in step 2.");
       const binaryStr = Array.from(new Uint8Array(buf), (b) => String.fromCharCode(b)).join("");
 
       flashNote.textContent = "Flashing... do not disconnect the device.";
