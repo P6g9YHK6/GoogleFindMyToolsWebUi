@@ -58,10 +58,22 @@ export async function pageFor(browser, app, width, height) {
       if (typeof spot === 'string') throw new Error(`${selector} ${spot}`);
       return spot;
     },
+    // The same once a click will do something: htmx shows new content first and wires up its
+    // buttons a moment later, and a late font or image moves them.
+    async still(selector) {
+      for (let last = '', n = 0; n < 100; n++) {
+        const spot = await page.at(selector);
+        const settled = await tab.js(`new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>
+          r(document.fonts.status==="loaded"&&!document.querySelector(".htmx-added,.htmx-swapping,.htmx-settling")))))`);
+        if (settled && last === String(spot)) return spot;
+        last = String(spot);
+      }
+      throw new Error(selector + ' never stops moving');
+    },
     // Presses the mouse on whatever is really there, so an icon on a button counts too
-    async click(selector) { await tab.click(...await page.at(selector)); },
+    async click(selector) { await tab.click(...await page.still(selector)); },
     async drag(from, to, side = 0.9) {
-      const [x, y] = await page.at(from);
+      const [x, y] = await page.still(from);
       const mouse = (type, px, py) => tab.send('Input.dispatchMouseEvent', {type, x: px, y: py, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1});
       const box = await tab.js(`(()=>{const r=${q(to)}.getBoundingClientRect();return [r.x,r.y,r.width,r.height]})()`);
       const end = [box[0] + box[2] * side, box[1] + Math.min(box[3] / 2, 40)];
