@@ -423,7 +423,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // current set of locations, keyed by position in the locations array so
   // each dot keeps its own color and identity across updates. Returns the
   // latlngs it plotted, for callers that need to fit/pan the map to them.
-  function upsertDeviceMarkers(canonicId, name, alias, locations, source) {
+  function upsertDeviceMarkers(canonicId, name, alias, locations, source, newest) {
     const slots = markersByDevice.get(canonicId) || new Map();
     const circles = circlesByDevice.get(canonicId) || new Map();
     const seenIndexes = new Set();
@@ -442,13 +442,14 @@ document.addEventListener("DOMContentLoaded", () => {
       const label = popupLabel(canonicId, index, name, alias, loc, source);
 
       if (slots.has(index)) {
-        slots.get(index).setLatLng(latlng).setPopupContent(label);
+        slots.get(index).setLatLng(latlng).setPopupContent(label).setZIndexOffset(index === newest ? 1000 : 0)
+          .setIcon(pinIcon(color, alias || name, index === newest));
       } else {
         const marker = L.marker(latlng, {
-          icon: pinIcon(color, alias || name, index === 0),
-          zIndexOffset: index === 0 ? 1000 : 0,
+          icon: pinIcon(color, alias || name, index === newest),
+          zIndexOffset: index === newest ? 1000 : 0,
           // The pin's name for screen readers and the tooltip on hover
-          title: index === 0 ? alias || name : `${alias || name}, earlier ping`,
+          title: index === newest ? alias || name : `${alias || name}, earlier ping`,
         }).bindPopup(label, { className: "map-popup-wrap", maxWidth: 260 });
         marker.on("mouseover", () => glowRows(key, true));
         marker.on("mouseout", () => glowRows(key, false));
@@ -518,9 +519,17 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderDeviceMarkers(canonicId) {
     const data = deviceLocationsByCanonicId.get(canonicId);
     if (!data) return [];
-    let visible = expandedOverflows.has(canonicId) ? data.locations : (data.locations || []).slice(0, 1);
-    if (hiddenDevices.has(canonicId)) visible = [];
-    return upsertDeviceMarkers(canonicId, data.name, data.alias, visible, data.source);
+    // A place Google only knows by name has no coordinates, so the newest
+    // reading that can be drawn isn't always the first one. The others keep
+    // their position as an empty entry: that's what ties a pin to its row.
+    const newest = newestIndex(data.locations);
+    const visible = hiddenDevices.has(canonicId) ? [] : (data.locations || []).map(
+      (loc, i) => (i === newest || expandedOverflows.has(canonicId) ? loc : {}));
+    return upsertDeviceMarkers(canonicId, data.name, data.alias, visible, data.source, newest);
+  }
+
+  function newestIndex(locations) {
+    return (locations || []).findIndex((loc) => loc.latitude != null);
   }
 
   function allPinLatLngs() {
@@ -561,7 +570,7 @@ document.addEventListener("DOMContentLoaded", () => {
   panelHead?.addEventListener("click", () => setPanelOpen(panel.classList.contains("is-collapsed"), true));
 
   function newestFix(locations) {
-    return (locations || []).find((loc) => loc.latitude != null) || null;
+    return (locations || [])[newestIndex(locations)] || null;
   }
 
   function renderMapPanel() {
@@ -586,7 +595,7 @@ document.addEventListener("DOMContentLoaded", () => {
         : "No location yet";
       return `<li class="map-device${hidden ? " is-hidden" : ""}${fix ? "" : " no-fix"}" data-canonic-id="${escapeHtml(e.canonicId)}">
         <button type="button" class="map-device-go" ${fix ? "" : "disabled"} title="${fix ? "Show on map" : "No location yet"}">
-          <span class="map-device-dot" style="background: ${colorForDeviceLocation(e.canonicId, 0)}"></span>
+          <span class="map-device-dot" style="background: ${colorForDeviceLocation(e.canonicId, Math.max(0, newestIndex(e.locations)))}"></span>
           <span class="map-device-text">
             <span class="map-device-name">${escapeHtml(e.label)}</span>
             <span class="map-device-meta" ${fix && fix.time ? `data-fix-ts="${fix.time}"` : ""}>${escapeHtml(meta)}</span>
@@ -600,7 +609,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function focusDevice(canonicId) {
-    const marker = markersByDevice.get(canonicId)?.get(0);
+    const marker = markersByDevice.get(canonicId)?.get(newestIndex(deviceLocationsByCanonicId.get(canonicId)?.locations));
     if (!marker) return;
     const target = marker.getLatLng();
     map.flyTo(target, Math.max(map.getZoom(), 16), { duration: 0.7 });
@@ -802,6 +811,14 @@ document.addEventListener("DOMContentLoaded", () => {
   connect();
 });
 
+    // The list is complete: whatever isn't on it was removed.
+    const listed = new Set((devices || []).map((device) => device.canonic_id));
+    for (const canonicId of Array.from(deviceLocationsByCanonicId.keys())) {
+      if (listed.has(canonicId)) continue;
+      upsertDeviceMarkers(canonicId, "", "", [], null, -1);
+      for (const map of [markersByDevice, circlesByDevice, deviceLocationsByCanonicId]) map.delete(canonicId);
+    }
+    expandedOverflows.clear(); // the new list comes with every "+N more pings" closed
 // Live "time until next poll" under the Devices table's "Next poll" column
 // (see devices/_table.html's data-next-poll-ts) - deliberately not nested
 // inside the #map-guarded block above, since this has nothing to do with
