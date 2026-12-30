@@ -14,7 +14,7 @@ def read_lines(path: Path, parse_line: Callable[[str], dict | None]) -> list[dic
         return []
     entries = []
     try:
-        with path.open() as f:
+        with path.open(errors="replace") as f:
             for line in f:
                 line = line.rstrip("\n")
                 if not line:

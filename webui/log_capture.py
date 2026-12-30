@@ -17,16 +17,16 @@ class _SystemLogHandler(logging.Handler):
         if record.name in _NOISY_LOGGERS:
             return
         try:
-            message = self.format(record)
+            system_log_store.append(
+                level=record.levelname,
+                logger_name=record.name,
+                message=self.format(record),
+                when=int(record.created),
+            )
         except Exception:
+            # Including a full or read-only disk: logging must never be what
+            # breaks the code that logs.
             self.handleError(record)
-            return
-        system_log_store.append(
-            level=record.levelname,
-            logger_name=record.name,
-            message=message,
-            when=int(record.created),
-        )
 
 
 def configure_log_capture(level: int = logging.INFO) -> logging.Handler:

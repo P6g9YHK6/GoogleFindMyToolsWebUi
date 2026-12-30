@@ -32,7 +32,7 @@ def test_health_reports_a_failed_config_load(client, monkeypatch):
 
     resp = client.get("/health")
     assert resp.status_code == 503
-    assert "forwarding.yaml failed to load" in resp.json()["problems"]
+    assert "devices.yaml failed to load" in resp.json()["problems"]
 
 
 def test_health_reports_a_failed_auth_store_load(client, monkeypatch):
@@ -61,7 +61,7 @@ def test_health_reports_every_problem_at_once(client, monkeypatch):
     assert resp.status_code == 503
     assert resp.json()["problems"] == [
         "2 device polling task(s) crashed",
-        "forwarding.yaml failed to load",
+        "devices.yaml failed to load",
         "auth.yaml failed to load",
         f"{config.DATA_DIR} is not writable",
     ]

@@ -22,7 +22,7 @@ import threading
 from collections.abc import Callable
 
 from webui import config, demo_data, demo_mode
-from webui.yaml_io import read_yaml_dict, write_yaml_dict
+from webui.yaml_io import StoreUnreadable, read_yaml_dict, write_yaml_dict
 
 _lock = threading.Lock()
 _SCHEMA_VERSION = 1
@@ -49,10 +49,22 @@ def _migrate_legacy_forwarding() -> dict:
         try:
             with open(config.FORWARDING_CONFIG_LEGACY_JSON_PATH) as f:
                 data = json.load(f)
-        except (json.JSONDecodeError, OSError):
+        except (ValueError, OSError):
             data = {}
     devices = data.get("devices") if isinstance(data, dict) else None
     return devices if isinstance(devices, dict) else {}
+
+
+def _legacy_files_ok() -> bool:
+    for path in (config.FORWARDING_CONFIG_PATH, config.DEVICE_LOCATIONS_PATH, config.LATEST_VALUES_PATH):
+        if not read_yaml_dict(path)[1]:
+            return False
+    if config.FORWARDING_CONFIG_PATH.exists() or not config.FORWARDING_CONFIG_LEGACY_JSON_PATH.exists():
+        return True
+    try:
+        return isinstance(json.loads(config.FORWARDING_CONFIG_LEGACY_JSON_PATH.read_text(encoding="utf-8")), dict)
+    except (ValueError, OSError):
+        return False
 
 
 def _migrate_legacy_files() -> dict | None:
@@ -89,7 +101,13 @@ def _migrate_legacy_files() -> dict | None:
         devices[canonic_id] = entry
 
     data = {"schema_version": _SCHEMA_VERSION, "devices": devices}
-    _save_unlocked(data)
+    if not _legacy_files_ok():
+        # Not written: devices.yaml would hide the broken file for good, and
+        # with it whatever could still be repaired in there.
+        global _last_load_ok
+        _last_load_ok = False
+        return data
+    _write(data)
     return data
 
 
@@ -124,6 +142,13 @@ def _load_unlocked() -> dict:
 
 
 def _save_unlocked(data: dict):
+    """Callers have loaded the file just before, under the same lock."""
+    if not _last_load_ok:
+        raise StoreUnreadable(config.DEVICES_PATH)
+    _write(data)
+
+
+def _write(data: dict):
     global _cached_data, _cached_mtime_ns, _cached_path
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     write_yaml_dict(config.DEVICES_PATH, data)
@@ -149,6 +174,7 @@ def save(data: dict):
     if demo_mode.is_demo_mode():
         return  # hard no-op - see load() above
     with _lock:
+        _load_unlocked()
         _save_unlocked(data)
 
 

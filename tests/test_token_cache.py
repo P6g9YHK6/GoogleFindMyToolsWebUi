@@ -71,7 +71,7 @@ def test_falls_back_to_gfmt_data_dir_when_secrets_dir_is_unset(tmp_path, monkeyp
 
 def test_set_cached_value_refuses_to_clobber_an_unparseable_file(secrets_dir):
     (secrets_dir / "auth.yaml").write_text("not: valid: yaml: [")
-    with pytest.raises(Exception, match="Could not read secrets file"):
+    with pytest.raises(Exception, match="can't be read"):
         token_cache.set_cached_value("username", "alice")
 
 

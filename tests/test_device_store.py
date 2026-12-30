@@ -53,10 +53,14 @@ def test_migrate_legacy_forwarding_json_invalid(monkeypatch, tmp_path):
     assert device_store._migrate_legacy_forwarding() == {}
 
 
-def test_migrate_legacy_files_no_files():
-    """No legacy files -> None."""
-    # This is tricky to test without mocking all paths - skip
-    pass
+def test_migrate_legacy_files_no_files(monkeypatch, tmp_path):
+    """A fresh install has nothing to bring over, and writes nothing."""
+    from webui import config
+    for name in ("FORWARDING_CONFIG_PATH", "FORWARDING_CONFIG_LEGACY_JSON_PATH", "DEVICE_LOCATIONS_PATH",
+                 "LATEST_VALUES_PATH", "DEVICES_PATH"):
+        monkeypatch.setattr(config, name, tmp_path / getattr(config, name).name)
+    assert device_store._migrate_legacy_files() is None
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_load_unlocked_cache_hit(monkeypatch, tmp_path):

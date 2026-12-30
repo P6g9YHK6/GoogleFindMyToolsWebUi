@@ -8,10 +8,14 @@ import hashlib
 import json
 import logging
 import os
+import threading
+from pathlib import Path
 
 import yaml
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+from webui.yaml_io import StoreUnreadable, write_yaml_dict
 
 logger = logging.getLogger("Auth.token_cache")
 
@@ -33,6 +37,10 @@ _warned_unencrypted = False
 # from a legitimately empty/never-logged-in store from outside this module.
 # See last_load_ok()/webui/auth_state.py's auth_store_ok().
 _last_load_ok = True
+
+# Held across every read-change-write, or two sign-in steps saving at the same
+# time drop each other's value.
+_lock = threading.RLock()
 
 
 def last_load_ok() -> bool:
@@ -80,9 +88,12 @@ def _encrypt(value):
 
 
 def _decrypt(value):
+    if not isinstance(value, str) or not value.startswith(_ENC_PREFIX):
+        return value  # not encrypted (written before a key was set)
     key = _encryption_key()
-    if key is None or not isinstance(value, str) or not value.startswith(_ENC_PREFIX):
-        return value  # not encrypted (no key configured, or predates one being set)
+    if key is None:
+        logger.error("A stored value is encrypted but SECRETS_ENCRYPTION_KEY is not set")
+        return None
     try:
         blob = base64.b64decode(value[len(_ENC_PREFIX):])
         nonce, ciphertext = blob[:12], blob[12:]
@@ -132,36 +143,39 @@ def clear_all_cached_values():
     credentials" button. Writes an empty object rather than deleting the
     file, matching what get_cached_value/set_cached_value already expect to
     find. Apple entries stay (see _KEPT_ON_CLEAR_PREFIX)."""
-    kept = {name: value for name, value in _load().items() if name.startswith(_KEPT_ON_CLEAR_PREFIX)}
-    _save(kept)
+    with _lock:
+        kept = {name: value for name, value in _load(strict=True).items() if name.startswith(_KEPT_ON_CLEAR_PREFIX)}
+        _save(kept)
 
 
 def delete_cached_value(name: str):
-    data = _load(strict=True)
-    if data.pop(name, None) is not None:
-        _save(data)
+    with _lock:
+        data = _load(strict=True)
+        if data.pop(name, None) is not None:
+            _save(data)
 
 
 def set_cached_value(name: str, value):
     _warn_if_unencrypted()
-    data = _load(strict=True)
-    data[name] = _encrypt(value)
-    _save(data)
+    with _lock:
+        data = _load(strict=True)
+        data[name] = _encrypt(value)
+        _save(data)
 
 
 def _load(strict: bool = False) -> dict:
     global _last_load_ok
     store_path = _auth_store_path()
     if os.path.exists(store_path):
-        with open(store_path) as file:
+        with open(store_path, encoding="utf-8") as file:
             try:
                 data = yaml.safe_load(file)
-            except yaml.YAMLError:
+            except (yaml.YAMLError, UnicodeDecodeError):
                 _last_load_ok = False
                 if strict:
                     # A write is about to happen - refuse rather than silently
                     # start from {} and clobber whatever's actually in there.
-                    raise Exception("Could not read secrets file. Aborting.") from None
+                    raise StoreUnreadable(Path(store_path)) from None
                 logger.error("Could not read %s", store_path)
                 return {}
         if data is None:
@@ -169,6 +183,8 @@ def _load(strict: bool = False) -> dict:
         elif not isinstance(data, dict):
             logger.error("%s did not parse to a mapping", store_path)
             _last_load_ok = False
+            if strict:
+                raise StoreUnreadable(Path(store_path))
             return {}
         _last_load_ok = True
         return data
@@ -199,8 +215,7 @@ def _migrate_from_legacy_json() -> dict | None:
 
 
 def _save(data: dict):
-    with open(_auth_store_path(), 'w') as file:
-        yaml.safe_dump(data, file, sort_keys=False, allow_unicode=True)
+    write_yaml_dict(Path(_auth_store_path()), data, private=True)
 
 
 def _auth_store_path():

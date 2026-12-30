@@ -60,6 +60,10 @@ QUERY_MIN_SPREAD_S = _s("query_min_spread_s")
 # If both set, the whole web UI (incl. the WebSocket) requires HTTP Basic Auth.
 HTTP_USER = _s("http_user") or None
 HTTP_PASSWORD = _s("http_password") or None
+# config.yaml broke and had a password in it, see webui/auth_middleware.py.
+PASSWORD_UNKNOWN = _settings.password_unknown()
+# Hostnames this UI is reached by when a proxy hides them, comma-separated.
+TRUSTED_ORIGINS = _s("trusted_origins") or None
 
 # Opt-in self-signed HTTPS - see webui/tls.py. Exact "1" match, not truthy-string,
 # so HTTPS_ENABLED=0 can't accidentally enable it.

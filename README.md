@@ -156,6 +156,7 @@ Every setting is an **environment variable** or a **config.yaml key** (in the da
 | `HTTPS_ENABLED` | `https_enabled` | off | restart |
 | `GFMT_TLS_CERT_PATH` | `gfmt_tls_cert_path` | unset | restart |
 | `GFMT_TLS_KEY_PATH` | `gfmt_tls_key_path` | unset | restart |
+| `TRUSTED_ORIGINS` | `trusted_origins` | unset | restart |
 | `GFMT_TLS_SAN` | `gfmt_tls_san` | unset | restart |
 | `GFMT_TLS_VALIDITY_DAYS` | `gfmt_tls_validity_days` | 825 | restart |
 | `FORWARD_LOG_MAX_ENTRIES` | `forward_log_max_entries` | 1000 | restart |

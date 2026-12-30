@@ -85,7 +85,7 @@ def test_health_endpoint_config_load_failed(monkeypatch):
         client = TestClient(main.app)
         resp = client.get("/health")
         assert resp.status_code == 503
-        assert "forwarding.yaml failed to load" in resp.json()["problems"]
+        assert "devices.yaml failed to load" in resp.json()["problems"]
 
 
 def test_health_endpoint_auth_load_failed(monkeypatch):

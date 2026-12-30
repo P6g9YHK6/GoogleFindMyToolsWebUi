@@ -18,13 +18,17 @@ does - unless config.py has already set APP_SETTINGS_PATH, which tests
 override."""
 
 import json
+import logging
 import os
 import pathlib
 import sys
 from dataclasses import dataclass
 from typing import Any
 
-from webui.yaml_io import read_yaml_dict, write_yaml_dict
+from webui.yaml_io import StoreUnreadable, read_yaml_dict, write_yaml_dict
+
+logger = logging.getLogger("webui.settings")
+_warned_env: set[tuple[str, str]] = set()
 
 SECRET_MASK = "********"
 _TRUE = {"1", "true", "yes", "on"}
@@ -96,6 +100,8 @@ SETTINGS: list[Setting] = [
     S("gfmt_tls_cert_path", "GFMT_TLS_CERT_PATH", "str", "", "Web access", "TLS certificate file"),
     S("gfmt_tls_key_path", "GFMT_TLS_KEY_PATH", "str", "", "Web access", "TLS key file",
       "Both set: used instead of the self-signed cert."),
+    S("trusted_origins", "TRUSTED_ORIGINS", "str", "", "Web access", "Other addresses of this web UI",
+      "Comma-separated hostnames, only needed behind a proxy that changes the Host header."),
     S("gfmt_tls_san", "GFMT_TLS_SAN", "str", "", "Web access", "Extra cert hostnames/IPs",
       "Comma-separated, for the self-signed cert."),
     S("gfmt_tls_validity_days", "GFMT_TLS_VALIDITY_DAYS", "int", 825, "Web access", "Self-signed cert lifetime (days)"),
@@ -187,6 +193,21 @@ def env_locked(key: str) -> bool:
     return _env_value(BY_KEY[key]) is not None
 
 
+def file_ok() -> bool:
+    return _demo() or read_yaml_dict(_path())[1]
+
+
+def password_unknown() -> bool:
+    """config.yaml is unreadable and had a password in it, so whether the web
+    UI is meant to be locked can't be told anymore."""
+    if file_ok() or env_locked("http_password"):
+        return False
+    try:
+        return b"http_password:" in _path().read_bytes()
+    except OSError:
+        return True
+
+
 def read_file() -> dict:
     """config.yaml as stored, with the old nested lost_contact flattened."""
     if _demo():
@@ -205,7 +226,11 @@ def _resolve(setting: Setting, file_values: dict) -> tuple[Any, str]:
         try:
             return parse(setting, env_value), "env"
         except (ValueError, json.JSONDecodeError):
-            pass  # an unreadable env value falls back, it never takes the app down
+            # Falls back, a typo never takes the app down
+            if (setting.env, env_value) not in _warned_env:
+                _warned_env.add((setting.env, env_value))
+                logger.warning("%s=%r isn't a valid value and is ignored (expected: %s)", setting.env, env_value,
+                               ", ".join(setting.choices) or setting.type)
     if setting.key in file_values:
         try:
             return parse(setting, file_values[setting.key]), "file"
@@ -243,6 +268,8 @@ def save(values: dict) -> list[str]:
     changed."""
     if _demo():
         return []
+    if not file_ok():
+        raise StoreUnreadable(_path())
     before = load_all()
     stored = read_file()
     for key, value in values.items():
@@ -254,7 +281,7 @@ def save(values: dict) -> list[str]:
         else:
             stored[key] = value
     stored = {k: v for k, v in stored.items() if k in BY_KEY}
-    write_yaml_dict(_path(), stored)
+    write_yaml_dict(_path(), stored, private=True)
     after = load_all()
     return [BY_KEY[k].label for k in BY_KEY
             if BY_KEY[k].apply == "restart" and before[k] != after[k]]

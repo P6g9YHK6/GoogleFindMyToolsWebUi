@@ -4,8 +4,8 @@ import os
 import pathlib
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from webui import (
@@ -21,12 +21,13 @@ from webui import (
     notify,
     push_watch,
     scheduler,
+    settings_registry,
     settings_store,
     staleness,
     update_check,
     ws,
 )
-from webui.auth_middleware import BasicAuthMiddleware
+from webui.auth_middleware import BasicAuthMiddleware, SameOriginMiddleware
 from webui.forwarders import config_store
 from webui.routers import (
     apple,
@@ -45,6 +46,7 @@ from webui.routers import (
     tools,
     vnc_proxy,
 )
+from webui.yaml_io import StoreUnreadable
 
 # Every module across the app (webui.*, Auth.*, NovaApi.*, ...) logs through
 # the standard `logging` module and propagates up to root - this is the one
@@ -112,6 +114,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="GoogleFindMyToolsWebUi", lifespan=lifespan)
+app.add_middleware(SameOriginMiddleware)
 app.add_middleware(BasicAuthMiddleware)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
@@ -132,6 +135,11 @@ app.include_router(metrics.router)
 app.include_router(vnc_proxy.router)
 
 
+@app.exception_handler(StoreUnreadable)
+async def store_unreadable(_request: Request, exc: StoreUnreadable):
+    return PlainTextResponse(str(exc), status_code=503)
+
+
 @app.get("/health")
 async def health():
     """Readiness probe for Docker's HEALTHCHECK (see docker/web/healthcheck.py)
@@ -148,7 +156,9 @@ async def health():
     if dead := scheduler.dead_tasks():
         problems.append(f"{len(dead)} device polling task(s) crashed")
     if not config_store.last_load_ok():
-        problems.append("forwarding.yaml failed to load")
+        problems.append("devices.yaml failed to load")
+    if not settings_registry.file_ok():
+        problems.append("config.yaml failed to load")
     if not auth_state.auth_store_ok():
         problems.append("auth.yaml failed to load")
     # Moot in demo mode - nothing is ever actually written to DATA_DIR (see
