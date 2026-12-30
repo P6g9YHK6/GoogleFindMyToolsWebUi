@@ -19,6 +19,9 @@
       if (saved === "light" || saved === "dark") root.setAttribute("data-theme", saved);
     })();
   </script>
+  {# Back loads the page again instead of a copy htmx kept: the copy comes
+     back without its listeners, and with filters that don't match the list. #}
+  <meta name="htmx-config" content='{"historyCacheSize": 0, "refreshOnHistoryMiss": true}'>
   <script src="/static/vendor/htmx.min.js"></script>
   <link rel="stylesheet" href="/static/vendor/leaflet.min.css">
   <script src="/static/vendor/leaflet.min.js"></script>
