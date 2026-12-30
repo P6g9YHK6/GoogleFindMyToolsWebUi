@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.5.1 (2026-12-30)
+
+### Fixes
+
+- Save newly added forwarding endpoints again
+
+### Dependencies
+
+- bump the python group with 5 updates (#51)
+
 ## v2.5.0 (2026-12-27)
 
 ### Features
