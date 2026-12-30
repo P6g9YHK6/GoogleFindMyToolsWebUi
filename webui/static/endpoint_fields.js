@@ -709,7 +709,7 @@
       return;
     }
 
-    if (event.target.matches(".btn-remove")) {
+    if (event.target.closest(".btn-remove")) {
       const block = event.target.closest(".endpoint-block");
       const row = event.target.closest(".device-row");
       if (block) block.remove();
@@ -788,10 +788,11 @@
     // unsaved flag stay as they were. It sends what's on disk, so say so
     // when that isn't what the form shows.
     if (triggerElt && triggerElt.matches(".btn-send-now")) {
-      const block = target.matches(".endpoint-block") ? target : target.querySelector(".endpoint-block");
-      if (block) {
-        updatePreview(block);
-        autosizeAll(block);
+      if (row.dataset.dirty === "1" && target.querySelector(".endpoint-status")) {
+        const note = document.createElement("p");
+        note.className = "field-hint send-now-note";
+        note.textContent = "Sent as last saved, without the unsaved changes.";
+        target.appendChild(note);
       }
       return;
     }
