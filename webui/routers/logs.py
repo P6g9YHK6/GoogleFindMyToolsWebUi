@@ -1,4 +1,5 @@
 from datetime import datetime
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
@@ -115,10 +116,12 @@ async def logs_table(request: Request):
     """Partial re-render of just the table, for the filter form's live
     (htmx) updates."""
     filters = _filters_from_request(request)
+    # The address bar gets the whole page's URL, not this fragment's own:
+    # reloading or bookmarking the latter showed a bare table without a page.
     return templates.TemplateResponse(request, "logs/_table.html", {
         "entries": _matching_entries(filters),
         "has_active_filters": _has_active_filters(filters),
-    })
+    }, headers={"HX-Push-Url": f"/logs?{urlencode(filters)}"})
 
 
 @router.get("/logs/system")
