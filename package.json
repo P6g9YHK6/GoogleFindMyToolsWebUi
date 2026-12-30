@@ -3,16 +3,20 @@
   "private": true,
   "description": "Build-time only: minifies webui/static/*.css|js and vendors htmx/Leaflet/fonts locally instead of a CDN. Never installed in the runtime image - see docker/web/Dockerfile's assets stage.",
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@fontsource/figtree": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/sora": "^5.3.1",
     "axe-core": "4.14.1",
     "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
     "htmx.org": "2.0.11",
     "leaflet": "1.9.4",
     "leaflet.markercluster": "2.0.0"
   },
   "scripts": {
+    "lint": "eslint webui/static scripts",
     "build:vendor": "node scripts/copy-vendor.mjs",
     "build:css": "esbuild webui/static/app.css --bundle --minify --outfile=webui/static/dist/app.css",
     "build:js": "esbuild webui/static/app.js webui/static/tables.js webui/static/card_reorder.js webui/static/endpoint_fields.js webui/static/firmware.js webui/static/provision.js webui/static/debug_export.js webui/static/egg.js --minify --outdir=webui/static/dist",
