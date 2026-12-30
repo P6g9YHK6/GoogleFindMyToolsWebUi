@@ -1,5 +1,18 @@
 # Changelog
 
+## v2.5.2 (2026-12-30)
+
+### Fixes
+
+- Show a schedule's preview on its own device
+- Remove a header or semantic place row when its icon is clicked
+- Keep the Logs page in the address bar while filtering
+- Stop Devices and Config from scrolling sideways on a phone
+
+### Docs
+
+- Refresh screenshots
+
 ## v2.5.1 (2026-12-30)
 
 ### Fixes
