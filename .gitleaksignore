@@ -1,0 +1,13 @@
+# Looked at and harmless: Google's public app keys (shipped in its Android app
+# and web page), sample data and a board name, all in the history.
+0fb3f894a90fcf48554cd03c68fd3cbed56bd20e:Auth/fcm_receiver.py:gcp-api-key:26
+233ae96f05146c584974438896f2e589a09da321:webui/static/firmware.js:generic-api-key:297
+2ec348bec47ab02027e0392cfdadc96b063ad350:Auth/fcm_receiver.py:gcp-api-key:26
+359706c43f683f02195abb18ad37152ac52d1f44:Auth/fcm_receiver.py:gcp-api-key:26
+4bee0ab179609fc8718e9b00cc15f0cb3ebb4e46:Auth/live_device_info.py:gcp-api-key:49
+89af2fd61331ea5b9a2f51dc7c841ef2b571cf0a:FMDNCrypto/TrackerCommunication/beacon_state_decryptor.py:generic-api-key:35
+9ae554cbb6e1a82bb4e0ce232021fb1a4361151a:Auth/fcm_receiver.py:gcp-api-key:55
+9ea5e1842398b771ffdb72cec091c1e31b82ce21:FMDNCrypto/TrackerCommunication/beacon_state_decryptor.py:generic-api-key:35
+da8a0deaba58545bf43b6fbe42beb940b1eea800:Auth/live_device_info.py:gcp-api-key:49
+f0c866c1eb505b63f64b0f678fbe5511d8ee09c1:Auth/live_device_info.py:gcp-api-key:49
+ff33b494adb2f87df6fb3bf664fb23d6d5f2fb42:FMDNCrypto/TrackerCommunication/beacon_state_decryptor.py:generic-api-key:35
