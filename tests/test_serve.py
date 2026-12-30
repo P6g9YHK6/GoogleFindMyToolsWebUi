@@ -15,6 +15,7 @@ def test_uvicorn_kwargs_are_plain_http_by_default(monkeypatch):
         "port": 4321,
         "proxy_headers": True,
         "forwarded_allow_ips": "*",
+        "timeout_graceful_shutdown": 3,
     }
 
 

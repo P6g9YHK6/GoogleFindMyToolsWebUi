@@ -6,6 +6,9 @@ Local dev via `uvicorn webui.main:app --reload` (see CONTRIBUTING.md) is
 untouched by any of this - HTTPS only ever applies through this module.
 """
 
+import logging
+import os
+
 import uvicorn
 
 # webui.main (not just uvicorn.run's "webui.main:app" import-string below)
@@ -25,9 +28,12 @@ def _uvicorn_kwargs() -> dict:
     loading the TLS cert when HTTPS_ENABLED, since that has to succeed
     before uvicorn can bind. Kept separate from the uvicorn.run() call
     below so this branch is unit-testable without starting a server."""
-    kwargs = {"host": "0.0.0.0", "port": 4321}
+    kwargs: dict = {"host": "0.0.0.0", "port": 4321}
     kwargs["proxy_headers"] = True
     kwargs["forwarded_allow_ips"] = "*"
+    # Docker kills the container 10 s after asking it to stop, a locate can
+    # take a minute.
+    kwargs["timeout_graceful_shutdown"] = 3
     if config.HTTPS_ENABLED:
         cert_path, key_path = tls.ensure_cert()
         kwargs["ssl_certfile"] = cert_path
@@ -39,3 +45,7 @@ if __name__ == "__main__":
     # Import-string form (not the imported `app` object) so this behaves
     # identically to the plain-HTTP CLI invocation it replaces.
     uvicorn.run("webui.main:app", **_uvicorn_kwargs())
+    # Python would wait for the worker threads first, one of them may still be
+    # waiting for Google.
+    logging.shutdown()
+    os._exit(0)
