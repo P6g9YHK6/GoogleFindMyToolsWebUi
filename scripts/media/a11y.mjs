@@ -3,6 +3,8 @@
 //
 //   node scripts/media/a11y.mjs [app, http://127.0.0.1:4321] [site, http://127.0.0.1:4500/GoogleFindMyToolsWebUi/]
 //
+// "none" for the site checks only the app.
+//
 // Writes a markdown summary to $GITHUB_STEP_SUMMARY when it's set.
 import {appendFileSync, readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -12,7 +14,7 @@ const [app = 'http://127.0.0.1:4321', site = 'http://127.0.0.1:4500/GoogleFindMy
 const axe = readFileSync(fileURLToPath(new URL('../../node_modules/axe-core/axe.min.js', import.meta.url)), 'utf8');
 const pages = [
   ...['/', '/settings', '/firmware', '/tools', '/logs', '/auth'].map(path => ['app ' + path, new URL(path, app).href]),
-  ['site', site],
+  ...(site === 'none' ? [] : [['site', site]]),
 ];
 const looks = [['light', 1440, 900], ['dark', 1440, 900], ['phone', 390, 844]];
 

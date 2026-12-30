@@ -21,7 +21,9 @@ mypy webui       # must pass
 pytest           # must pass, coverage of webui/ stays at 80% or more
 ```
 
-CI runs all three, plus actionlint, the frontend build, a check that `requirements.lock` is current and pip-audit. There is a `.pre-commit-config.yaml` if you'd rather catch lint issues before committing (`pip install pre-commit && pre-commit install`).
+Changed a template, a script or a style? With the app running in demo mode (`DEMO_MODE=1`), `node scripts/ui/run.mjs` clicks through all of it in Chrome; add a name, like `node scripts/ui/run.mjs http://127.0.0.1:4321 endpoints`, to run only part of it.
+
+CI runs all of these, plus a Docker image test, axe-core, actionlint, the frontend build, a check that `requirements.lock` is current and pip-audit. There is a `.pre-commit-config.yaml` if you'd rather catch lint issues before committing (`pip install pre-commit && pre-commit install`).
 
 Add tests for new behaviour. `tests/conftest.py` explains the mocking patterns most tests use ("patch where it's looked up").
 
