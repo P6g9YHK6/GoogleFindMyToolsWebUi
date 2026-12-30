@@ -1,0 +1,28 @@
+# Keeps private files and things the app doesn't need out of the image. The
+# published images come from a clean checkout, a local build doesn't.
+.git
+.github
+**/.env
+**/.env.*
+!.env.example
+Auth/auth.yaml
+Auth/secrets.json
+webui/data
+webui/firmware
+webui/static/dist
+webui/static/vendor
+**/node_modules
+**/__pycache__
+**/.venv
+**/venv
+.coverage
+.*_cache
+reports
+smoke
+docs
+graphics
+site
+tests
+ZephyrFirmware/*
+# Shown on the Firmware page
+!ZephyrFirmware/README.md
