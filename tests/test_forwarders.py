@@ -310,7 +310,7 @@ def test_forward_to_custom_device_name_is_not_overridable(monkeypatch):
     }
     location = {"is_semantic": False, "latitude": 1.0, "longitude": 2.0, "time": 1}
     custom.forward_to_custom(endpoint_cfg, location, "Pixel 8", "My Phone")
-    assert captured["url"] == "https://nc.local/x/Pixel 8/My Phone"
+    assert captured["url"] == "https://nc.local/x/Pixel%208/My%20Phone"
 
 
 def test_forward_to_custom_device_alias_falls_back_to_device_name(monkeypatch):
@@ -337,7 +337,7 @@ def test_forward_to_custom_device_alias_falls_back_to_device_name(monkeypatch):
     }
     location = {"is_semantic": False, "latitude": 1.0, "longitude": 2.0, "time": 1}
     custom.forward_to_custom(endpoint_cfg, location, "My Phone")
-    assert captured["url"] == "https://nc.local/x/My Phone/My Phone"
+    assert captured["url"] == "https://nc.local/x/My%20Phone/My%20Phone"
 
 
 def test_build_context_includes_tracker_id():
@@ -445,7 +445,7 @@ def test_forward_to_custom_substitutes_device_meta_fields(monkeypatch):
     location = {"is_semantic": False, "latitude": 1.0, "longitude": 2.0, "time": 1}
     device_meta = {"manufacturer": "Chipolo", "model": "ONE Point", "imei": "354935091234567"}
     custom.forward_to_custom(endpoint_cfg, location, "My Phone", device_meta=device_meta)
-    assert captured["url"] == "https://svc.example/?mfr=Chipolo&model=ONE Point&imei=354935091234567"
+    assert captured["url"] == "https://svc.example/?mfr=Chipolo&model=ONE%20Point&imei=354935091234567"
 
 
 def test_build_context_exposes_status_and_own_report():
@@ -592,7 +592,7 @@ def test_forward_to_custom_device_name_uses_device_display_name(monkeypatch):
     }
     location = {"is_semantic": False, "latitude": 1.0, "longitude": 2.0, "time": 1}
     custom.forward_to_custom(endpoint_cfg, location, "My Phone")
-    assert captured["url"] == "https://nc.local/x/My Phone"
+    assert captured["url"] == "https://nc.local/x/My%20Phone"
 
 
 def test_build_context_splits_google_and_current_timestamp(monkeypatch):
@@ -708,7 +708,7 @@ def test_forward_to_custom_sends_a_semantic_reading_with_mapped_coordinates(monk
     assert custom.forward_to_custom(endpoint_cfg, location, "My Tracker") is True
     assert captured["url"] == (
         "https://svc.example/?lat=45.0&lon=9.0&status=SEMANTIC"
-        "&is_semantic=True&semantic_name=Nest Mini - Living Room"
+        "&is_semantic=True&semantic_name=Nest%20Mini%20-%20Living%20Room"
     )
 
 

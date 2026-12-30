@@ -18,6 +18,8 @@ STATE_KEYS = (
     "last_forward_status", "last_forward_time",
     "last_sent_lat", "last_sent_lon", "last_sent_fix_time",
     "consecutive_failures",
+    # Readings this endpoint is done with, see webui/scheduler.py
+    "handled",
 )
 
 

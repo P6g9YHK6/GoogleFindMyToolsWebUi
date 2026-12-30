@@ -162,7 +162,8 @@ def forward_to_mqtt(
     ctx = build_context(endpoint_cfg, location, device_name, device_alias, tracker_id, device_meta)
     topic = render_topic(broker.topic_template, ctx)
     body_type = endpoint_cfg.get("body_type") or "none"
-    payload = _render(endpoint_cfg.get("body") or "", ctx) if body_type != "none" else ""
+    payload = (_render(endpoint_cfg.get("body") or "", ctx, "json" if body_type == "json" else "text",
+                       endpoint_cfg.get("variables") or {}) if body_type != "none" else "")
     qos = qos_of(endpoint_cfg)
     retain = retain_of(endpoint_cfg)
 

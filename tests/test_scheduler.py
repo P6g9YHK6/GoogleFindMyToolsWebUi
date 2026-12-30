@@ -8,8 +8,25 @@ import logging
 import time
 from datetime import datetime
 
+import pytest
+
 from webui import scheduler
 from webui.forwarders import policy
+
+
+async def _run_polls(monkeypatch, canonic_id, count):
+    """Exactly this many polls, whatever the clock says: the wait for the next
+    cron run returns at once, and ends the loop after the last one."""
+    waits = {"n": 0}
+
+    async def wait_until(_wake_at):
+        waits["n"] += 1
+        if waits["n"] > count:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(scheduler, "_wait_until", wait_until)
+    with pytest.raises(asyncio.CancelledError):
+        await scheduler._poll_device(canonic_id)
 
 
 def test_next_run_computes_next_cron_occurrence():
@@ -159,27 +176,7 @@ async def test_poll_device_shares_one_locate_call_across_due_endpoints(monkeypat
 
     monkeypatch.setattr(scheduler, "locate_device", locate_then_signal)
 
-    orig_sleep = asyncio.sleep
-
-    # Real sleep again as soon as the first tick is in, not only once this test
-    # gets scheduled to restore it: the loop can otherwise get a second tick in
-    # before that.
-    async def fast_sleep(secs):
-        await orig_sleep(secs if first_tick_done.is_set() else 0)
-
-    monkeypatch.setattr(asyncio, "sleep", fast_sleep)
-
-    task = asyncio.create_task(scheduler._poll_device(canonic_id))
-    try:
-        await asyncio.wait_for(first_tick_done.wait(), timeout=5)
-    finally:
-        monkeypatch.setattr(asyncio, "sleep", orig_sleep)
-    await orig_sleep(0.5)  # let the forward+writeback following that locate call finish
-    task.cancel()
-    try:
-        await task
-    except asyncio.CancelledError:
-        pass
+    await _run_polls(monkeypatch, canonic_id, 1)
 
     assert call_count["n"] == 1
 
@@ -216,41 +213,13 @@ async def test_poll_device_records_last_sent_position_on_success(monkeypatch, tm
 
     monkeypatch.setattr(scheduler, "locate_device", locate_then_signal)
 
-    orig_sleep = asyncio.sleep
-    sleep_calls = {"n": 0}
-
-    async def fast_sleep(_secs):
-        # Only the very first sleep (before the one tick under test) is
-        # fast-forwarded - a second one falls through to a real sleep, so a
-        # scheduling race can't let a second tick sneak in and race
-        # tick_done's restore-of-real-sleep below (it dispatches this
-        # mocked, instant _dispatch_forward via asyncio.to_thread, which
-        # sometimes resolves before this test coroutine gets a turn to
-        # restore real sleep - see the identical, deliberately duplicate
-        # tick covered instead by
-        # test_poll_device_skips_forwarding_a_reading_google_already_reported).
-        sleep_calls["n"] += 1
-        await orig_sleep(0 if sleep_calls["n"] <= 1 else _secs)
-
-    monkeypatch.setattr(asyncio, "sleep", fast_sleep)
-
     canonic_id = "position-tracking-device"
     config_store.set_device_config(canonic_id, {
         "display_name": "Test",
         "endpoints": [_traccar_endpoint(cron="* * * * *")],
     })
 
-    task = asyncio.create_task(scheduler._poll_device(canonic_id))
-    try:
-        await asyncio.wait_for(tick_done.wait(), timeout=5)
-    finally:
-        monkeypatch.setattr(asyncio, "sleep", orig_sleep)
-    await orig_sleep(0.5)  # let the forward+writeback following that locate call finish
-    task.cancel()
-    try:
-        await task
-    except asyncio.CancelledError:
-        pass
+    await _run_polls(monkeypatch, canonic_id, 1)
 
     ep = config_store.get_device_config(canonic_id)["endpoints"][0]
     assert "last_forward_status" not in ep  # not config anymore - see latest_values_store
@@ -301,29 +270,7 @@ async def test_poll_device_checks_staleness_inline_on_every_tick(monkeypatch, tm
 
     monkeypatch.setattr(scheduler, "locate_device", locate_returns_nothing)
 
-    orig_sleep = asyncio.sleep
-    sleep_calls = {"n": 0}
-
-    async def fast_sleep(_secs):
-        # Same "only the first sleep is fast" guard as
-        # test_poll_device_records_last_sent_position_on_success above - stops
-        # a second tick from sneaking in and racing the assertions below.
-        sleep_calls["n"] += 1
-        await orig_sleep(0 if sleep_calls["n"] <= 1 else _secs)
-
-    monkeypatch.setattr(asyncio, "sleep", fast_sleep)
-
-    task = asyncio.create_task(scheduler._poll_device(canonic_id))
-    try:
-        await asyncio.wait_for(tick_done.wait(), timeout=5)
-    finally:
-        monkeypatch.setattr(asyncio, "sleep", orig_sleep)
-    await orig_sleep(0.3)  # let the rest of this tick (forwarding, then the staleness check) finish
-    task.cancel()
-    try:
-        await task
-    except asyncio.CancelledError:
-        pass
+    await _run_polls(monkeypatch, canonic_id, 1)
 
     assert latest_values_store.get_device_staleness(canonic_id)["alert_active"] is True
 
@@ -363,32 +310,13 @@ async def test_poll_device_forwards_a_semantic_reading_with_mapped_coordinates(m
 
     monkeypatch.setattr(scheduler, "locate_device", locate_then_signal)
 
-    orig_sleep = asyncio.sleep
-    sleep_calls = {"n": 0}
-
-    async def fast_sleep(_secs):
-        sleep_calls["n"] += 1
-        await orig_sleep(0 if sleep_calls["n"] <= 1 else _secs)
-
-    monkeypatch.setattr(asyncio, "sleep", fast_sleep)
-
     canonic_id = "semantic-mapped-device"
     config_store.set_device_config(canonic_id, {
         "display_name": "Test",
         "endpoints": [_traccar_endpoint(cron="* * * * *")],
     })
 
-    task = asyncio.create_task(scheduler._poll_device(canonic_id))
-    try:
-        await asyncio.wait_for(tick_done.wait(), timeout=5)
-    finally:
-        monkeypatch.setattr(asyncio, "sleep", orig_sleep)
-    await orig_sleep(0.5)
-    task.cancel()
-    try:
-        await task
-    except asyncio.CancelledError:
-        pass
+    await _run_polls(monkeypatch, canonic_id, 1)
 
     assert len(dispatched) == 1
     assert dispatched[0]["latitude"] == 45.0
@@ -436,13 +364,6 @@ async def test_poll_device_passes_its_own_canonic_id_and_device_meta(monkeypatch
 
     monkeypatch.setattr(scheduler, "locate_device", locate_then_signal)
 
-    orig_sleep = asyncio.sleep
-
-    async def fast_sleep(_secs):
-        await orig_sleep(0)
-
-    monkeypatch.setattr(asyncio, "sleep", fast_sleep)
-
     canonic_id = "tracker-id-device"
     config_store.set_device_config(canonic_id, {
         "display_name": "Test",
@@ -450,17 +371,7 @@ async def test_poll_device_passes_its_own_canonic_id_and_device_meta(monkeypatch
         "endpoints": [_traccar_endpoint(cron="* * * * *")],
     })
 
-    task = asyncio.create_task(scheduler._poll_device(canonic_id))
-    try:
-        await asyncio.wait_for(tick_done.wait(), timeout=5)
-    finally:
-        monkeypatch.setattr(asyncio, "sleep", orig_sleep)
-    await orig_sleep(0.5)
-    task.cancel()
-    try:
-        await task
-    except asyncio.CancelledError:
-        pass
+    await _run_polls(monkeypatch, canonic_id, 1)
 
     assert captured["tracker_id"] == canonic_id
     assert captured["device_meta"] == {"manufacturer": "Chipolo", "model": "ONE Point"}
@@ -488,30 +399,13 @@ async def test_poll_device_persists_last_location_for_the_devices_page(monkeypat
 
     monkeypatch.setattr(scheduler, "locate_device", locate_then_signal)
 
-    orig_sleep = asyncio.sleep
-
-    async def fast_sleep(_secs):
-        await orig_sleep(0)
-
-    monkeypatch.setattr(asyncio, "sleep", fast_sleep)
-
     canonic_id = "position-tracking-device-2"
     config_store.set_device_config(canonic_id, {
         "display_name": "Test",
         "endpoints": [_traccar_endpoint(cron="* * * * *")],
     })
 
-    task = asyncio.create_task(scheduler._poll_device(canonic_id))
-    try:
-        await asyncio.wait_for(tick_done.wait(), timeout=5)
-    finally:
-        monkeypatch.setattr(asyncio, "sleep", orig_sleep)
-    await orig_sleep(0.5)
-    task.cancel()
-    try:
-        await task
-    except asyncio.CancelledError:
-        pass
+    await _run_polls(monkeypatch, canonic_id, 1)
 
     saved = device_location_store.get_last_location(canonic_id)
     assert saved is not None
@@ -552,32 +446,13 @@ async def test_poll_device_skips_forwarding_a_reading_google_already_reported(mo
 
     monkeypatch.setattr(scheduler, "locate_device", locate_returning_the_same_fix_twice)
 
-    orig_sleep = asyncio.sleep
-
-    async def fast_sleep(_secs):
-        await orig_sleep(0)
-
-    monkeypatch.setattr(asyncio, "sleep", fast_sleep)
-
     canonic_id = "duplicate-reading-device"
     config_store.set_device_config(canonic_id, {
         "display_name": "Test",
         "endpoints": [_traccar_endpoint(cron="* * * * *")],
     })
 
-    task = asyncio.create_task(scheduler._poll_device(canonic_id))
-    try:
-        await asyncio.wait_for(ticks_done[0].wait(), timeout=5)
-        await orig_sleep(0.5)  # let the first tick's forward+writeback finish
-        await asyncio.wait_for(ticks_done[1].wait(), timeout=5)
-        await orig_sleep(0.5)  # let the second tick's forward+writeback finish
-    finally:
-        monkeypatch.setattr(asyncio, "sleep", orig_sleep)
-    task.cancel()
-    try:
-        await task
-    except asyncio.CancelledError:
-        pass
+    await _run_polls(monkeypatch, canonic_id, 2)
 
     # only the first tick actually dispatched - carrying the "first_seen"
     # device_location_store stamped onto it.
@@ -617,34 +492,13 @@ async def test_poll_device_only_forwards_the_most_recent_reading_in_a_batch(monk
 
     monkeypatch.setattr(scheduler, "locate_device", locate_then_signal)
 
-    orig_sleep = asyncio.sleep
-    sleep_calls = {"n": 0}
-
-    async def fast_sleep(_secs):
-        # See test_poll_device_records_last_sent_position_on_success's
-        # identical guard - keeps this to exactly one tick deterministically.
-        sleep_calls["n"] += 1
-        await orig_sleep(0 if sleep_calls["n"] <= 1 else _secs)
-
-    monkeypatch.setattr(asyncio, "sleep", fast_sleep)
-
     canonic_id = "batch-most-recent-device"
     config_store.set_device_config(canonic_id, {
         "display_name": "Test",
         "endpoints": [_traccar_endpoint(cron="* * * * *")],
     })
 
-    task = asyncio.create_task(scheduler._poll_device(canonic_id))
-    try:
-        await asyncio.wait_for(tick_done.wait(), timeout=5)
-    finally:
-        monkeypatch.setattr(asyncio, "sleep", orig_sleep)
-    await orig_sleep(0.5)  # let the forward+writeback following that locate call finish
-    task.cancel()
-    try:
-        await task
-    except asyncio.CancelledError:
-        pass
+    await _run_polls(monkeypatch, canonic_id, 1)
 
     # only the newer reading was actually dispatched - carrying the
     # "first_seen" device_location_store stamped onto it.

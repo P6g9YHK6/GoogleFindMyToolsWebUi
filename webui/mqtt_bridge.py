@@ -267,9 +267,11 @@ class _Connection:
             self.last_account = status
             self._publish(ACCOUNT_TOPIC, status)
 
-    def close(self, remove_devices: bool):
+    def close(self, remove_devices: bool, say_offline: bool = True):
         """remove_devices: no tracker here wants Home Assistant anymore, so
-        take their devices out of it too (not on a plain shutdown)."""
+        take their devices out of it too (not on a plain shutdown).
+        say_offline: off when another login on the same broker stays, the
+        status topic is shared between them."""
         try:
             with self.lock:
                 infos = []
@@ -277,7 +279,8 @@ class _Connection:
                     if remove_devices:
                         self.trackers = {}
                         self._publish_trackers()
-                    infos.append(self._publish(STATUS_TOPIC, "offline"))
+                    if say_offline:
+                        infos.append(self._publish(STATUS_TOPIC, "offline"))
             for info in infos:
                 info.wait_for_publish(CLOSE_TIMEOUT_S)
         except Exception as e:
@@ -327,7 +330,8 @@ def sync():
     wanted = _wanted()
     for key in [k for k in _connections if k not in wanted]:
         # Off the event loop: it waits a moment for the removals to go out.
-        threading.Thread(target=_connections.pop(key).close, args=(True,), daemon=True).start()
+        still_there = any(other[1:3] == key[1:3] for other in wanted)
+        threading.Thread(target=_connections.pop(key).close, args=(True, not still_there), daemon=True).start()
     for key, (broker, insecure, trackers) in wanted.items():
         if key not in _connections:
             _connections[key] = _Connection(broker, insecure, _loop)

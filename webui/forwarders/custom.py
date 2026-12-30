@@ -2,9 +2,11 @@
 {{variable}} templating - Traccar and Nextcloud PhoneTrack are just presets
 that pre-fill this (see presets.py), not separate code paths."""
 
+import json
 import logging
 import re
 import time
+from urllib.parse import quote
 
 import httpx
 
@@ -19,7 +21,12 @@ MAX_LOGGED_RESPONSE_CHARS = 2000
 _TOKEN_RE = re.compile(r"\{\{(\w+)\}\}")
 
 
-def _render(template: str, ctx: dict) -> str:
+def _in_json_string(before: str) -> bool:
+    """Whether the text right after `before` is inside a "..." of a JSON body."""
+    return len(re.findall(r'(?<!\\)(?:\\\\)*"', before)) % 2 == 1
+
+
+def _render(template: str, ctx: dict, kind: str = "text", raw_keys=()) -> str:
     """Substitutes {{name}} tokens from ctx. A token ctx has never heard of
     (e.g. a typo) is left in place rather than dropped, so a bad template is
     obvious in the request itself. A *known* variable that's simply unset for
@@ -30,7 +37,13 @@ def _render(template: str, ctx: dict) -> str:
     number. Either way a token that resolves to "" logs a warning, since
     otherwise nothing looks broken - unless it's quoted ("{{battery_pct}}"),
     where an empty string is a valid, deliberate value (e.g. the Home
-    Assistant MQTT preset's fields that only phones fill in)."""
+    Assistant MQTT preset's fields that only phones fill in).
+
+    kind says what the value lands in, so it can't break out of it: "url"
+    percent-encodes it (a # in a nickname would cut off the rest of the
+    URL), "json" escapes it, and an empty value outside quotes becomes null.
+    raw_keys (an endpoint's legacy "variables") are part of the template
+    itself and go in as they are."""
     if not template:
         return ""
 
@@ -40,6 +53,12 @@ def _render(template: str, ctx: dict) -> str:
             return m.group(0)
         value = ctx[key]
         rendered = "" if value is None else str(value)
+        if kind == "url" and key not in raw_keys and m.start() > 0:
+            rendered = quote(rendered, safe="")
+        elif kind == "json" and key not in raw_keys:
+            if rendered == "" and not _in_json_string(template[:m.start()]):
+                return "null"
+            rendered = json.dumps(rendered, ensure_ascii=False)[1:-1]
         quoted = template[m.start() - 1:m.start()] == '"' and template[m.end():m.end() + 1] == '"'
         if rendered == "" and not quoted:
             logger.warning("Template variable {{%s}} resolved to an empty value", key)
@@ -148,7 +167,8 @@ def forward_to_custom(
     # Query params live in the URL itself (a literal "?key=value"), not a
     # separate table - passing a `params=` kwarg to httpx would replace
     # rather than merge with it, silently discarding a typed-in querystring.
-    url = _render(url_template, ctx)
+    raw_keys = endpoint_cfg.get("variables") or {}
+    url = _render(url_template, ctx, "url", raw_keys)
     headers = {k: _render(v, ctx) for k, v in (endpoint_cfg.get("headers") or {}).items()}
     method = (endpoint_cfg.get("method") or "GET").strip().upper() or "GET"
 
@@ -158,7 +178,7 @@ def forward_to_custom(
     data: dict[str, str] | None = None
 
     if body_type == "json" and body_raw.strip():
-        content = _render(body_raw, ctx)
+        content = _render(body_raw, ctx, "json", raw_keys)
         headers.setdefault("Content-Type", "application/json")
     elif body_type == "raw" and body_raw.strip():
         content = _render(body_raw, ctx)
@@ -194,10 +214,12 @@ def preview_request(
     """Non-sending dry-run of forward_to_custom, for the "Send now"
     confirmation - kept alongside it so the two can't drift on templating."""
     ctx = build_context(endpoint_cfg, location, device_name, device_alias, tracker_id, device_meta)
-    url = _render((endpoint_cfg.get("url") or "").strip(), ctx)
+    raw_keys = endpoint_cfg.get("variables") or {}
+    url = _render((endpoint_cfg.get("url") or "").strip(), ctx, "url", raw_keys)
     headers = {k: _render(v, ctx) for k, v in (endpoint_cfg.get("headers") or {}).items()}
     body_type = endpoint_cfg.get("body_type") or "none"
-    body = _render(endpoint_cfg.get("body") or "", ctx) if body_type != "none" else ""
+    body = (_render(endpoint_cfg.get("body") or "", ctx, "json" if body_type == "json" else "text", raw_keys)
+            if body_type != "none" else "")
     return {
         "method": (endpoint_cfg.get("method") or "GET").strip().upper() or "GET",
         "url": url, "headers": headers, "body_type": body_type, "body": body,
