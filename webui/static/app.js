@@ -1,3 +1,79 @@
+// A failed htmx request changes nothing on the page by itself, so without this a click
+// looks like it did nothing and a part still loading says "Loading" forever.
+(() => {
+  // Polls retry on their own, and would bring the message back every few seconds.
+  const isPoll = (elt) => (elt?.getAttribute?.("hx-trigger") || "").includes("every");
+  let leaving = false;
+  window.addEventListener("beforeunload", () => {
+    leaving = true;
+    setTimeout(() => { leaving = false; }, 2000); // the visitor chose to stay
+  });
+
+  function reason(xhr) {
+    const type = xhr.getResponseHeader("content-type") || "";
+    let text = "";
+    if (type.startsWith("text/plain")) text = xhr.responseText.trim();
+    else if (type.startsWith("application/json")) {
+      try {
+        const { detail, error } = JSON.parse(xhr.responseText);
+        text = [detail, error].find((t) => typeof t === "string") || "";
+      } catch (e) {}
+    }
+    return text && text.length <= 300 ? text : `The app answered with an error (${xhr.status}), see its log.`;
+  }
+
+  window.hideRequestError = () => document.getElementById("request-error")?.remove();
+  window.showRequestError = (text) => {
+    window.hideRequestError();
+    const box = document.createElement("div");
+    box.id = "request-error";
+    box.className = "request-error";
+    box.setAttribute("role", "alert");
+    box.innerHTML = '<svg class="icon icon-sm"><use href="#i-alert"/></svg><span></span>' +
+      '<button type="button" class="icon-btn" aria-label="Dismiss"><svg class="icon icon-sm"><use href="#i-x"/></svg></button>';
+    box.querySelector("span").textContent = text;
+    box.querySelector("button").addEventListener("click", window.hideRequestError);
+    document.body.appendChild(box);
+  };
+
+  function failed(elt, text) {
+    if (leaving || isPoll(elt)) return;
+    window.showRequestError(text);
+    // Loads by itself when the page opens: say it there too, nothing else will.
+    if (/\bload\b/.test(elt?.getAttribute?.("hx-trigger") || "")) {
+      elt.innerHTML = '<p class="form-error"></p>';
+      elt.firstChild.textContent = `Couldn't load this. ${text}`;
+      if (elt.id === "device-table") window.hideMapLoading?.();
+    }
+  }
+
+  document.addEventListener("htmx:responseError", (e) => failed(e.detail.elt, reason(e.detail.xhr)));
+  document.addEventListener("htmx:sendError", (e) => failed(e.detail.elt, "No answer from the app. Is it running, and is this device online?"));
+  document.addEventListener("htmx:afterRequest", (e) => {
+    if (e.detail.successful && !isPoll(e.detail.elt)) window.hideRequestError();
+  });
+})();
+
+// Browsers only offer navigator.clipboard on HTTPS and localhost; anywhere else a selected
+// field and the old copy command still work. Resolves to whether it was copied.
+window.copyText = async (text) => {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (e) {}
+  const before = document.activeElement;
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+  document.body.appendChild(field);
+  field.select();
+  let copied = false;
+  try { copied = document.execCommand("copy"); } catch (e) {}
+  field.remove();
+  before?.focus?.({ preventScroll: true });
+  return copied;
+};
+
 document.addEventListener("DOMContentLoaded", () => {
   const mapEl = document.getElementById("map");
   if (!mapEl) return;
@@ -384,10 +460,11 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("click", (e) => {
     const btn = e.target.closest(".map-popup-coords[data-copy], .map-menu-copy[data-copy]");
     if (!btn) return;
-    navigator.clipboard?.writeText(btn.dataset.copy).then(() => {
+    window.copyText(btn.dataset.copy).then((copied) => {
+      if (!copied) return;
       btn.classList.add("copied");
       setTimeout(() => btn.classList.remove("copied"), 1200);
-    }).catch(() => {});
+    });
   });
 
   // Hovering a location's row in the table bounces its map pin; hovering a
@@ -734,6 +811,14 @@ document.addEventListener("DOMContentLoaded", () => {
   // keeps wherever the map was panned to.
   let seeded = false;
   window.seedMapMarkers = function (devices) {
+    // The list is complete: whatever isn't on it was removed.
+    const listed = new Set((devices || []).map((device) => device.canonic_id));
+    for (const canonicId of Array.from(deviceLocationsByCanonicId.keys())) {
+      if (listed.has(canonicId)) continue;
+      upsertDeviceMarkers(canonicId, "", "", [], null, -1);
+      for (const map of [markersByDevice, circlesByDevice, deviceLocationsByCanonicId]) map.delete(canonicId);
+    }
+    expandedOverflows.clear(); // the new list comes with every "+N more pings" closed
     for (const device of devices || []) {
       deviceLocationsByCanonicId.set(device.canonic_id, {
         name: device.name, alias: device.alias, locations: device.locations, source: null,
@@ -811,14 +896,6 @@ document.addEventListener("DOMContentLoaded", () => {
   connect();
 });
 
-    // The list is complete: whatever isn't on it was removed.
-    const listed = new Set((devices || []).map((device) => device.canonic_id));
-    for (const canonicId of Array.from(deviceLocationsByCanonicId.keys())) {
-      if (listed.has(canonicId)) continue;
-      upsertDeviceMarkers(canonicId, "", "", [], null, -1);
-      for (const map of [markersByDevice, circlesByDevice, deviceLocationsByCanonicId]) map.delete(canonicId);
-    }
-    expandedOverflows.clear(); // the new list comes with every "+N more pings" closed
 // Live "time until next poll" under the Devices table's "Next poll" column
 // (see devices/_table.html's data-next-poll-ts) - deliberately not nested
 // inside the #map-guarded block above, since this has nothing to do with

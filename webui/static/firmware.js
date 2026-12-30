@@ -204,11 +204,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const btn = event.target.closest("[data-copy-target]");
     if (!btn) return;
     const text = document.getElementById(btn.dataset.copyTarget).textContent.trim();
-    try {
-      await navigator.clipboard.writeText(text);
+    if (await window.copyText(text)) {
       btn.textContent = "Copied";
-    } catch (e) {
-      // No clipboard access (plain-HTTP page) - select it for a manual copy.
+    } else {
+      // Not allowed to copy at all - select it for a manual copy.
       const range = document.createRange();
       range.selectNodeContents(document.getElementById(btn.dataset.copyTarget));
       getSelection().removeAllRanges();

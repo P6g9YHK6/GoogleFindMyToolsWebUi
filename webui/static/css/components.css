@@ -413,3 +413,25 @@ td button {
 .tool-card + .tool-card {
   margin-top: 1rem;
 }
+
+/* A request that failed, see app.js. Above everything, whatever part of the
+   page the click was in. */
+.request-error {
+  position: fixed;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  color: var(--danger);
+  background: var(--surface);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
