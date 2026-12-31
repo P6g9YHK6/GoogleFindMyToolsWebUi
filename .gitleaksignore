@@ -1,6 +1,7 @@
 # Looked at and harmless: Google's public app keys (shipped in its Android app
 # and web page), sample data and a board name, all in the history.
 0fb3f894a90fcf48554cd03c68fd3cbed56bd20e:Auth/fcm_receiver.py:gcp-api-key:26
+1b9129b44d132112e1fc5f809e18cb843142558e:tests/test_debug_export.py:generic-api-key:496
 233ae96f05146c584974438896f2e589a09da321:webui/static/firmware.js:generic-api-key:297
 2ec348bec47ab02027e0392cfdadc96b063ad350:Auth/fcm_receiver.py:gcp-api-key:26
 359706c43f683f02195abb18ad37152ac52d1f44:Auth/fcm_receiver.py:gcp-api-key:26
