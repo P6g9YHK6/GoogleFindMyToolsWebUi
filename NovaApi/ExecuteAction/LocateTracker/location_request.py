@@ -71,7 +71,10 @@ def get_location_data_for_device(canonic_device_id, name, timeout: float = 60, c
     try:
         hex_payload = create_location_request(canonic_device_id, fcm_token, request_uuid)
         nova_request(NOVA_ACTION_API_SCOPE, hex_payload)
-        logger.info("Location request for %s accepted by Google, waiting up to %ss for the answer.", name, timeout)
+        # The answer can arrive before nova_request returns; only say "waiting"
+        # when it has not.
+        if not received.is_set():
+            logger.info("Location request for %s accepted by Google, waiting up to %ss for the answer.", name, timeout)
 
         if not received.wait(timeout=timeout):
             # This is the only signal of a "no FCM push ever arrived" failure -

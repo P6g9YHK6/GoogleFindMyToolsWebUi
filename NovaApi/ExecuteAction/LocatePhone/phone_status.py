@@ -214,7 +214,8 @@ def get_phone_status(android_id: int, name: str, timeout: float = 60, capture: d
     pushes_before = receiver.pushes_received()
     try:
         nova_request(NOVA_ACTION_API_SCOPE, create_phone_locate_request(android_id, fcm_token, request_uuid, key))
-        logger.info("Phone status request for %s accepted by Google, waiting up to %ss for the phone.", name, timeout)
+        if not received.is_set():
+            logger.info("Phone status request for %s accepted by Google, waiting up to %ss for the phone.", name, timeout)
         if not received.wait(timeout=timeout):
             logger.warning("Timed out after %ss waiting for phone status of %s. %s",
                            timeout, name, receiver.diagnostics(pushes_before))
