@@ -12,6 +12,7 @@ NEW_SHA = "b" * 40
 @pytest.fixture(autouse=True)
 def reset_state(monkeypatch):
     monkeypatch.setattr(update_check, "_state", {"available": False, "url": "", "latest": ""})
+    monkeypatch.setattr(update_check, "_notified", {"latest": ""})
 
 
 def _build(monkeypatch, sha, branch):
@@ -107,3 +108,46 @@ def test_footer_shows_the_chip_only_when_available(client):
     html = client.get("/logs").text
     assert 'class="update-chip" href="https://example/compare"' in html
     assert "Update available" in html
+
+
+def _release_handler(latest):
+    return lambda request: httpx.Response(200, json={"tag_name": latest, "html_url": f"https://example/{latest}"})
+
+
+async def test_a_new_version_is_logged_once_as_a_warning(monkeypatch, caplog):
+    """A WARNING is what webui/notify.py forwards to Apprise."""
+    _build(monkeypatch, OLD_SHA, "v2.3.1")
+
+    with caplog.at_level("WARNING", logger="webui.update_check"):
+        for _ in range(3):
+            async with _client(_release_handler("v2.4.0")) as client:
+                await update_check.check_once(client)
+        async with _client(_release_handler("v2.5.0")) as client:
+            await update_check.check_once(client)
+
+    messages = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert messages == ["Update available: v2.4.0. Changes: https://example/v2.4.0",
+                        "Update available: v2.5.0. Changes: https://example/v2.5.0"]
+
+
+async def test_no_update_logs_nothing(monkeypatch, caplog):
+    _build(monkeypatch, OLD_SHA, "v2.3.1")
+
+    with caplog.at_level("WARNING", logger="webui.update_check"):
+        async with _client(_release_handler("v2.3.1")) as client:
+            await update_check.check_once(client)
+
+    assert not [r for r in caplog.records if r.levelname == "WARNING"]
+
+
+async def test_dev_update_names_the_image(monkeypatch, caplog):
+    _build(monkeypatch, OLD_SHA, "main")
+
+    def handler(request):
+        return httpx.Response(200, json={"workflow_runs": [{"head_sha": NEW_SHA, "event": "push"}]})
+
+    with caplog.at_level("WARNING", logger="webui.update_check"):
+        async with _client(handler) as client:
+            await update_check.check_once(client)
+
+    assert f"Update available: a new :dev image ({NEW_SHA[:7]})" in caplog.text

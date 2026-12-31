@@ -11,7 +11,12 @@ than main's HEAD, so the chip never shows up before a :dev image with that
 commit actually exists. Release compares against GitHub's latest release.
 
 Every 6 h, unauthenticated: well under GitHub's 60 requests/hour per IP.
-Any failure keeps whatever was known before, it's only a hint."""
+Any failure keeps whatever was known before, it's only a hint.
+
+A newly found version is also logged once as a WARNING, which is what the
+notification framework forwards (webui/notify.py, APPRISE_URLS), so an
+update shows up there too, not only in the footer. Once per version per
+start, not on every check."""
 
 import asyncio
 import logging
@@ -29,6 +34,8 @@ _INTERVAL_S = 6 * 3600
 _VERSION_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 
 _state: dict = {"available": False, "url": "", "latest": ""}
+# The version the last notification was about, so each one is sent once.
+_notified: dict = {"latest": ""}
 
 
 def _version(tag: str) -> tuple[int, int, int] | None:
@@ -48,6 +55,14 @@ def channel() -> str | None:
 
 def status() -> dict:
     return _state
+
+
+def _notify_if_new(ch: str) -> None:
+    if not _state["available"] or _state["latest"] == _notified["latest"]:
+        return
+    _notified["latest"] = _state["latest"]
+    what = f"{_state['latest']}" if ch == "release" else f"a new :dev image ({_state['latest']})"
+    logger.warning("Update available: %s. Changes: %s", what, _state["url"])
 
 
 async def _fetch(client: httpx.AsyncClient, path: str, **params) -> dict:
@@ -81,6 +96,7 @@ async def check_once(client: httpx.AsyncClient | None = None) -> None:
             available = bool(head) and head != config.GFMT_BUILD_SHA
             url = f"https://github.com/{REPO}/compare/{config.GFMT_BUILD_SHA}...{head}" if available else ""
             _state.update(available=available, url=url, latest=head[:7])
+        _notify_if_new(ch)
     except (httpx.HTTPError, ValueError) as e:
         logger.debug("Update check failed: %s", e)
     finally:

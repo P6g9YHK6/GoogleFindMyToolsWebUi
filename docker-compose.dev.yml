@@ -94,7 +94,7 @@ services:
       # - EID_UPLOAD_MAX_DAYS=2
 
       # --- Updates (applies after a restart) ---
-      # Check for updates. Asks GitHub every 6 h whether a newer image exists for this one's channel (dev or release).
+      # Check for updates. Asks GitHub every 6 h whether a newer image exists for this one's channel (dev or release), and sends a notification once per new version.
       # - UPDATE_CHECK=1
 
       # --- Web access (applies after a restart) ---
