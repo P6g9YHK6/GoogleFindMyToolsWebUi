@@ -556,6 +556,37 @@ async def test_forward_now_logs_the_destinations_actual_response_body(monkeypatc
     assert entries[0]["response"] == '200: {"done":1,"friends":[],"pointId":123,"deviceId":19}'
 
 
+async def test_forward_now_names_a_device_without_an_alias(monkeypatch, tmp_path):
+    """The settings form stores a blank display_name when no alias is set,
+    so the locate must not get that blank as the device name (it ended up
+    in log lines like "waiting for phone status of .")."""
+    from webui import config
+    from webui.forwarders import config_store
+
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "DEVICES_PATH", tmp_path / "devices.yaml")
+    monkeypatch.setattr(config, "FORWARD_LOG_PATH", tmp_path / "forward_log.json")
+
+    names = []
+
+    async def fake_locate_device(canonic_id, name, timeout=None, phone_status=False):
+        names.append(name)
+        return []
+
+    monkeypatch.setattr(scheduler, "locate_device", fake_locate_device)
+
+    canonic_id = "blank-alias-device"
+    config_store.set_device_config(canonic_id, {
+        "display_name": "",
+        "google_name": "Pixel 9",
+        "endpoints": [_traccar_endpoint(cron="0 0 1 1 *", url="https://nc.local/logGet")],
+    })
+
+    await scheduler.forward_now(canonic_id, 0)
+
+    assert names == ["Pixel 9"]
+
+
 async def test_dead_tasks_reports_a_task_that_crashed():
     async def boom():
         raise ValueError("boom")

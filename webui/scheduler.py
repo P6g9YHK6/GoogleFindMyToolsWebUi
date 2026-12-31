@@ -272,15 +272,17 @@ async def _poll_device(canonic_id: str):
         try:
             await _poll_once(canonic_id, device_cfg, due)
         except Exception:
-            logger.exception("Polling %s failed, next try at its next run", device_cfg.get("display_name", canonic_id))
+            logger.exception("Polling %s failed, next try at its next run",
+                             device_cfg.get("display_name") or device_cfg.get("google_name") or canonic_id)
 
 
 async def _poll_once(canonic_id: str, device_cfg: dict, due: list[dict]) -> None:
-    # name: local alias (settings.py's rows() syncs it), falls back to
-    # canonic_id. google_name: the account's real, fixed name, synced
-    # the same way, falls back to name. {{device_name}}/{{device_alias}}
-    # resolve to google_name/name respectively - custom.py's build_context.
-    name = device_cfg.get("display_name", canonic_id)
+    # name: local alias (settings.py's rows() syncs it; stored blank when
+    # unset), falling back to google_name, then canonic_id. google_name:
+    # the account's real, fixed name, synced the same way, falls back to
+    # name. {{device_name}}/{{device_alias}} resolve to google_name/name
+    # respectively - custom.py's build_context.
+    name = device_cfg.get("display_name") or device_cfg.get("google_name") or canonic_id
     google_name = device_cfg.get("google_name") or name
     # Manufacturer/model/type/etc, synced by the same settings.py rows()
     # - this poll loop never talks to Google's device-list API itself.
@@ -375,7 +377,7 @@ async def forward_now(canonic_id: str, index: int) -> dict | None:
 
     # See the matching comment in _poll_device above - name is the local
     # alias, google_name the account's real (fixed) name.
-    name = device_cfg.get("display_name", canonic_id)
+    name = device_cfg.get("display_name") or device_cfg.get("google_name") or canonic_id
     google_name = device_cfg.get("google_name") or name
     device_meta = device_cfg.get("device_meta")
     endpoint_cfg = endpoints[index]
