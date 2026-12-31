@@ -98,44 +98,55 @@ def create_driver():
 
 
 def _create_driver():
-    try:
+    """Tries, in order: the Chrome find_chrome() knows about (GFMT_CHROME_BINARY,
+    which the Docker sign-in sets to the Chrome it downloaded, then the usual
+    install paths), undetected_chromedriver's own search, and headless. The
+    known path goes first: undetected_chromedriver's search doesn't know the
+    Docker download's location, so starting with it failed every time
+    ("Binary Location Must be a String") and only the fallback worked."""
+    chrome_path = find_chrome()
+    failures = []
+
+    def attempt(label: str, binary: str | None, headless: bool = False):
         chrome_options = get_options()
-        driver = uc.Chrome(options=chrome_options, version_main=None)
-        logger.info("Installed and browser started.")
-        return driver
-    except Exception as e:
-        logger.warning("Default ChromeDriver creation failed: %s%s", e, _version_mismatch_hint(e))
-        logger.info("Trying alternative paths...")
-        chrome_path = find_chrome()
-        if chrome_path:
-            chrome_options = get_options()
-            chrome_options.binary_location = chrome_path
-            try:
-                driver = uc.Chrome(options=chrome_options, version_main=None)
-                logger.info("ChromeDriver started using %s", chrome_path)
-                return driver
-            except Exception as e:
-                logger.warning("ChromeDriver failed using path %s: %s%s", chrome_path, e, _version_mismatch_hint(e))
-        else:
-            logger.warning("No Chrome executable found in known paths.")
-
-        # Final fallback - try headless mode
-        logger.info("Trying headless mode as last resort...")
-        try:
-            chrome_options = get_options()
+        if binary:
+            chrome_options.binary_location = binary
+        if headless:
             chrome_options.add_argument("--headless")
+        try:
             driver = uc.Chrome(options=chrome_options, version_main=None)
-            logger.info("Started in headless mode successfully.")
-            return driver
         except Exception as e:
-            logger.error("Headless mode also failed: %s%s", e, _version_mismatch_hint(e))
+            logger.warning("ChromeDriver failed (%s): %s%s", label, e, _version_mismatch_hint(e))
+            failures.append(f"{label}: {e}")
+            return None
+        logger.info("ChromeDriver started (%s)", label)
+        return driver
 
-        raise Exception(
-            "[ChromeDriver] Failed to install ChromeDriver. A current version of Chrome was not detected on your system.\n"
-            "If you know that Chrome is installed, update Chrome to the latest version. If the script is still not working, "
-            "set the path to your Chrome executable manually inside the script, or set GFMT_CHROME_BINARY to point at it "
-            "directly, or use the Docker app instead (it downloads a matched Chrome build automatically)."
-        )
+    if chrome_path:
+        driver = attempt(f"using {chrome_path}", chrome_path)
+        if driver:
+            return driver
+    else:
+        logger.warning("No Chrome executable found in known paths or GFMT_CHROME_BINARY.")
+
+    driver = attempt("undetected_chromedriver's own Chrome search", None)
+    if driver:
+        return driver
+
+    # Last resort: headless, still with the known Chrome when there is one
+    driver = attempt("headless", chrome_path, headless=True)
+    if driver:
+        return driver
+
+    details = "\n".join(f"- {f.splitlines()[0] if f else f}" for f in failures)
+    raise Exception(
+        "[ChromeDriver] Could not start Chrome. "
+        + (f"Chrome was found at {chrome_path} but would not start." if chrome_path
+           else "No Chrome was detected on this system.")
+        + "\nAttempts:\n" + details + "\n"
+        "If Chrome is installed, update it to the latest version, or set GFMT_CHROME_BINARY to its "
+        "executable, or use the Docker app instead (it downloads a matched Chrome build automatically)."
+    )
 
 if __name__ == '__main__':
     create_driver()
