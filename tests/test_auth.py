@@ -299,13 +299,13 @@ def test_app_settings_yaml_view_shows_current_settings(client, tmp_path, monkeyp
     resp = client.get("/auth/settings/yaml")
     assert resp.status_code == 200
     assert "query_throttle_max:" in resp.text
-    assert "Edit as form" in resp.text
+    assert 'data-settings-view="yaml"' in resp.text
 
 
 def test_app_settings_form_route_switches_back_from_yaml_view(client):
     resp = client.get("/auth/settings")
     assert resp.status_code == 200
-    assert "Edit as YAML" in resp.text
+    assert 'data-settings-view="form"' in resp.text
     assert 'name="general_outage_hours"' in resp.text
 
 
@@ -330,7 +330,7 @@ def test_save_app_settings_yaml_persists_and_switches_back_to_form(client, tmp_p
         resp = client.post("/auth/settings/yaml", data={"yaml_text": yaml_text})
         assert resp.status_code == 200
         assert 'value="9"' in resp.text  # switched back to the form view
-        assert "Edit as YAML" in resp.text
+        assert 'data-settings-view="form"' in resp.text
 
         saved = settings_store.load()
         assert saved["query_throttle_max"] == 9
@@ -496,7 +496,7 @@ def test_save_app_settings_yaml_rejects_invalid_yaml_without_persisting(client, 
     resp = client.post("/auth/settings/yaml", data={"yaml_text": "not: valid: yaml: ["})
     assert resp.status_code == 200
     assert "Invalid YAML" in resp.text
-    assert "Edit as form" in resp.text  # still in the YAML view
+    assert 'data-settings-view="yaml"' in resp.text  # still in the YAML view
 
     assert settings_store.load() == before
 
@@ -573,3 +573,33 @@ def test_yaml_view_masks_secrets_and_lists_env_locked_settings(client, tmp_path,
         assert settings_store.load()["locate_timeout_s"] == 70
     finally:
         _remove_apprise_handlers()
+
+
+def test_app_settings_form_hides_apprise_tokens_until_shown(client, tmp_path, monkeypatch):
+    """The Apprise URLs carry tokens: the form shows only their schemes, with
+    the real box hidden (still posted) until Show is clicked."""
+    monkeypatch.delenv("APPRISE_URLS", raising=False)
+    from webui import config
+
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "APP_SETTINGS_PATH", tmp_path / "config.yaml")
+    _stub_apprise(monkeypatch)
+
+    client.post("/auth/settings/yaml", data={"yaml_text": "apprise_urls: gotify://g.example/Tok3n, json://h.example/x\n"})
+    resp = client.get("/auth/settings")
+    assert "<code>gotify://••••••, json://••••••</code>" in resp.text
+    assert 'name="apprise_urls" rows="3" class="url-input"\n                hidden' in resp.text
+    assert "Tok3n</code>" not in resp.text
+
+
+def test_app_settings_save_bar_hidden_until_a_change_or_an_answer(client, tmp_path, monkeypatch):
+    from webui import config
+
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "APP_SETTINGS_PATH", tmp_path / "config.yaml")
+    _stub_apprise(monkeypatch)
+
+    assert 'aria-label="Save app settings"\n       hidden' in client.get("/auth/settings").text
+    saved = client.post("/auth/settings", data={"general_outage_hours": "2"}).text
+    assert 'aria-label="Save app settings"\n       hidden' not in saved
+    assert "Saved." in saved

@@ -11,15 +11,28 @@
       <input type="checkbox" name="{{ s.key }}" value="1" {% if row.value %}checked{% endif %} {% if locked %}disabled{% endif %}>
       {{ s.label }} {{ badges }}
     </label>
+  {% elif s.key == "apprise_urls" %}
+    {# The URLs carry tokens: shown as scheme only until Show is clicked
+       (_app_settings.html's script). The box stays in the form either way. #}
+    {% set urls = (row.value or "").replace(",", "\n").split() %}
+    <div class="setting-field setting-field--wide">
+      <label class="setting-label" for="setting-{{ s.key }}">{{ s.label }} {{ badges }}</label>
+      {% if urls %}
+        <div class="secret-preview">
+          <code>{% for u in urls %}{{ u.split("://")[0] ~ "://" if "://" in u else "" }}••••••{% if not loop.last %}, {% endif %}{% endfor %}</code>
+          <button type="button" class="btn-secondary secret-reveal" aria-label="Show {{ s.label }}">Show</button>
+        </div>
+      {% endif %}
+      <textarea id="setting-{{ s.key }}" name="{{ s.key }}" rows="3" class="url-input"
+                {% if urls %}hidden{% endif %} {% if locked %}disabled{% endif %}>{{ row.value }}</textarea>
+    </div>
   {% else %}
-    <label class="setting-field{% if s.key == 'apprise_urls' %} setting-field--wide{% endif %}">
+    <label class="setting-field">
       <span class="setting-label">{{ s.label }} {{ badges }}</span>
       {% if s.type == "choice" %}
         <select name="{{ s.key }}" {% if locked %}disabled{% endif %}>
           {% for choice in s.choices %}<option value="{{ choice }}" {% if row.value == choice %}selected{% endif %}>{{ choice }}</option>{% endfor %}
         </select>
-      {% elif s.key == "apprise_urls" %}
-        <textarea name="{{ s.key }}" rows="3" class="url-input" {% if locked %}disabled{% endif %}>{{ row.value }}</textarea>
       {% elif s.secret %}
         <input type="password" name="{{ s.key }}" autocomplete="new-password" {% if locked %}disabled{% endif %}
                placeholder="{{ 'Set, leave empty to keep' if row.has_value else 'Not set' }}">

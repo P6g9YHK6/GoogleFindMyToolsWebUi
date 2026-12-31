@@ -124,19 +124,31 @@ export default [
     await page.click('[data-kv=semantic-map] tr:last-child .btn-remove-row');
     equal(await rows(), before, 'rows after Remove');
   }),
+  test('config: the save bar only comes up after a change', '/auth', async page => {
+    equal(await page.visible('.settings-savebar'), false, 'bar before a change');
+    const before = await page.value('[name=general_outage_hours]');
+    await page.type('[name=general_outage_hours]', '7');
+    equal(await page.visible('.settings-savebar'), true, 'bar after a change');
+    truthy((await page.text('.settings-changes')).startsWith('1 unsaved change'), await page.text('.settings-changes'));
+    equal(await page.count('.settings-nav a.is-changed'), 1, 'section marked');
+    await page.type('[name=general_outage_hours]', before);
+    equal(await page.visible('.settings-savebar'), false, 'bar after undoing it');
+  }),
   test('config: saving answers', '/auth', async page => {
+    await page.type('[name=general_outage_hours]', '3');
     await page.click('.settings-savebar button[type=submit]');
     await page.until('!!document.querySelector(".setting-status")', 'an answer');
     truthy((await page.text('.setting-status')).startsWith('Saved'), await page.text('.setting-status'));
   }),
   test('config: YAML and back, and a mistake in it is refused', '/auth', async page => {
-    await page.click('[hx-get="/auth/settings/yaml"]');
+    await page.click('.view-switch-btn[data-view=yaml]');
     await page.until('!!document.querySelector(".yaml-editor")', 'the YAML');
+    equal(await page.js('document.querySelector(".yaml-save").disabled'), true, 'Save before an edit');
     await page.type('.yaml-editor', 'no_such_setting: 1');
     await page.click('.app-settings-editor button[type=submit]');
     await page.until('!!document.querySelector(".app-settings-editor .form-error")', 'the error');
     equal(await page.value('.yaml-editor'), 'no_such_setting: 1', 'kept');
-    await page.click('[hx-get="/auth/settings"]');
+    await page.click('.view-switch-btn[data-view=form]');
     await page.until('!!document.querySelector(".settings-form")', 'the form');
   }),
   test('config: each account card saves its own settings', '/auth', async page => {
@@ -149,11 +161,12 @@ export default [
       truthy((await page.text(`#${card}-settings .setting-status`)).startsWith('Saved'), 'not saved');
       equal(await page.visible(`#${card}-settings [name=${field}]`), true, card + ' settings still open');
     }
-    equal(await page.js('[...document.querySelectorAll(".settings-nav a")].map(a=>a.textContent).filter(t=>/Google|Apple|browser/.test(t))'), [], 'left under App settings');
+    equal(await page.js('[...document.querySelectorAll(".settings-nav [data-group=app] a")].map(a=>a.textContent).filter(t=>/Google|Apple|browser/.test(t))'), [], 'left under App settings');
   }),
   test('config: saving YAML keeps the account cards', '/auth', async page => {
-    await page.click('[hx-get="/auth/settings/yaml"]');
+    await page.click('.view-switch-btn[data-view=yaml]');
     await page.until('!!document.querySelector(".yaml-editor")', 'the YAML');
+    await page.js('const e=document.querySelector(".yaml-editor");e.value+="\\n";e.dispatchEvent(new Event("input",{bubbles:true}))');
     await page.click('.app-settings-editor button[type=submit]');
     await page.until('!!document.querySelector(".settings-form")', 'the form');
     equal([await page.count('#google-settings'), await page.count('#apple-settings'), await page.count('.app-settings-editor .account-settings')], [1, 1, 0], 'cards');

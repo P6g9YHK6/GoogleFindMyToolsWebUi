@@ -3,13 +3,37 @@
 {% block content %}
 <div class="page-head">
   <h1>Config</h1>
+  {# Switches App settings between the form and YAML; the script at the
+     bottom keeps it in step with whichever view is loaded. #}
+  <div class="view-switch" role="group" aria-label="Edit app settings as">
+    <button type="button" class="view-switch-btn" data-view="form" aria-pressed="true">Form</button>
+    <button type="button" class="view-switch-btn" data-view="yaml" aria-pressed="false">YAML</button>
+  </div>
 </div>
+
+<div class="settings-layout">
+<nav class="settings-nav" aria-label="Config sections">
+  <span class="settings-nav-heading">Accounts</span>
+  <a href="#google-account" data-account="google"><i class="nav-dot" aria-hidden="true"></i>Google</a>
+  <a href="#apple-account-card" data-account="apple"><i class="nav-dot" aria-hidden="true"></i>Apple</a>
+  <span class="settings-nav-heading">App</span>
+  <div class="settings-nav-group" data-group="app">
+    {% for name, rows in settings_sections %}
+      <a href="#set-{{ name | lower | replace(' ', '-') }}">{{ name }}</a>
+    {% endfor %}
+  </div>
+  <span class="settings-nav-heading">Tools</span>
+  <a href="#debug-export">Debug export</a>
+</nav>
+
+<div class="config-main">
+<h2 class="config-section-title config-section-title--first">Accounts</h2>
 
 {# The two accounts side by side. Element ids here (login-status, signin-btn,
    clear-btn, provision-panel, vnc-container, apple-account) are what
    static/provision.js and the htmx swaps below target - keep them. #}
 <section class="config-accounts">
-  <article class="config-card">
+  <article class="config-card" id="google-account">
     <header class="config-card-head">
       <h2>Google account</h2>
       <span class="config-card-sub">Find Hub devices and trackers</span>
@@ -37,7 +61,7 @@
     {% with account = account_settings[0] %}{% include "auth/_account_settings.html" %}{% endwith %}
   </article>
 
-  <article class="config-card">
+  <article class="config-card" id="apple-account-card">
     <header class="config-card-head">
       <h2>Apple Find My</h2>
       <span class="config-card-sub">Optional, for tags on Apple's network</span>
@@ -63,7 +87,7 @@
   {% include "auth/_app_settings.html" %}
 </div>
 
-<h2 class="config-section-title">Debug export</h2>
+<h2 class="config-section-title" id="debug-export">Debug export</h2>
 
 <article class="config-card">
   <p class="field-hint">A 7z archive to attach when reporting an issue. Always includes the build, which
@@ -87,6 +111,36 @@
   <p id="debug-export-status"></p>
 </article>
 
+</div>
+</div>
+
+<script>
+  // The Form / YAML switch. A view with unsaved changes (data-dirty, kept by
+  // each view's own script) asks before it is thrown away.
+  (function () {
+    var editor = document.querySelector(".app-settings-editor");
+    var buttons = document.querySelectorAll(".view-switch-btn");
+    function current() {
+      return editor.querySelector("[data-settings-view]");
+    }
+    function sync() {
+      var view = current();
+      var name = view ? view.dataset.settingsView : "form";
+      buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.view === name)); });
+    }
+    buttons.forEach(function (b) {
+      b.addEventListener("click", function () {
+        var view = current();
+        if (view && view.dataset.settingsView === b.dataset.view) return;
+        if (view && view.dataset.dirty === "1" && !window.confirm("Throw away the unsaved changes?")) return;
+        htmx.ajax("GET", b.dataset.view === "yaml" ? "/auth/settings/yaml" : "/auth/settings",
+                  {target: editor, swap: "innerHTML"});
+      });
+    });
+    document.body.addEventListener("htmx:afterSettle", sync);
+    sync();
+  })();
+</script>
 <script src="/static/dist/provision.js"></script>
 <script src="/static/dist/debug_export.js"></script>
 {% endblock %}

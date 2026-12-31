@@ -291,13 +291,149 @@ details ul {
   margin: 0.4rem 0;
 }
 
-/* App settings: section nav + grouped cards + a Save bar that stays in
-   reach while scrolling the form. */
+/* The whole Config page: a section nav (accounts, app settings, tools) next
+   to one column holding the accounts, the app settings and the debug export.
+   The save bar lives in that column, so it never covers the nav. */
 .settings-layout {
   display: grid;
   grid-template-columns: 12rem minmax(0, 1fr);
-  gap: 1.25rem;
+  gap: 1.5rem;
   align-items: start;
+}
+
+.config-main {
+  min-width: 0;
+}
+
+.config-section-title--first {
+  margin-top: 0;
+}
+
+.settings-nav-heading {
+  padding: 0.9rem 0.7rem 0.3rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.settings-nav-heading:first-child {
+  padding-top: 0;
+}
+
+.settings-nav-group {
+  display: contents;
+}
+
+.settings-nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Account status, read from the cards' own status chips. */
+.nav-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--text-muted);
+  box-sizing: border-box;
+}
+
+body:has(#login-status .status-chip--fresh) [data-account="google"] .nav-dot,
+body:has(#apple-account .status-chip--fresh) [data-account="apple"] .nav-dot {
+  background: var(--success);
+  border-color: var(--success);
+}
+
+body:has(#apple-account .status-chip--stale) [data-account="apple"] .nav-dot {
+  background: var(--warning);
+  border-color: var(--warning);
+}
+
+/* An unsaved change: on its field and on its section in the nav. */
+.settings-nav a.is-changed::after {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.setting-cell.is-changed :is(input:not([type="checkbox"]), select, textarea) {
+  border-color: var(--warning);
+}
+
+.setting-cell.is-changed .checkbox-label {
+  color: var(--warning);
+}
+
+.settings-savebar[hidden] {
+  display: none;
+}
+
+.settings-changes {
+  margin-right: auto;
+  min-width: 0;
+}
+
+/* Apprise URLs, tokens hidden until Show. */
+.secret-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.3rem;
+}
+
+.secret-preview code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+}
+
+.secret-preview button {
+  margin: 0;
+}
+
+/* Apple sign-in: a button that unfolds the Apple ID fields. */
+.apple-signin > summary {
+  display: inline-flex;
+  list-style: none;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: var(--primary-contrast);
+  font-weight: 500;
+}
+
+.apple-signin > summary::-webkit-details-marker {
+  display: none;
+}
+
+.apple-signin[open] > summary {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.apple-signin-open,
+.apple-signin[open] .apple-signin-closed {
+  display: none;
+}
+
+.apple-signin[open] .apple-signin-open {
+  display: inline;
+}
+
+.apple-signin form {
+  margin-top: 0.75rem;
 }
 
 .settings-nav {
@@ -364,10 +500,11 @@ details ul {
 
 .settings-savebar {
   position: sticky;
-  bottom: 0;
+  bottom: 1rem;
   z-index: 5;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.6rem;
   margin-top: 1rem;
@@ -397,6 +534,10 @@ details ul {
     position: static;
     flex-direction: row;
     flex-wrap: wrap;
+  }
+
+  .settings-nav-heading {
+    display: none;
   }
 
   .settings-nav a {
@@ -505,4 +646,10 @@ details ul {
   vertical-align: middle;
   font-family: var(--font-body);
   font-size: var(--font-size-xs);
+}
+
+/* The Apprise label stands apart from its box (a Show button sits between). */
+label.setting-label {
+  flex-direction: row;
+  margin: 0.35rem 0 0.1rem;
 }

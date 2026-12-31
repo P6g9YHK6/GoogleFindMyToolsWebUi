@@ -1,20 +1,32 @@
-<form hx-post="/auth/settings/yaml" hx-target="closest .app-settings-editor" hx-swap="innerHTML">
-  <button type="button" class="btn-secondary"
-          hx-get="/auth/settings" hx-target="closest .app-settings-editor" hx-swap="innerHTML">
-    Edit as form
-  </button>
-
-  <fieldset>
-    <legend>App settings</legend>
+{# App settings as YAML, account cards' settings included. Save stays off
+   until the text is edited; data-dirty tells the Form / YAML switch on the
+   page head to ask before leaving. #}
+<form data-settings-view="yaml" data-dirty="{{ '1' if error else '0' }}"
+      hx-post="/auth/settings/yaml" hx-target="closest .app-settings-editor" hx-swap="innerHTML">
+  <fieldset class="settings-group">
+    <legend>App settings as YAML</legend>
 
     {% if error %}
       <p class="form-error">{{ error }}</p>
     {% endif %}
 
-    <label>YAML
-      <textarea name="yaml_text" rows="10" class="url-input yaml-editor" spellcheck="false">{{ yaml_text }}</textarea>
+    <label><span class="visually-hidden">YAML</span>
+      <textarea name="yaml_text" rows="18" class="url-input yaml-editor" spellcheck="false">{{ yaml_text }}</textarea>
     </label>
-
-    <button type="submit">Save YAML</button>
   </fieldset>
+
+  <div class="settings-savebar">
+    <span class="settings-changes">{{ "Not saved: fix the error above" if error else "" }}</span>
+    <button type="submit" class="yaml-save" {% if not error %}disabled{% endif %}>Save YAML</button>
+  </div>
+  <script>
+    (function () {
+      var form = document.currentScript.closest("form");
+      form.querySelector(".yaml-editor").addEventListener("input", function () {
+        form.dataset.dirty = "1";
+        form.querySelector(".yaml-save").disabled = false;
+        form.querySelector(".settings-changes").textContent = "YAML edited, not saved yet";
+      });
+    })();
+  </script>
 </form>

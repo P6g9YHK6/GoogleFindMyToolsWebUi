@@ -6,14 +6,8 @@
    by webui/routers/auth.py's _values_from_form. #}
 {% from "auth/_setting_field.html" import field %}
 
-<form class="settings-form" hx-post="/auth/settings" hx-target="this" hx-swap="outerHTML">
-  <div class="settings-layout">
-    <nav class="settings-nav" aria-label="Settings sections">
-      {% for name, rows in settings_sections %}
-        <a href="#set-{{ name | lower | replace(' ', '-') }}">{{ name }}</a>
-      {% endfor %}
-    </nav>
-
+<form class="settings-form" data-settings-view="form" data-dirty="0"
+      hx-post="/auth/settings" hx-target="this" hx-swap="outerHTML">
     <div class="settings-groups">
       {% for name, rows in settings_sections %}
         {% if name == "Semantic places" %}
@@ -68,6 +62,22 @@
         {% endif %}
       {% endfor %}
     </div>
+
+  {# Hidden until something changed or a save answered (the script above). #}
+  <div class="settings-savebar" role="region" aria-label="Save app settings"
+       {% if not (settings_error or restart_needed or saved) %}hidden{% endif %}>
+    {% if settings_error %}
+      <span class="form-error setting-status">{{ settings_error }}</span>
+    {% elif restart_needed %}
+      <span class="endpoint-status endpoint-status--skipped setting-status"><svg class="icon icon-sm"><use href="#i-alert"/></svg>
+        Saved. Restart the container to apply: {{ restart_needed | join(", ") }}</span>
+    {% elif saved %}
+      <span class="endpoint-status endpoint-status--ok setting-status"><svg class="icon icon-sm"><use href="#i-check"/></svg> Saved.</span>
+    {% endif %}
+    <span class="settings-changes" data-when-dirty hidden></span>
+    <button type="button" class="btn-secondary" data-when-dirty hidden
+            hx-get="/auth/settings" hx-target="closest .app-settings-editor" hx-swap="innerHTML">Discard</button>
+    <button type="submit" data-when-dirty hidden>Save settings</button>
   </div>
 
   <script>
@@ -98,26 +108,72 @@
         // The click usually lands on the icon inside the button
         if (e.target.closest(".btn-remove-row")) {
           e.target.closest("tr").remove();
+          update();
         }
       });
+
+      // Unsaved changes: the form as loaded is compared with the form now,
+      // and only a difference brings up the save bar, naming what changed.
+      var form = fieldset.closest("form");
+      var bar = form.querySelector(".settings-savebar");
+      var changes = bar.querySelector(".settings-changes");
+      function snapshot() {
+        var values = {};
+        new FormData(form).forEach(function (v, k) { (values[k] = values[k] || []).push(String(v)); });
+        return values;
+      }
+      var initial = snapshot();
+      function ownText(el) {
+        return el ? Array.prototype.filter.call(el.childNodes, function (n) { return n.nodeType === 3; })
+          .map(function (n) { return n.textContent; }).join(" ").replace(/\s+/g, " ").trim() : "";
+      }
+      function labelOf(el, name) {
+        if (name.indexOf("semantic_") === 0 || !el) return "Semantic places";
+        var field = el.closest(".setting-field");
+        return ownText(field && (field.querySelector(".setting-label") || field)) || name;
+      }
+      function update() {
+        var now = snapshot();
+        var names = Object.keys(initial).concat(Object.keys(now).filter(function (k) { return !(k in initial); }));
+        var changed = names.filter(function (k) { return JSON.stringify(initial[k] || []) !== JSON.stringify(now[k] || []); });
+        var labels = [];
+        form.querySelectorAll(".is-changed").forEach(function (el) { el.classList.remove("is-changed"); });
+        document.querySelectorAll(".settings-nav a.is-changed").forEach(function (el) { el.classList.remove("is-changed"); });
+        changed.forEach(function (name) {
+          var el = form.querySelector('[name="' + CSS.escape(name) + '"]');
+          var label = labelOf(el, name);
+          if (labels.indexOf(label) < 0) labels.push(label);
+          var group = el ? el.closest(".settings-group") : fieldset;
+          var cell = el && el.closest(".setting-cell");
+          if (cell) cell.classList.add("is-changed");
+          var anchor = group && (group.querySelector("legend[id]") || group);
+          var link = anchor && document.querySelector('.settings-nav a[href="#' + anchor.id + '"]');
+          if (link) link.classList.add("is-changed");
+        });
+        var dirty = changed.length > 0;
+        form.dataset.dirty = dirty ? "1" : "0";
+        if (dirty) {
+          bar.querySelectorAll(".setting-status").forEach(function (el) { el.remove(); });
+          changes.textContent = labels.length + (labels.length === 1 ? " unsaved change: " : " unsaved changes: ") + labels.join(", ");
+        }
+        bar.querySelectorAll("[data-when-dirty]").forEach(function (el) { el.hidden = !dirty; });
+        bar.hidden = !dirty && !bar.querySelector(".setting-status");
+      }
+      form.addEventListener("input", update);
+      form.addEventListener("change", update);
+      form.addEventListener("click", function (e) {
+        var reveal = e.target.closest(".secret-reveal");
+        if (!reveal) return;
+        var field = reveal.closest(".setting-field");
+        field.querySelector(".secret-preview").hidden = true;
+        var box = field.querySelector("textarea");
+        box.hidden = false;
+        box.focus();
+      });
+      update();
     })();
   </script>
 
-  <div class="settings-savebar">
-    {% if settings_error %}
-      <span class="form-error setting-status">{{ settings_error }}</span>
-    {% elif restart_needed %}
-      <span class="endpoint-status endpoint-status--skipped setting-status"><svg class="icon icon-sm"><use href="#i-alert"/></svg>
-        Saved. Restart the container to apply: {{ restart_needed | join(", ") }}</span>
-    {% elif saved %}
-      <span class="endpoint-status endpoint-status--ok setting-status"><svg class="icon icon-sm"><use href="#i-check"/></svg> Saved.</span>
-    {% endif %}
-    <button type="button" class="btn-secondary"
-            hx-get="/auth/settings/yaml" hx-target="closest .app-settings-editor" hx-swap="innerHTML">
-      Edit as YAML
-    </button>
-    <button type="submit">Save settings</button>
-  </div>
 </form>
 {# Saved from the YAML view, which holds the account cards' settings too #}
 {% if refresh_accounts %}

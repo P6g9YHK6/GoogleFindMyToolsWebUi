@@ -47,21 +47,25 @@
 
 {% else %}
   <p class="config-status"><span class="status-chip status-chip--off"><i></i>Not signed in</span></p>
-  <form class="config-form" hx-post="/apple/sign-in" hx-target="#apple-account" hx-swap="innerHTML"
-        hx-indicator="#apple-spinner">
-    <div class="field-row">
-      <label>Apple ID
-        <input type="email" name="apple_id" autocomplete="username" required>
-      </label>
-      <label>Password
-        <input type="password" name="password" autocomplete="current-password" required>
-      </label>
-    </div>
-    <div class="config-card-actions">
-      <button type="submit">Sign in to Apple</button>
-      <span id="apple-spinner" class="action-spinner htmx-indicator" aria-hidden="true"></span>
-    </div>
-  </form>
+  {# The Apple ID fields only come up once asked for: most setups never use Apple. #}
+  <details class="apple-signin" {% if error %}open{% endif %}>
+    <summary><span class="apple-signin-closed">Sign in to Apple</span><span class="apple-signin-open">Cancel</span></summary>
+    <form class="config-form" hx-post="/apple/sign-in" hx-target="#apple-account" hx-swap="innerHTML"
+          hx-indicator="#apple-spinner">
+      <div class="field-row">
+        <label>Apple ID
+          <input type="email" name="apple_id" autocomplete="username" required>
+        </label>
+        <label>Password
+          <input type="password" name="password" autocomplete="current-password" required>
+        </label>
+      </div>
+      <div class="config-card-actions">
+        <button type="submit">Sign in</button>
+        <span id="apple-spinner" class="action-spinner htmx-indicator" aria-hidden="true"></span>
+      </div>
+    </form>
+  </details>
   <details class="config-help">
     <summary>Before you sign in</summary>
     <p>Only needed for tags that also advertise on Apple's network. The first sign-in downloads Apple's
