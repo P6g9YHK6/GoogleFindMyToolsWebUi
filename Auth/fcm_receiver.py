@@ -3,6 +3,7 @@ import base64
 import binascii
 import logging
 import threading
+import time
 
 from Auth.firebase_messaging import FcmPushClient, FcmPushClientRunState, FcmRegisterConfig
 from Auth.token_cache import get_cached_value, set_cached_value
@@ -58,6 +59,10 @@ class FcmReceiver:
             # _ensure_listening.
             self.location_update_callbacks = []
             self._callbacks_lock = threading.Lock()
+            # Every push seen since start, for timeout diagnostics (see
+            # diagnostics() below).
+            self._pushes_received = 0
+            self._last_push_at: float | None = None
             self._start_lock = threading.Lock()
 
             # Define Firebase project configuration
@@ -175,8 +180,57 @@ class FcmReceiver:
         return self.credentials['gcm']['android_id']
 
 
+    def pushes_received(self) -> int:
+        """How many pushes arrived so far. Taken before a request and handed
+        to diagnostics() after a timeout, to tell "nothing arrived at all"
+        apart from "pushes arrived, none for this request"."""
+        return self._pushes_received
+
+    # More logins than this in an hour means the push connection keeps
+    # getting replaced, not just Google's routine closes.
+    _LOGIN_CHURN_PER_HOUR = 6
+
+    def diagnostics(self, pushes_before: int) -> str:
+        """One log line on the push connection's state, for after a request
+        timed out waiting for its answer. Counts and times only, never
+        tokens or IDs."""
+        now = time.time()
+
+        def ago(t):
+            return f"{now - t:.0f}s ago" if t else "never"
+
+        pc = getattr(self, "pc", None)
+        state = pc.run_state.name if pc else "NOT_CREATED"
+        logins = [t for t in (pc.successful_logins if pc else []) if t > now - 3600]
+        during = self._pushes_received - pushes_before
+        with self._callbacks_lock:
+            waiting = len(self.location_update_callbacks)
+
+        facts = (
+            f"Push listener {state}, {during} push(es) arrived during the wait, "
+            f"{self._pushes_received} since start (last {ago(self._last_push_at)}), "
+            f"last message from the push server {ago(pc.last_message_time if pc else None)}, "
+            f"{len(logins)} push server login(s) in the last hour "
+            f"(last {ago(logins[-1] if logins else None)}), {waiting} request(s) waiting"
+        )
+        if state != "STARTED":
+            hint = "The push listener was not connected, so no answer could arrive."
+        elif len(logins) > self._LOGIN_CHURN_PER_HOUR:
+            hint = ("The push connection keeps getting replaced. Another client using the same "
+                    "push credentials (a second install sharing auth.yaml or GoogleFindMyTools' "
+                    "secrets.json) would cause this, and only one of them gets each answer.")
+        elif during == 0:
+            hint = ("Connected, but nothing arrived: Google did not send an answer (the device is "
+                    "offline or did not respond), or another client with the same push "
+                    "credentials received it.")
+        else:
+            hint = "Pushes arrived, but none answered this request."
+        return f"{facts}. {hint}"
+
     # Define a callback function for handling notifications
     def _on_notification(self, obj, notification, data_message):
+        self._pushes_received += 1
+        self._last_push_at = time.time()
 
         # Check if the payload is present
         if 'data' in obj and 'com.google.android.apps.adm.FCM_PAYLOAD' in obj['data']:

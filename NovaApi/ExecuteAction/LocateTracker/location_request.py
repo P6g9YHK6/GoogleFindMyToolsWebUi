@@ -66,17 +66,20 @@ def get_location_data_for_device(canonic_device_id, name, timeout: float = 60, c
             received.set()
 
     fcm_token = receiver.register_for_location_updates(handle_location_response)
+    pushes_before = receiver.pushes_received()
 
     try:
         hex_payload = create_location_request(canonic_device_id, fcm_token, request_uuid)
         nova_request(NOVA_ACTION_API_SCOPE, hex_payload)
+        logger.info("Location request for %s accepted by Google, waiting up to %ss for the answer.", name, timeout)
 
         if not received.wait(timeout=timeout):
             # This is the only signal of a "no FCM push ever arrived" failure -
             # WARNING (not just a print) so it actually reaches logging-based
             # monitoring/alerting (see webui/notify.py) instead of only ever
             # showing up in a terminal someone happens to be watching.
-            logger.warning("Timed out after %ss waiting for %s.", timeout, name)
+            logger.warning("Timed out after %ss waiting for %s. %s",
+                           timeout, name, receiver.diagnostics(pushes_before))
             if capture is not None:
                 capture["timed_out"] = True
             return []

@@ -204,6 +204,11 @@ class FcmPushClient:  # pylint:disable=too-many-instance-attributes
         self.first_message = True
         self.last_login_time: float | None = None
         self.last_message_time: float | None = None
+        # When each successful MCS login happened, for timeout diagnostics
+        # (Auth/fcm_receiver.py's diagnostics()): many in a short time mean
+        # the connection keeps getting replaced, e.g. by another client
+        # logged in with the same credentials.
+        self.successful_logins: list[float] = []
 
         self.run_state: FcmPushClientRunState = FcmPushClientRunState.CREATED
         self.tasks: list[asyncio.Task] = []
@@ -668,6 +673,8 @@ class FcmPushClient:  # pylint:disable=too-many-instance-attributes
                     await self._reset()
             else:
                 _logger.info("Successfully logged in to MCS endpoint")
+                self.successful_logins = [t for t in self.successful_logins if t > time.time() - 3600]
+                self.successful_logins.append(time.time())
                 self._reset_error_count(ErrorType.LOGIN)
                 self.run_state = FcmPushClientRunState.STARTED
                 self.persistent_ids = []

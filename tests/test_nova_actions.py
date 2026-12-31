@@ -100,6 +100,12 @@ class _FakeReceiver:
     def unregister_callback(self, callback):
         self.callbacks.remove(callback)
 
+    def pushes_received(self):
+        return 0
+
+    def diagnostics(self, pushes_before):
+        return "fake diagnostics"
+
 
 def _push(request_uuid: str) -> str:
     update = DeviceUpdate_pb2.DeviceUpdate()
@@ -157,6 +163,15 @@ def test_locate_times_out_without_an_answer(locate):
     assert capture.get("timed_out") is True
     assert "raw_hex" not in capture
     assert locate["receiver"].callbacks == []
+
+
+def test_locate_timeout_logs_the_push_diagnostics(locate, caplog):
+    locate["pushes"] = lambda request_uuid: []
+
+    with caplog.at_level("WARNING"):
+        location_request.get_location_data_for_device("canonic-1", "Keys", timeout=0.05)
+
+    assert "Timed out after 0.05s waiting for Keys. fake diagnostics" in caplog.text
 
 
 def test_locate_unregisters_when_the_request_fails(locate):

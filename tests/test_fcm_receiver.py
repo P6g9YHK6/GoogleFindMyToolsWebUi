@@ -189,3 +189,57 @@ def test_concurrent_creation_waits_for_full_init(monkeypatch):
 
     fcm_receiver_module.FcmReceiver._instance = None
     fcm_receiver_module.FcmReceiver._listening = False
+
+
+# --- timeout diagnostics ---------------------------------------------------
+
+def _diag_ready(receiver, logins=(), last_message=None):
+    receiver.pc.successful_logins = list(logins)
+    receiver.pc.last_message_time = last_message
+    return receiver
+
+
+def _payload_push():
+    return {"data": {"com.google.android.apps.adm.FCM_PAYLOAD": "AA=="}}
+
+
+def test_diagnostics_reports_a_listener_that_is_not_connected(receiver):
+    _diag_ready(receiver)
+    receiver.pc.run_state = FcmPushClientRunState.STOPPED
+
+    text = receiver.diagnostics(receiver.pushes_received())
+
+    assert "Push listener STOPPED" in text
+    assert "was not connected" in text
+
+
+def test_diagnostics_points_at_a_connection_that_keeps_getting_replaced(receiver):
+    now = time.time()
+    _diag_ready(receiver, logins=[now - 60 * i for i in range(10)], last_message=now)
+
+    text = receiver.diagnostics(receiver.pushes_received())
+
+    assert "10 push server login(s) in the last hour" in text
+    assert "keeps getting replaced" in text
+
+
+def test_diagnostics_ignores_logins_older_than_an_hour(receiver):
+    now = time.time()
+    _diag_ready(receiver, logins=[now - 7200 - i for i in range(10)] + [now - 5], last_message=now)
+
+    text = receiver.diagnostics(receiver.pushes_received())
+
+    assert "1 push server login(s) in the last hour" in text
+    assert "nothing arrived" in text
+
+
+def test_diagnostics_counts_pushes_that_arrived_during_the_wait(receiver):
+    _diag_ready(receiver, logins=[time.time()], last_message=time.time())
+    before = receiver.pushes_received()
+
+    receiver._on_notification(_payload_push(), None, None)
+    receiver._on_notification(_payload_push(), None, None)
+    text = receiver.diagnostics(before)
+
+    assert "2 push(es) arrived during the wait" in text
+    assert "none answered this request" in text
