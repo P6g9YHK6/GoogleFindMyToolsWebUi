@@ -28,6 +28,9 @@ SECURITY: this route must never surface an actual account credential - it
 only goes through request_device_list()/get_location_data_for_device(),
 which pull tokens internally but never return them. Never import
 Auth.token_cache/Auth.aas_token_retrieval/Auth.adm_token_retrieval here.
+As a last line on top of that, every file goes through _SecretFilter on its
+way into the archive: any stored credential found in it (as text or as hex,
+the raw protobuf dumps' form) is replaced, whatever put it there.
 """
 
 import asyncio
@@ -59,7 +62,7 @@ from webui import (
     system_log_store,
     update_check,
 )
-from webui.auth_state import credential_summary, is_logged_in
+from webui.auth_state import credential_summary, is_logged_in, secret_values
 from webui.deps import locate_device_with_capture, run_blocking
 from webui.device_list_cache import device_list_cache
 from webui.forwarders import config_store
@@ -302,6 +305,31 @@ _ANONYMIZATION_NOTICE = (
 )
 
 
+_SECRET_REMOVED = "[removed: account secret]"
+
+
+class _SecretFilter:
+    """Stands in for the archive while it's written: replaces every stored
+    credential in each file before it goes in, as plain text and in hex
+    (either case), and notes which files had one."""
+
+    def __init__(self, archive, secrets: set[str]):
+        self._archive = archive
+        self._patterns = []
+        for secret in sorted(secrets, key=len, reverse=True):
+            self._patterns.append(re.escape(secret))
+            self._patterns.append("(?i:" + re.escape(secret.encode("utf-8").hex()) + ")")
+        self._regex = re.compile("|".join(self._patterns)) if self._patterns else None
+        self.cleaned: list[str] = []
+
+    def writestr(self, data: str, name: str) -> None:
+        if self._regex is not None:
+            data, count = self._regex.subn(_SECRET_REMOVED, data)
+            if count:
+                self.cleaned.append(name)
+        self._archive.writestr(data, name)
+
+
 def _build_archive(
     device_list_debug: dict | None, locate_results: dict, include_logs: bool,
     anonymize_locations: bool, password: str,
@@ -325,7 +353,8 @@ def _build_archive(
         # Also hides filenames/archive structure, not just member content -
         # only worth the extra overhead when a password was actually given.
         header_encryption=bool(password),
-    ) as archive:
+    ) as raw_archive:
+        archive = _SecretFilter(raw_archive, secret_values())
         archive.writestr(json.dumps(manifest, indent=2, default=str), "manifest.json")
         if anonymize_locations:
             # A plain-text callout too, not just a manifest.json field - so
@@ -395,6 +424,13 @@ def _build_archive(
             archive.writestr(system_text, "logs/system_log.txt")
             archive.writestr(forward_text, "logs/forward_log.txt")
 
+        if archive.cleaned:
+            raw_archive.writestr(
+                "An account secret was found in these files and replaced with "
+                f"{_SECRET_REMOVED!r}. Please report this as a bug (without the archive):\n"
+                + "\n".join(archive.cleaned) + "\n",
+                "SECRETS_REMOVED.txt",
+            )
 
     return buf.getvalue()
 

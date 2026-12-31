@@ -1,4 +1,6 @@
 import functools
+import os
+import re
 
 from starlette.requests import Request
 
@@ -79,3 +81,17 @@ def credential_summary() -> dict:
         },
     }
 
+
+def secret_values() -> set[str]:
+    """Every account secret a file leaving this app must never contain:
+    the whole auth store (Google and Apple), the store's encryption key,
+    the web UI password and the Apprise URLs (which carry their own tokens).
+    Never shown anywhere: only matched against (see the debug export)."""
+    from webui import settings_store
+
+    values = set(token_cache.all_secret_strings())
+    settings = settings_store.load()
+    extra = [os.environ.get("SECRETS_ENCRYPTION_KEY"), settings.get("http_password")]
+    extra += re.split(r"[,\n]+", settings.get("apprise_urls") or "")
+    values.update(v.strip() for v in extra if v and len(v.strip()) >= 8)
+    return values

@@ -161,3 +161,14 @@ def test_warns_once_when_no_encryption_key_is_configured(secrets_dir, monkeypatc
 
     warnings = [r for r in caplog.records if "plain text" in r.message]
     assert len(warnings) == 1  # only the first call logs it, not every call
+
+
+def test_all_secret_strings_walks_nested_values(secrets_dir):
+    token_cache.set_cached_value("aas_token", "aas-token-value")
+    token_cache.set_cached_value("fcm_credentials", {"gcm": {"android_id": 123456789012}, "keys": ["key-in-a-list"],
+                                                     "short": "abc"})
+
+    found = token_cache.all_secret_strings()
+
+    assert {"aas-token-value", "123456789012", "key-in-a-list"} <= found
+    assert "abc" not in found

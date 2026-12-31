@@ -132,6 +132,33 @@ def get_cached_values_with_prefix(prefix: str) -> dict:
     return {name: _decrypt(value) for name, value in _load().items() if name.startswith(prefix)}
 
 
+def _string_leaves(value):
+    if isinstance(value, dict):
+        for item in value.values():
+            yield from _string_leaves(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _string_leaves(item)
+    elif isinstance(value, bytes):
+        yield value.hex()
+    elif isinstance(value, (str, int)) and not isinstance(value, bool):
+        yield str(value)
+
+
+def all_secret_strings(min_length: int = 8) -> set[str]:
+    """Every stored value, down to each string inside a nested one (the FCM
+    credentials, Apple keys), for anything that must prove it isn't
+    carrying one of them (the debug export). Short values are left out:
+    they're no secret and would match ordinary text."""
+    _warn_if_unencrypted()
+    found = set()
+    for value in _load().values():
+        for leaf in _string_leaves(_decrypt(value)):
+            if len(leaf) >= min_length:
+                found.add(leaf)
+    return found
+
+
 # Kept by clear_all_cached_values: the Apple side (webui/apple_findmy.py) -
 # its own account, and tag private keys that can't be recovered once lost.
 _KEPT_ON_CLEAR_PREFIX = "apple_"

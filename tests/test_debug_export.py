@@ -475,3 +475,55 @@ def test_debug_export_tracker_timeout_carries_the_push_state(client, monkeypatch
     assert status["outcome"] == "timeout"
     assert status["push_status"] == {"listener_state": "STOPPED"}
 
+
+# --- no account secret can leave in an export ------------------------------
+
+def test_debug_export_never_contains_an_account_secret(client, monkeypatch, tmp_path):
+    """Whatever ends up in a file (a log line quoting a token, a raw dump
+    echoing the FCM token in hex), the archive must not carry any stored
+    credential."""
+    from Auth import token_cache
+    from webui import config, system_log_store
+
+    monkeypatch.setenv("GFMT_SECRETS_DIR", str(tmp_path))
+    monkeypatch.delenv("GFMT_DATA_DIR", raising=False)
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "FORWARD_LOG_PATH", tmp_path / "forward.log")
+    monkeypatch.setattr(config, "SYSTEM_LOG_PATH", tmp_path / "system.log")
+
+    aas = "aas_et/SECRET-master-token-0123456789"
+    fcm_token = "fcm-registration-token-SECRET-abcdef"
+    private_key = "MIGHAgEAMBMGByqGSM49-SECRET-private"
+    token_cache.set_cached_value("aas_token", aas)
+    token_cache.set_cached_value("fcm_credentials", {
+        "gcm": {"android_id": 4242424242424242, "security_token": 9191919191919191},
+        "fcm": {"registration": {"token": fcm_token}},
+        "keys": {"private": private_key, "public": "pub", "secret": "sec"},
+    })
+
+    system_log_store.append("WARNING", "webui.test", f"request failed with token {aas}", 1)
+    debug_export = _stub_device_list_and_locate(monkeypatch, locate_capture={
+        "raw_hex": "0a10" + fcm_token.encode().hex().upper() + "1234", "device_update_text": f'token: "{fcm_token}"',
+    })
+    monkeypatch.setattr(debug_export, "request_device_list", lambda: "0a" + private_key.encode().hex())
+
+    resp = client.post("/auth/debug-export", data={**_LIVE, "include_logs": "true"})
+    files = _archive_extract(resp.content)
+
+    for name, content in files.items():
+        text = content.decode()
+        for secret in (aas, fcm_token, private_key, "4242424242424242", "9191919191919191"):
+            assert secret not in text, name
+            assert secret.encode().hex() not in text.lower(), name
+    assert "[removed: account secret]" in files["logs/system_log.txt"].decode()
+    removed = files["SECRETS_REMOVED.txt"].decode()
+    assert "logs/system_log.txt" in removed and "device_list/raw_hex.txt" in removed
+    assert f"locate/{FAKE_CANONIC_ID}/raw_hex.txt" in removed
+
+
+def test_debug_export_without_secrets_in_it_has_no_removal_note(client, monkeypatch):
+    _stub_device_list_and_locate(monkeypatch)
+
+    resp = client.post("/auth/debug-export", data=_LIVE)
+
+    assert "SECRETS_REMOVED.txt" not in _archive_names(resp.content)
