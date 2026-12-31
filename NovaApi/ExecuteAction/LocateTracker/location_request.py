@@ -82,6 +82,7 @@ def get_location_data_for_device(canonic_device_id, name, timeout: float = 60, c
                            timeout, name, receiver.diagnostics(pushes_before))
             if capture is not None:
                 capture["timed_out"] = True
+                capture["push_status"] = receiver.status(pushes_before)
             return []
 
         if capture is not None:

@@ -106,6 +106,9 @@ class _FakeReceiver:
     def diagnostics(self, pushes_before):
         return "fake diagnostics"
 
+    def status(self, pushes_before=None):
+        return {"listener_state": "STARTED"}
+
 
 def _push(request_uuid: str) -> str:
     update = DeviceUpdate_pb2.DeviceUpdate()

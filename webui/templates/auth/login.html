@@ -66,13 +66,15 @@
 <h2 class="config-section-title">Debug export</h2>
 
 <article class="config-card">
-  <p class="field-hint">A 7z archive to attach when reporting an issue. Never includes account credentials or
-     forwarding-endpoint tokens.</p>
+  <p class="field-hint">A 7z archive to attach when reporting an issue. Always includes the build, which
+     credentials are stored (never their values), and the state of the push connection and the sign-in browser.
+     Never includes account credentials or forwarding-endpoint tokens.</p>
   <div class="checkbox-stack">
     <label class="checkbox-label"><input type="checkbox" id="debug-export-include-live"
       {% if demo_mode %}title="Disabled on this demo instance"{% else %}checked{% endif %}
       {% if demo_mode %}disabled{% endif %}>
-      Live API query (fresh device list and a locate of every device)</label>
+      Live API query (fresh device list and a locate of every device; phones are also asked for their status
+      when that is on under Phones)</label>
     <label class="checkbox-label"><input type="checkbox" id="debug-export-include-logs"> Recent app logs</label>
     <label class="checkbox-label"><input type="checkbox" id="debug-export-anonymize">
       Anonymize locations (randomizes coordinates and place names, and leaves out each device's raw locate

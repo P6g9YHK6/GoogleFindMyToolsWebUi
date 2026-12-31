@@ -43,3 +43,39 @@ def login_required(handler):
             return templates.TemplateResponse(request, "_not_signed_in.html", {})
         return await handler(request, **kwargs)
     return wrapper
+
+
+def _has_path(value, *keys) -> bool:
+    for key in keys:
+        if not isinstance(value, dict) or not value.get(key):
+            return False
+        value = value[key]
+    return True
+
+
+def credential_summary() -> dict:
+    """Which stored credentials exist and whether they have the expected
+    shape, for the debug export. Presence and types only, never a value:
+    enough to spot an auth.yaml put together by hand (a JSON string where a
+    mapping belongs, a missing key) without leaking anything."""
+    fcm = get_cached_value("fcm_credentials")
+    shared_key = get_cached_value("shared_key")
+    return {
+        "store_loaded": token_cache.last_load_ok(),
+        "username": bool(get_cached_value("username")),
+        "aas_token": bool(get_cached_value("aas_token")),
+        "shared_key": bool(shared_key),
+        "shared_key_is_32_byte_hex": isinstance(shared_key, str) and len(shared_key) == 64
+        and all(c in "0123456789abcdefABCDEF" for c in shared_key),
+        "fcm_credentials": bool(fcm),
+        "fcm_credentials_type": type(fcm).__name__,
+        "fcm_parts": {
+            "gcm.android_id": _has_path(fcm, "gcm", "android_id"),
+            "gcm.security_token": _has_path(fcm, "gcm", "security_token"),
+            "fcm.registration.token": _has_path(fcm, "fcm", "registration", "token"),
+            "keys.private": _has_path(fcm, "keys", "private"),
+            "keys.public": _has_path(fcm, "keys", "public"),
+            "keys.secret": _has_path(fcm, "keys", "secret"),
+        },
+    }
+

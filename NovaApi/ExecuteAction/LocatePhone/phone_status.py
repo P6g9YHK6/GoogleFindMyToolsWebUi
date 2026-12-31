@@ -179,9 +179,11 @@ def parse_phone_status(device_update, key: bytes) -> dict:
     }
 
 
-def get_phone_status(android_id: int, name: str, timeout: float = 60) -> dict | None:
+def get_phone_status(android_id: int, name: str, timeout: float = 60, capture: dict | None = None) -> dict | None:
     """Send a phone locate and wait for the phone's answer. None on timeout
-    (the phone is offline, or Google never forwarded the request)."""
+    (the phone is offline, or Google never forwarded the request).
+    `capture`, if given, gets "timed_out" and the push connection's state
+    on a timeout, for the debug export."""
     logger.info("Requesting phone status for %s...", name)
 
     result = None
@@ -216,6 +218,9 @@ def get_phone_status(android_id: int, name: str, timeout: float = 60) -> dict | 
         if not received.wait(timeout=timeout):
             logger.warning("Timed out after %ss waiting for phone status of %s. %s",
                            timeout, name, receiver.diagnostics(pushes_before))
+            if capture is not None:
+                capture["timed_out"] = True
+                capture["push_status"] = receiver.status(pushes_before)
             return None
         return result
     finally:

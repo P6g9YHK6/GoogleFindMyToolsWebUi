@@ -39,6 +39,13 @@ class FcmReceiver:
     # "no attribute '_start_lock'" in _ensure_listening.
     _creation_lock = threading.Lock()
 
+    @classmethod
+    def existing(cls):
+        """The running instance, or None: for read-only callers (the debug
+        export) that must not start an FCM connection just to look."""
+        inst = cls._instance
+        return inst if inst is not None and getattr(inst, "_initialized", False) else None
+
     def __new__(cls, *args, **kwargs):
         with cls._creation_lock:
             if cls._instance is None:
@@ -190,36 +197,52 @@ class FcmReceiver:
     # getting replaced, not just Google's routine closes.
     _LOGIN_CHURN_PER_HOUR = 6
 
-    def diagnostics(self, pushes_before: int) -> str:
-        """One log line on the push connection's state, for after a request
-        timed out waiting for its answer. Counts and times only, never
-        tokens or IDs."""
+    def status(self, pushes_before: int | None = None) -> dict:
+        """The push connection's state as plain data: counts and times
+        only, never tokens or IDs. For timeout log lines (diagnostics()
+        below) and the debug export."""
         now = time.time()
 
         def ago(t):
-            return f"{now - t:.0f}s ago" if t else "never"
+            return round(now - t) if t else None
 
         pc = getattr(self, "pc", None)
-        state = pc.run_state.name if pc else "NOT_CREATED"
         logins = [t for t in (pc.successful_logins if pc else []) if t > now - 3600]
-        during = self._pushes_received - pushes_before
         with self._callbacks_lock:
             waiting = len(self.location_update_callbacks)
+        return {
+            "listener_state": pc.run_state.name if pc else "NOT_CREATED",
+            "pushes_since_start": self._pushes_received,
+            "pushes_during_wait": None if pushes_before is None else self._pushes_received - pushes_before,
+            "last_push_s_ago": ago(self._last_push_at),
+            "last_server_message_s_ago": ago(pc.last_message_time if pc else None),
+            "logins_last_hour": len(logins),
+            "last_login_s_ago": ago(logins[-1] if logins else None),
+            "requests_waiting": waiting,
+        }
+
+    def diagnostics(self, pushes_before: int) -> str:
+        """One log line on the push connection's state, for after a request
+        timed out waiting for its answer."""
+        st = self.status(pushes_before)
+
+        def ago(s):
+            return "never" if s is None else f"{s}s ago"
 
         facts = (
-            f"Push listener {state}, {during} push(es) arrived during the wait, "
-            f"{self._pushes_received} since start (last {ago(self._last_push_at)}), "
-            f"last message from the push server {ago(pc.last_message_time if pc else None)}, "
-            f"{len(logins)} push server login(s) in the last hour "
-            f"(last {ago(logins[-1] if logins else None)}), {waiting} request(s) waiting"
+            f"Push listener {st['listener_state']}, {st['pushes_during_wait']} push(es) arrived during the wait, "
+            f"{st['pushes_since_start']} since start (last {ago(st['last_push_s_ago'])}), "
+            f"last message from the push server {ago(st['last_server_message_s_ago'])}, "
+            f"{st['logins_last_hour']} push server login(s) in the last hour "
+            f"(last {ago(st['last_login_s_ago'])}), {st['requests_waiting']} request(s) waiting"
         )
-        if state != "STARTED":
+        if st["listener_state"] != "STARTED":
             hint = "The push listener was not connected, so no answer could arrive."
-        elif len(logins) > self._LOGIN_CHURN_PER_HOUR:
+        elif st["logins_last_hour"] > self._LOGIN_CHURN_PER_HOUR:
             hint = ("The push connection keeps getting replaced. Another client using the same "
                     "push credentials (a second install sharing auth.yaml or GoogleFindMyTools' "
                     "secrets.json) would cause this, and only one of them gets each answer.")
-        elif during == 0:
+        elif st["pushes_during_wait"] == 0:
             hint = ("Connected, but nothing arrived: Google did not send an answer (the device is "
                     "offline or did not respond), or another client with the same push "
                     "credentials received it.")

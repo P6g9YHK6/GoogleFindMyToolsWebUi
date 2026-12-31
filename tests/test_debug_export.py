@@ -379,3 +379,99 @@ def test_debug_export_anonymize_off_by_default_keeps_real_coordinates(client, mo
     locations = json.loads(files[f"locate/{FAKE_CANONIC_ID}/decoded_locations.json"])
     assert locations[0]["latitude"] == 48.8584
     assert locations[0]["longitude"] == 2.2945
+
+
+# --- environment and phone diagnostics -------------------------------------
+
+def test_debug_export_manifest_describes_the_environment_without_secrets(client, monkeypatch, tmp_path):
+    from webui import auth_state, config
+    from webui.routers import debug_export
+
+    monkeypatch.setattr(config, "FORWARD_LOG_PATH", tmp_path / "forward.log")
+    monkeypatch.setattr(config, "SYSTEM_LOG_PATH", tmp_path / "system.log")
+    secrets = {
+        "aas_token": "aas-SECRET", "username": "someone@example.com", "shared_key": "ab" * 32,
+        # Pasted as a JSON string instead of a mapping, as a hand-made
+        # auth.yaml can end up
+        "fcm_credentials": '{"gcm": {"android_id": 1}}',
+    }
+    monkeypatch.setattr(auth_state, "get_cached_value", secrets.get)
+    monkeypatch.setattr(auth_state.token_cache, "last_load_ok", lambda: True)
+    monkeypatch.setattr(debug_export, "is_logged_in", lambda: False)
+
+    resp = client.post("/auth/debug-export", data={"include_logs": "true"})
+    raw = _archive_extract(resp.content)["manifest.json"].decode()
+    manifest = json.loads(raw)
+
+    assert set(manifest["build"]) == {"sha", "date", "branch", "update_channel"}
+    creds = manifest["credentials"]
+    assert creds["aas_token"] is True and creds["username"] is True
+    assert creds["shared_key_is_32_byte_hex"] is True
+    assert creds["fcm_credentials_type"] == "str"
+    assert not any(creds["fcm_parts"].values())
+    assert "sign_in_browser" in manifest and "push_connection" in manifest
+    for secret in ("aas-SECRET", "someone@example.com", "ab" * 32):
+        assert secret not in raw
+
+
+def _stub_phone(monkeypatch, phone_result, phone_capture=None):
+    from webui.routers import debug_export
+
+    _stub_device_list_and_locate(monkeypatch)
+    monkeypatch.setattr(
+        debug_export, "get_device_details",
+        lambda device_list: [{"canonic_id": FAKE_CANONIC_ID, "name": FAKE_DEVICE_NAME,
+                              "is_phone": True, "android_id": 1234}],
+    )
+
+    def fake_phone_status(android_id, name, timeout, capture):
+        capture.update(phone_capture or {})
+        return phone_result
+
+    monkeypatch.setattr(debug_export, "get_phone_status", fake_phone_status)
+
+
+def test_debug_export_records_a_phone_status_timeout_with_the_push_state(client, monkeypatch):
+    _stub_phone(monkeypatch, None, {"timed_out": True, "push_status": {"listener_state": "STARTED",
+                                                                       "pushes_during_wait": 0}})
+
+    resp = client.post("/auth/debug-export", data=_LIVE)
+    status = json.loads(_archive_extract(resp.content)[f"locate/{FAKE_CANONIC_ID}/status.json"])
+
+    assert status["phone_status"]["outcome"] == "timeout"
+    assert status["phone_status"]["push_status"]["pushes_during_wait"] == 0
+
+
+def test_debug_export_phone_status_keeps_presence_not_values(client, monkeypatch):
+    _stub_phone(monkeypatch, {"battery_pct": 80, "wifi_ssid": "Home-WiFi", "sim_name": "Carrier", "location": None})
+
+    resp = client.post("/auth/debug-export", data=_LIVE)
+    raw = _archive_extract(resp.content)[f"locate/{FAKE_CANONIC_ID}/status.json"].decode()
+
+    assert json.loads(raw)["phone_status"] == {"outcome": "ok", "battery": True, "wifi": True, "sim": True,
+                                               "own_fix": False}
+    assert "Home-WiFi" not in raw and "Carrier" not in raw
+
+
+def test_debug_export_skips_the_phone_status_when_turned_off(client, monkeypatch):
+    from webui import settings_store
+
+    _stub_phone(monkeypatch, None)
+    monkeypatch.setattr(settings_store, "load", lambda: {"phone_status": False})
+
+    resp = client.post("/auth/debug-export", data=_LIVE)
+    status = json.loads(_archive_extract(resp.content)[f"locate/{FAKE_CANONIC_ID}/status.json"])
+
+    assert status["phone_status"] == {"outcome": "off in settings"}
+
+
+def test_debug_export_tracker_timeout_carries_the_push_state(client, monkeypatch):
+    _stub_device_list_and_locate(monkeypatch, locations=[], locate_capture={
+        "timed_out": True, "push_status": {"listener_state": "STOPPED"}})
+
+    resp = client.post("/auth/debug-export", data=_LIVE)
+    status = json.loads(_archive_extract(resp.content)[f"locate/{FAKE_CANONIC_ID}/status.json"])
+
+    assert status["outcome"] == "timeout"
+    assert status["push_status"] == {"listener_state": "STOPPED"}
+

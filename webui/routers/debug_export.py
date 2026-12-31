@@ -16,6 +16,14 @@ the still-encrypted raw_hex.txt/protobuf_text.txt are left out of the
 archive entirely instead, see _ANONYMIZATION_NOTICE). At least one of
 include_live_query/include_logs must be set.
 
+Always included, even in a logs-only export: the build, which stored
+credentials exist and have the expected shape (webui/auth_state.py's
+credential_summary(), presence only), the push connection's state (a locate
+answer arrives over it, so a dead or contested one times out every locate)
+and the sign-in browser's last state. For phones, the live query also asks
+the phone itself for its status when the Phones setting is on, since that
+request can time out on its own.
+
 SECURITY: this route must never surface an actual account credential - it
 only goes through request_device_list()/get_location_data_for_device(),
 which pull tokens internally but never return them. Never import
@@ -25,9 +33,11 @@ Auth.token_cache/Auth.aas_token_retrieval/Auth.adm_token_retrieval here.
 import asyncio
 import io
 import json
+import platform
 import random
 import re
 import string
+import sys
 import time
 
 import py7zr
@@ -35,11 +45,21 @@ from fastapi import APIRouter, Form
 from fastapi.responses import JSONResponse, Response
 from google.protobuf import text_format
 
+from Auth.fcm_receiver import FcmReceiver
+from NovaApi.ExecuteAction.LocatePhone.phone_status import PHONE_ID_PREFIX, get_phone_status
 from NovaApi.ExecuteAction.LocateTracker.decrypt_locations import create_map_links
 from NovaApi.ListDevices.nbe_list_devices import request_device_list
 from ProtoDecoders.decoder import custom_message_formatter, get_device_details, parse_device_list_protobuf
-from webui import config, demo_mode, settings_registry, settings_store, system_log_store
-from webui.auth_state import is_logged_in
+from webui import (
+    browser_provisioning,
+    config,
+    demo_mode,
+    settings_registry,
+    settings_store,
+    system_log_store,
+    update_check,
+)
+from webui.auth_state import credential_summary, is_logged_in
 from webui.deps import locate_device_with_capture, run_blocking
 from webui.device_list_cache import device_list_cache
 from webui.forwarders import config_store
@@ -138,31 +158,86 @@ async def _fetch_device_list_debug() -> dict:
     return result
 
 
+async def _phone_status(device: dict, name: str) -> dict:
+    """The phone's own answer, reduced to what was there: battery, Wi-Fi,
+    SIM name and fix as booleans, never their values."""
+    capture: dict = {}
+    try:
+        status = await run_blocking(get_phone_status, device["android_id"], name, config.LOCATE_TIMEOUT_S, capture)
+    except Exception as e:
+        return {"outcome": "error", "error": str(e)}
+    if status is None:
+        return {"outcome": "timeout", "push_status": capture.get("push_status")}
+    return {
+        "outcome": "ok",
+        "battery": status.get("battery_pct") is not None,
+        "wifi": status.get("wifi_ssid") is not None,
+        "sim": status.get("sim_name") is not None,
+        "own_fix": status.get("location") is not None,
+    }
+
+
 async def _locate_all(devices: list[dict]) -> dict[str, dict]:
     """Fires locate_device_with_capture() for every device concurrently
     (bounded by the same semaphore every other locate path shares - see
     webui/deps.py). One device's failure/timeout is recorded against just
     that device and never aborts the rest of the export."""
+    ask_phones = bool(settings_store.load().get("phone_status", True))
+
     async def _one(device: dict) -> tuple[str, dict]:
         canonic_id = device["canonic_id"]
         name = device.get("name") or canonic_id
-        # Passed in rather than only taken from the return value, so the raw
-        # response survives a failed decrypt - exactly the case this export
-        # is most needed for.
-        capture: dict = {}
-        try:
-            locations, capture = await locate_device_with_capture(
-                canonic_id, name, timeout=config.LOCATE_TIMEOUT_S, capture=capture,
-            )
-            outcome = "timeout" if capture.get("timed_out") else "ok"
-            return canonic_id, {"outcome": outcome, "locations": locations, **capture}
-        except Exception as e:
-            return canonic_id, {"outcome": "error", "error": str(e), **capture}
+        is_phone = bool(device.get("is_phone") and device.get("android_id"))
+        result: dict
+        if canonic_id.startswith(PHONE_ID_PREFIX):
+            # Google lists this phone without a canonic id, so there is no
+            # tracker locate to run, only the phone's own answer.
+            result = {"outcome": "skipped: phone without a canonic id", "locations": []}
+        else:
+            # Passed in rather than only taken from the return value, so the raw
+            # response survives a failed decrypt - exactly the case this export
+            # is most needed for.
+            capture: dict = {}
+            try:
+                locations, capture = await locate_device_with_capture(
+                    canonic_id, name, timeout=config.LOCATE_TIMEOUT_S, capture=capture,
+                )
+                outcome = "timeout" if capture.get("timed_out") else "ok"
+                result = {"outcome": outcome, "locations": locations, **capture}
+            except Exception as e:
+                result = {"outcome": "error", "error": str(e), **capture}
+        if is_phone:
+            result["phone_status"] = await _phone_status(device, name) if ask_phones else {"outcome": "off in settings"}
+        return canonic_id, result
 
     if not devices:
         return {}
     results = await asyncio.gather(*(_one(d) for d in devices))
     return dict(results)
+
+
+def _environment_summary() -> dict:
+    """What the bug report would otherwise have to ask for: build, runtime,
+    credentials (presence only), the push connection and the sign-in
+    browser."""
+    receiver = FcmReceiver.existing()
+    browser = browser_provisioning.get_state()
+    return {
+        "build": {
+            "sha": config.GFMT_BUILD_SHA, "date": config.GFMT_BUILD_DATE, "branch": config.GFMT_BUILD_BRANCH,
+            "update_channel": update_check.channel(),
+        },
+        "runtime": {"python": sys.version.split()[0], "machine": platform.machine(), "system": platform.system()},
+        "credentials": credential_summary(),
+        # None until something has needed a push (a locate, a sound, the
+        # sign-in) since the last start.
+        "push_connection": receiver.status() if receiver else None,
+        "sign_in_browser": {
+            "phase": browser.get("phase"),
+            "message": redact_urls(browser.get("message") or ""),
+            "error": redact_urls(browser.get("error") or "") or None,
+        },
+    }
 
 
 def _non_secret_settings_summary(anonymize: bool) -> dict:
@@ -241,6 +316,7 @@ def _build_archive(
         "locations_anonymized": anonymize_locations,
         "raw_location_dumps_omitted": anonymize_locations,
         "settings": _non_secret_settings_summary(anonymize_locations),
+        **_environment_summary(),
     }
 
     buf = io.BytesIO()
@@ -272,7 +348,17 @@ def _build_archive(
                 error = redact_urls(r["error"]) if r.get("error") else None
                 if scrub is not None and error:
                     error = scrub.text(error)
-                archive.writestr(json.dumps({"outcome": r["outcome"], "error": error}, indent=2), f"{base}/status.json")
+                status = {"outcome": r["outcome"], "error": error}
+                if r.get("push_status"):
+                    status["push_status"] = r["push_status"]
+                if r.get("phone_status"):
+                    phone = dict(r["phone_status"])
+                    if phone.get("error"):
+                        phone["error"] = redact_urls(phone["error"])
+                        if scrub is not None:
+                            phone["error"] = scrub.text(phone["error"])
+                    status["phone_status"] = phone
+                archive.writestr(json.dumps(status, indent=2), f"{base}/status.json")
                 # The raw hex/protobuf text dumps carry the location as
                 # still-encrypted E2EE ciphertext, not plaintext coordinates -
                 # normally harmless to include. But anonymize_locations
@@ -308,6 +394,7 @@ def _build_archive(
             ]) for e in forward_lines)
             archive.writestr(system_text, "logs/system_log.txt")
             archive.writestr(forward_text, "logs/forward_log.txt")
+
 
     return buf.getvalue()
 
