@@ -1,5 +1,54 @@
 # Changelog
 
+## v2.6.0 (2026-12-31)
+
+### Features
+
+- Move the Google and Apple settings into their account cards
+- Show a banner on every page until a Google account is set up
+- Sort tables and move device cards with the keyboard
+- Explain locate timeouts with the push connection's state
+- Debug export shows build, stored credentials, push connection and phone status
+- Send a notification when a new update is found
+
+### Fixes
+
+- Never write over a file that can't be read, and refuse changes coming from other websites
+- Keep tokens and personal data out of the logs and the anonymized debug export
+- Send every reading to every endpoint, retry the failed ones and finish on the newest
+- Keep the last pin and coordinates when a locate finds nothing or fails
+- Say why the device list can't be loaded and take any character in a device name
+- Send now keeps unsaved edits and never sends a different endpoint
+- Clicking anywhere inside Remove removes the endpoint
+- Take removed devices off the map and pin the newest reading that has coordinates
+- Show a message when a request fails and copy without HTTPS too
+- Never flash an error page and show why a build can't start
+- Bring the status to life after signing in and keep the demo buttons disabled
+- Load the page again on Back so the logs can be sorted
+- Start Chrome for the sign-in again, and use Google's ARM build on ARM
+- Renew the self-signed certificate when its hostnames change
+- Keep the container healthy after switching HTTPS on until it restarts
+- Stop within Docker's 10 seconds even while a locate is running
+- Count images built after a Dependabot merge in the update check
+- Polled devices without an alias logged with a blank name
+- Debug export strips any stored account secret from every file
+- Start the sign-in Chrome from its known path first
+- Only log the locate wait when the answer hasn't arrived yet
+
+### Docs
+
+- Refresh screenshots
+- Say how to write a password with a dollar sign in the Docker settings
+- List every outside connection and explain TRUSTED_ORIGINS
+
+### Dependencies
+
+- Update locked packages with known vulnerabilities
+
+### Changes
+
+- Keep private files and docs out of locally built images
+
 ## v2.5.2 (2026-12-30)
 
 ### Fixes
